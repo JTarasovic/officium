@@ -377,15 +377,40 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-pub fn run(only: Option<&str>) -> Result<(), String> {
-    let known = known()?;
-    let corpora = [
+fn corpora() -> [Corpus; 5] {
+    [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
         canticles(8..=21, 85..=96, &["DailyOffice/mp2.html"]),
         collects(),
         morning_prayer(),
-    ];
+    ]
+}
+
+/// Fetches every witness page the check reads, each once, afresh: what the
+/// Texts workflow's scheduled run saves for the offline checks.
+pub fn fetch() -> Result<(), String> {
+    let corpora = corpora();
+    let pages: BTreeSet<u32> = corpora.iter().flat_map(|c| c.wikisource.clone()).collect();
+    let paths: BTreeSet<&str> = corpora
+        .iter()
+        .flat_map(|c| c.bcponline.iter().copied())
+        .collect();
+    fetch::wikisource(pages.iter().copied())?;
+    for path in &paths {
+        fetch::bcponline(path)?;
+    }
+    eprintln!(
+        "fetched Wikisource's {} pages and bcponline's {}",
+        pages.len(),
+        paths.len()
+    );
+    Ok(())
+}
+
+pub fn run(only: Option<&str>) -> Result<(), String> {
+    let known = known()?;
+    let corpora = corpora();
     let mut found: Vec<(Difference, String)> = Vec::new();
     for c in corpora
         .iter()

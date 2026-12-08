@@ -4,8 +4,11 @@
 //! `cargo xtask import rv [--force]`: eBible's Revised Version into
 //! `data/bible/rv/`.
 //!
-//! `cargo xtask check [psalter|canticles|collects] [--refresh]`: our texts
-//! against Wikisource and bcponline, cached under `target/witnesses/`.
+//! `cargo xtask check [psalter|canticles|collects] [--refresh|--offline]`:
+//! our texts against Wikisource and bcponline, cached under
+//! `target/witnesses/`; `--offline` reads the cache alone.
+//!
+//! `cargo xtask fetch`: every witness page, afresh, into the cache.
 
 mod bible;
 mod check;
@@ -22,6 +25,9 @@ fn main() -> ExitCode {
     if flag("--refresh") {
         fetch::REFRESH.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+    if flag("--offline") {
+        fetch::OFFLINE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     let rest: Vec<&str> = args
         .iter()
         .map(String::as_str)
@@ -30,9 +36,14 @@ fn main() -> ExitCode {
     let result = match rest.as_slice() {
         ["import", "rv"] => bible::import(flag("--force")),
         ["import", what] => import::run(what, flag("--force")),
+        ["fetch"] => {
+            fetch::REFRESH.store(true, std::sync::atomic::Ordering::Relaxed);
+            check::fetch()
+        }
         ["check"] => check::run(None),
         ["check", what] => check::run(Some(what)),
-        _ => Err("usage: cargo xtask import <psalter|canticles|collects> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh]".into()),
+        _ => Err("usage: cargo xtask import <psalter|canticles|collects> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh|--offline]
+       cargo xtask fetch".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
