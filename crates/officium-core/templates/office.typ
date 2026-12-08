@@ -25,11 +25,22 @@
 #let heading(t) = block(above: 1.6em, below: 0.7em, sticky: true, align(center, text(1.15em, smallcaps(t))))
 #let rubric(t) = block(sticky: true, text(style: "italic", fill: rubric-fill, t))
 
-// Lines kept as the BCP sets them, each wrapping with a hanging indent.
-#let lines(ls, people: false) = block(breakable: true, {
-  set par(hanging-indent: 1.5em, spacing: 0.5em)
-  set text(weight: if people { "bold" } else { "regular" })
-  for l in ls { par(l) }
+#let subheading(t) = block(above: 1.4em, below: 0.7em, sticky: true, text(weight: "bold", t))
+
+// Lines kept as the BCP sets them, each wrapping with a hanging indent; a
+// single line is a paragraph. `amen`: the people's Amen follows, in bold.
+#let lines(b) = block(breakable: true, {
+  set text(weight: if b.people { "bold" } else { "regular" })
+  let amen = if b.at("amen", default: false) { [ #strong[Amen.]] } else { [] }
+  let last = b.lines.len() - 1
+  if last == 0 {
+    par[#b.lines.at(0)#amen]
+  } else {
+    set par(hanging-indent: 1.5em, spacing: 0.5em)
+    for (i, l) in b.lines.enumerate() {
+      if i == last { par[#l#amen] } else { par(l) }
+    }
+  }
 })
 
 #let speaker-col = if booklet { 4.2em } else { 5.2em }
@@ -49,25 +60,36 @@
   text(style: "italic", s.cite)
 })
 
-// A psalm verse: the number, the first half to the asterisk, the second half
-// indented beneath.
+// A psalm or canticle: each verse's lines to the asterisk, then its second
+// half indented beneath; verse numbers when the psalm has them.
 #let psalm(p) = {
-  block(sticky: true, above: 1.4em, {
-    text(weight: "bold", p.title)
-    h(1em)
-    text(style: "italic", p.latin)
-  })
+  if p.title != none {
+    block(sticky: true, above: 1.4em, {
+      text(weight: "bold", p.title)
+      if p.latin != none { h(1em); text(style: "italic", p.latin) }
+      if p.cite != none { h(1em); text(style: "italic", p.cite) }
+    })
+  }
+  let numbered = p.verses.any(v => v.n != none)
+  set text(weight: if p.people { "bold" } else { "regular" })
   for v in p.verses {
-    block(breakable: false, spacing: 0.45em, grid(
-      columns: (1.6em, 1fr),
-      column-gutter: 0.2em,
-      align(right, text(0.8em, baseline: -0.1em, str(v.n))),
-      {
-        set par(hanging-indent: 2em, spacing: 0.5em)
-        par[#v.a #h(0.25em)\*]
-        par(first-line-indent: (amount: 2em, all: true), v.b)
-      },
-    ))
+    let body = {
+      set par(hanging-indent: 2em, spacing: 0.5em)
+      let last = v.first.len() - 1
+      for (i, l) in v.first.enumerate() {
+        if i == last and v.second.len() > 0 { par[#l #h(0.25em)\*] } else { par(l) }
+      }
+      for l in v.second { par(first-line-indent: (amount: 2em, all: true), l) }
+    }
+    block(breakable: false, above: if v.stanza { 0.9em } else { 0.45em }, below: 0.45em,
+      if numbered {
+        grid(
+          columns: (1.6em, 1fr),
+          column-gutter: 0.2em,
+          align(right, text(0.8em, baseline: -0.1em, if v.n != none { str(v.n) } else { [] })),
+          body,
+        )
+      } else { body })
   }
 }
 
@@ -77,6 +99,14 @@
   block(par(justify: true, l.text))
   if "acknowledgment" in l { text(0.8em, style: "italic", l.acknowledgment) }
 }
+
+#let hymn(x) = block(above: 1.2em, {
+  text(style: "italic", fill: rubric-fill, x.label)
+  h(1em)
+  text(weight: "bold", "Hymn " + x.number)
+  h(0.6em)
+  x.title
+})
 
 #let sermon(t) = block(above: 1.4em, {
   set par(justify: true, first-line-indent: 1.2em)
@@ -89,12 +119,14 @@
 
 #for b in data.blocks {
   if b.kind == "heading" { heading(b.text) }
+  else if b.kind == "subheading" { subheading(b.text) }
   else if b.kind == "rubric" { rubric(b.text) }
   else if b.kind == "sentence" { sentence(b) }
-  else if b.kind == "lines" { lines(b.lines, people: b.at("people", default: false)) }
+  else if b.kind == "text" { lines(b) }
   else if b.kind == "versicles" { versicles(b.lines) }
   else if b.kind == "psalm" { psalm(b) }
   else if b.kind == "lesson" { lesson(b) }
+  else if b.kind == "hymn" { hymn(b) }
   else if b.kind == "sermon" { sermon(b.text) }
   else { panic("unknown block: " + b.kind) }
 }

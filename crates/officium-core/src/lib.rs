@@ -6,6 +6,7 @@
 mod booklet;
 pub mod calendar;
 pub mod sample;
+pub mod service;
 
 use std::sync::LazyLock;
 

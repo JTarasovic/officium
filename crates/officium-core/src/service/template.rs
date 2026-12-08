@@ -1,0 +1,520 @@
+//! A service template: the KDL format (docs/services.md), parsed and checked.
+
+use std::collections::BTreeMap;
+
+use kdl::{KdlDocument, KdlNode, KdlValue};
+
+use super::tags;
+
+/// A parsed template: the service's title and its parts, in order.
+#[derive(Clone, Debug)]
+pub struct Template {
+    pub title: String,
+    pub(super) body: Vec<Node>,
+}
+
+/// A mistake in a template, at a line and column (both from 1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Error {
+    pub line: usize,
+    pub column: usize,
+    pub message: String,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}:{}: {}", self.line, self.column, self.message)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// When a part applies: any one of `when`'s alternatives holds (each a set
+/// of tags that must all hold; no `when` holds always), and none of
+/// `unless`'s.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Cond {
+    when: Option<Vec<Vec<String>>>,
+    unless: Vec<Vec<String>>,
+}
+
+impl Cond {
+    pub(super) fn holds(&self, day: &tags::Tags) -> bool {
+        let all = |alt: &Vec<String>| alt.iter().all(|t| day.contains(t.as_str()));
+        self.when.as_ref().is_none_or(|w| w.iter().any(all)) && !self.unless.iter().any(all)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(super) enum Node {
+    Block(Block, Cond),
+    Choose(Choose, Cond),
+    Slot(Slot, Cond),
+}
+
+/// Text written in the template itself.
+#[derive(Clone, Debug)]
+pub(super) enum Block {
+    Heading(String),
+    Subheading(String),
+    Rubric(String),
+    Text { text: String, people: bool },
+    Sentence { text: String, cite: String },
+    Versicles(Vec<(Role, String)>),
+    Canticle(Canticle),
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct Canticle {
+    pub title: Option<String>,
+    pub latin: Option<String>,
+    pub cite: Option<String>,
+    pub people: bool,
+    pub text: String,
+}
+
+/// Who says a versicle or a response.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Officiant,
+    People,
+    Reader,
+    Priest,
+    Deacon,
+    Celebrant,
+    Versicle,
+    Response,
+}
+
+impl Role {
+    const ALL: [(&'static str, Role); 8] = [
+        ("officiant", Role::Officiant),
+        ("people", Role::People),
+        ("reader", Role::Reader),
+        ("priest", Role::Priest),
+        ("deacon", Role::Deacon),
+        ("celebrant", Role::Celebrant),
+        ("v", Role::Versicle),
+        ("r", Role::Response),
+    ];
+
+    /// The label printed beside the line.
+    pub fn label(self) -> &'static str {
+        match self {
+            Role::Officiant => "Officiant",
+            Role::People => "People",
+            Role::Reader => "Reader",
+            Role::Priest => "Priest",
+            Role::Deacon => "Deacon",
+            Role::Celebrant => "Celebrant",
+            Role::Versicle => "V.",
+            Role::Response => "R.",
+        }
+    }
+
+    /// Whether the people say it.
+    pub fn is_people(self) -> bool {
+        matches!(self, Role::People | Role::Response)
+    }
+}
+
+/// One of several forms, chosen per service.
+#[derive(Clone, Debug)]
+pub(super) struct Choose {
+    pub name: String,
+    pub label: String,
+    pub options: Vec<Opt>,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct Opt {
+    /// The names the option answers to: the first is its own.
+    pub ids: Vec<String>,
+    pub label: String,
+    /// When it's the default.
+    pub cond: Cond,
+    pub body: Vec<Node>,
+}
+
+/// A place filled from the day or by the user.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Slot {
+    /// The psalms appointed for the office.
+    Psalms(Office),
+    /// A lesson appointed for the day.
+    Lesson(Reading),
+    /// The collect of the day.
+    Collect,
+    /// A hymn, if one is chosen at this point: its name is the point's.
+    Hymn { name: String, label: String },
+    /// The sermon, if there is one.
+    Sermon,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Office {
+    Morning,
+    Evening,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reading {
+    First,
+    Second,
+    Gospel,
+}
+
+impl Template {
+    /// Parses a template, checking every node, tag and choice in it.
+    pub fn parse(src: &str) -> Result<Template, Error> {
+        let doc = KdlDocument::parse_v2(src).map_err(|e| {
+            let d = e.diagnostics.first();
+            let at = d.map_or(0, |d| d.span.offset());
+            let message = d
+                .and_then(|d| d.message.clone().or(d.help.clone()))
+                .unwrap_or_else(|| "not valid KDL".into());
+            at_offset(src, at, message)
+        })?;
+        let mut p = Parser {
+            src,
+            chooses: BTreeMap::new(),
+        };
+        let mut title = None;
+        let mut body = Vec::new();
+        for node in doc.nodes() {
+            if node.name().value() == "title" {
+                if title.is_some() {
+                    return Err(p.err(node, "a second title"));
+                }
+                p.no_children(node)?;
+                p.props(node, &[])?;
+                title = Some(p.one_arg(node)?);
+            } else {
+                body.push(p.node(node)?);
+            }
+        }
+        let title = title.ok_or_else(|| at_offset(src, 0, "no title".into()))?;
+        Ok(Template { title, body })
+    }
+}
+
+fn at_offset(src: &str, offset: usize, message: String) -> Error {
+    // Offsets are in bytes; clamp to a character boundary.
+    let mut offset = offset.min(src.len());
+    while !src.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    let before = &src[..offset];
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+    Error {
+        line,
+        column,
+        message,
+    }
+}
+
+struct Parser<'a> {
+    src: &'a str,
+    /// Each choice defined so far, for a later `choose <name>` that repeats it.
+    chooses: BTreeMap<String, Choose>,
+}
+
+impl Parser<'_> {
+    fn err(&self, node: &KdlNode, message: impl Into<String>) -> Error {
+        at_offset(self.src, node.span().offset(), message.into())
+    }
+
+    fn args<'n>(&self, node: &'n KdlNode) -> Vec<&'n KdlValue> {
+        node.entries()
+            .iter()
+            .filter(|e| e.name().is_none())
+            .map(|e| e.value())
+            .collect()
+    }
+
+    fn string_args(&self, node: &KdlNode) -> Result<Vec<String>, Error> {
+        self.args(node)
+            .into_iter()
+            .map(|v| {
+                v.as_string()
+                    .map(str::to_owned)
+                    .ok_or_else(|| self.err(node, format!("`{}` takes text", node.name().value())))
+            })
+            .collect()
+    }
+
+    fn one_arg(&self, node: &KdlNode) -> Result<String, Error> {
+        let mut args = self.string_args(node)?;
+        if args.len() != 1 {
+            return Err(self.err(
+                node,
+                format!("`{}` takes one argument", node.name().value()),
+            ));
+        }
+        Ok(args.remove(0))
+    }
+
+    fn no_args(&self, node: &KdlNode) -> Result<(), Error> {
+        if self.args(node).is_empty() {
+            Ok(())
+        } else {
+            Err(self.err(node, format!("`{}` takes no argument", node.name().value())))
+        }
+    }
+
+    fn no_children(&self, node: &KdlNode) -> Result<(), Error> {
+        match node.children() {
+            Some(c) if !c.nodes().is_empty() => {
+                Err(self.err(node, format!("`{}` has no children", node.name().value())))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Checks the node's properties against `allowed` (and `when` and
+    /// `unless`, always allowed), and returns them.
+    fn props(&self, node: &KdlNode, allowed: &[&str]) -> Result<BTreeMap<String, KdlValue>, Error> {
+        let mut out = BTreeMap::new();
+        for e in node.entries() {
+            let Some(name) = e.name() else { continue };
+            let name = name.value();
+            if !allowed.contains(&name) && name != "when" && name != "unless" {
+                return Err(self.err(
+                    node,
+                    format!("`{}` has no property `{name}`", node.name().value()),
+                ));
+            }
+            out.insert(name.to_owned(), e.value().clone());
+        }
+        Ok(out)
+    }
+
+    fn text_prop(
+        &self,
+        node: &KdlNode,
+        props: &BTreeMap<String, KdlValue>,
+        name: &str,
+    ) -> Result<Option<String>, Error> {
+        props
+            .get(name)
+            .map(|v| {
+                v.as_string()
+                    .map(str::to_owned)
+                    .ok_or_else(|| self.err(node, format!("`{name}` takes text")))
+            })
+            .transpose()
+    }
+
+    fn cond(&self, node: &KdlNode, props: &BTreeMap<String, KdlValue>) -> Result<Cond, Error> {
+        let parse = |name: &str| -> Result<Option<Vec<Vec<String>>>, Error> {
+            let Some(s) = self.text_prop(node, props, name)? else {
+                return Ok(None);
+            };
+            let mut alts = Vec::new();
+            for alt in s.split_whitespace() {
+                let mut all = Vec::new();
+                for t in alt.split('+') {
+                    if !tags::is_known(t) {
+                        return Err(self.err(node, format!("no such tag `{t}` (docs/services.md)")));
+                    }
+                    all.push(t.to_owned());
+                }
+                alts.push(all);
+            }
+            if alts.is_empty() {
+                return Err(self.err(node, format!("`{name}` names no tag")));
+            }
+            Ok(Some(alts))
+        };
+        Ok(Cond {
+            when: parse("when")?,
+            unless: parse("unless")?.unwrap_or_default(),
+        })
+    }
+
+    fn body(&mut self, node: &KdlNode) -> Result<Vec<Node>, Error> {
+        node.children()
+            .map(|c| c.nodes().iter().map(|n| self.node(n)).collect())
+            .unwrap_or(Ok(Vec::new()))
+    }
+
+    fn node(&mut self, node: &KdlNode) -> Result<Node, Error> {
+        let name = node.name().value();
+        let text_block =
+            |p: &Self, allowed: &[&str]| -> Result<(String, BTreeMap<String, KdlValue>), Error> {
+                p.no_children(node)?;
+                let props = p.props(node, allowed)?;
+                Ok((p.one_arg(node)?, props))
+            };
+        let (block, props) = match name {
+            "heading" => {
+                let (t, props) = text_block(self, &[])?;
+                (Block::Heading(t), props)
+            }
+            "subheading" => {
+                let (t, props) = text_block(self, &[])?;
+                (Block::Subheading(t), props)
+            }
+            "rubric" => {
+                let (t, props) = text_block(self, &[])?;
+                (Block::Rubric(t), props)
+            }
+            "text" | "people" => {
+                let (text, props) = text_block(self, &[])?;
+                let people = name == "people";
+                (Block::Text { text, people }, props)
+            }
+            "sentence" => {
+                let (text, props) = text_block(self, &["cite"])?;
+                let cite = self
+                    .text_prop(node, &props, "cite")?
+                    .ok_or_else(|| self.err(node, "`sentence` needs `cite`"))?;
+                (Block::Sentence { text, cite }, props)
+            }
+            "versicles" => {
+                self.no_args(node)?;
+                let props = self.props(node, &[])?;
+                let mut lines = Vec::new();
+                for child in node.children().map(|c| c.nodes()).unwrap_or_default() {
+                    let who = child.name().value();
+                    let role = Role::ALL
+                        .iter()
+                        .find(|(n, _)| *n == who)
+                        .map(|(_, r)| *r)
+                        .ok_or_else(|| self.err(child, format!("no such speaker `{who}`")))?;
+                    self.no_children(child)?;
+                    self.props(child, &[])?;
+                    lines.push((role, self.one_arg(child)?));
+                }
+                if lines.is_empty() {
+                    return Err(self.err(node, "`versicles` has no lines"));
+                }
+                (Block::Versicles(lines), props)
+            }
+            "canticle" => {
+                self.no_children(node)?;
+                let props = self.props(node, &["latin", "cite", "people"])?;
+                let mut args = self.string_args(node)?;
+                let text = args
+                    .pop()
+                    .ok_or_else(|| self.err(node, "`canticle` needs its text"))?;
+                if args.len() > 1 {
+                    return Err(self.err(node, "`canticle` takes a title and its text"));
+                }
+                let people = match props.get("people") {
+                    None => false,
+                    Some(v) => v
+                        .as_bool()
+                        .ok_or_else(|| self.err(node, "`people` is #true or #false"))?,
+                };
+                super::verses(&text).map_err(|m| self.err(node, m))?;
+                let c = Canticle {
+                    title: args.pop(),
+                    latin: self.text_prop(node, &props, "latin")?,
+                    cite: self.text_prop(node, &props, "cite")?,
+                    people,
+                    text,
+                };
+                (Block::Canticle(c), props)
+            }
+            "choose" => return self.choose(node),
+            "psalms" | "lesson" | "collect" | "hymn" | "sermon" => return self.slot(node),
+            _ => return Err(self.err(node, format!("no such part `{name}` (docs/services.md)"))),
+        };
+        Ok(Node::Block(block, self.cond(node, &props)?))
+    }
+
+    fn slot(&mut self, node: &KdlNode) -> Result<Node, Error> {
+        let name = node.name().value();
+        self.no_children(node)?;
+        let props = self.props(node, if name == "hymn" { &["label"] } else { &[] })?;
+        let cond = self.cond(node, &props)?;
+        let slot = match name {
+            "psalms" => match self.one_arg(node)?.as_str() {
+                "morning" => Slot::Psalms(Office::Morning),
+                "evening" => Slot::Psalms(Office::Evening),
+                _ => return Err(self.err(node, "`psalms` is `morning` or `evening`")),
+            },
+            "lesson" => match self.one_arg(node)?.as_str() {
+                "first" => Slot::Lesson(Reading::First),
+                "second" => Slot::Lesson(Reading::Second),
+                "gospel" => Slot::Lesson(Reading::Gospel),
+                _ => return Err(self.err(node, "`lesson` is `first`, `second` or `gospel`")),
+            },
+            "collect" => {
+                self.no_args(node)?;
+                Slot::Collect
+            }
+            "sermon" => {
+                self.no_args(node)?;
+                Slot::Sermon
+            }
+            _ => {
+                let name = self.one_arg(node)?;
+                let label = self
+                    .text_prop(node, &props, "label")?
+                    .unwrap_or(name.clone());
+                Slot::Hymn { name, label }
+            }
+        };
+        Ok(Node::Slot(slot, cond))
+    }
+
+    fn choose(&mut self, node: &KdlNode) -> Result<Node, Error> {
+        let props = self.props(node, &["label"])?;
+        let cond = self.cond(node, &props)?;
+        let name = self.one_arg(node)?;
+        let children = node.children().map(|c| c.nodes()).unwrap_or_default();
+        if children.is_empty() {
+            // The same choice again, as made where it was defined.
+            if props.contains_key("label") {
+                return Err(self.err(node, "a repeated `choose` takes no label"));
+            }
+            let c = self.chooses.get(&name).cloned().ok_or_else(|| {
+                self.err(
+                    node,
+                    format!("`choose {name}` has no options, and none came before"),
+                )
+            })?;
+            return Ok(Node::Choose(c, cond));
+        }
+        let label = self
+            .text_prop(node, &props, "label")?
+            .unwrap_or_else(|| name.clone());
+        let mut options = Vec::new();
+        let mut seen = Vec::new();
+        for child in children {
+            if child.name().value() != "option" {
+                return Err(self.err(child, "a `choose` holds only `option`s"));
+            }
+            let props = self.props(child, &["label"])?;
+            let ids = self.string_args(child)?;
+            if ids.is_empty() {
+                return Err(self.err(child, "an `option` needs a name"));
+            }
+            for id in &ids {
+                if seen.contains(id) {
+                    return Err(self.err(child, format!("a second option `{id}`")));
+                }
+                seen.push(id.clone());
+            }
+            let label = self
+                .text_prop(child, &props, "label")?
+                .unwrap_or_else(|| ids[0].clone());
+            options.push(Opt {
+                cond: self.cond(child, &props)?,
+                body: self.body(child)?,
+                ids,
+                label,
+            });
+        }
+        let c = Choose {
+            name: name.clone(),
+            label,
+            options,
+        };
+        self.chooses.entry(name).or_insert_with(|| c.clone());
+        Ok(Node::Choose(c, cond))
+    }
+}
