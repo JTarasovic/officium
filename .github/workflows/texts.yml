@@ -80,10 +80,17 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: witnesses
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/witnesses
           key: witnesses-
           restore-keys: witnesses-
 
-      - run: cargo xtask check --offline
+      # None saved yet (or none used for a week, and evicted): a warning, not
+      # a failure. The scheduled run checks the texts all the same.
+      - if: steps.witnesses.outputs.cache-matched-key == ''
+        run: echo "::warning::No witnesses saved, so the texts weren't checked. Save them with \`gh workflow run texts.yml\`."
+
+      - if: steps.witnesses.outputs.cache-matched-key != ''
+        run: cargo xtask check --offline
