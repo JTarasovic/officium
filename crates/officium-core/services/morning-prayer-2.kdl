@@ -1,0 +1,253 @@
+// Daily Morning Prayer: Rite Two, BCP 1979 pp. 75–102.
+//
+// So far the opening, pp. 75–84: the sentences, the Confession, the
+// Invitatory and the Psalter, the first lesson. It's the spike for the
+// service format (#9, docs/services.md). The text is checked in #10, and the
+// rest of the office is written in #12.
+
+title "Daily Morning Prayer: Rite Two"
+
+choose sentence label="Opening sentence" {
+    option advent-1 label="Mark 13:35, 36" when=advent {
+        sentence "Watch, for you do not know when the master of the house will come, in the evening, or at midnight, or at cockcrow, or in the morning, lest he come suddenly and find you asleep." cite="Mark 13:35, 36"
+    }
+    option advent-2 label="Isaiah 40:3" when=advent {
+        sentence "In the wilderness prepare the way of the Lord, make straight in the desert a highway for our God." cite="Isaiah 40:3"
+    }
+    option advent-3 label="Isaiah 40:5" when=advent {
+        sentence "The glory of the Lord shall be revealed, and all flesh shall see it together." cite="Isaiah 40:5"
+    }
+    option christmas-1 label="Luke 2:10, 11" when=christmas {
+        sentence "Behold, I bring you good news of a great joy which will come to all the people; for to you is born this day in the city of David, a Savior, who is Christ the Lord." cite="Luke 2:10, 11"
+    }
+    option christmas-2 label="Revelation 21:3" when=christmas {
+        sentence "Behold, the dwelling of God is with mankind. He will dwell with them, and they shall be his people, and God himself will be with them, and be their God." cite="Revelation 21:3"
+    }
+    option holy-week-1 label="Isaiah 53:6" when=holy-week {
+        sentence "All we like sheep have gone astray; we have turned every one to his own way; and the Lord has laid on him the iniquity of us all." cite="Isaiah 53:6"
+    }
+    option holy-week-2 label="Lamentations 1:12" when=holy-week {
+        sentence "Is it nothing to you, all you who pass by? Look and see if there is any sorrow like my sorrow which was brought upon me, whom the Lord has afflicted." cite="Lamentations 1:12"
+    }
+    option lent-1 label="1 John 1:8, 9" when=lent {
+        sentence "If we say we have no sin, we deceive ourselves, and the truth is not in us, but if we confess our sins, God, who is faithful and just, will forgive our sins and cleanse us from all unrighteousness." cite="1 John 1:8, 9"
+    }
+    option lent-2 label="Joel 2:13" when=lent {
+        sentence "Rend your hearts and not your garments. Return to the Lord your God, for he is gracious and merciful, slow to anger and abounding in steadfast love, and repents of evil." cite="Joel 2:13"
+    }
+    option easter-1 label="Alleluia! Christ is risen." when=easter {
+        versicles {
+            officiant "Alleluia! Christ is risen."
+            people "The Lord is risen indeed. Alleluia!"
+        }
+    }
+    option easter-2 label="Psalm 118:24" when=easter {
+        sentence "On this day the Lord has acted; we will rejoice and be glad in it." cite="Psalm 118:24"
+    }
+    option trinity label="Revelation 4:8" when=trinity-sunday {
+        sentence "Holy, holy, holy is the Lord God Almighty, who was, and is, and is to come!" cite="Revelation 4:8"
+    }
+    option saints-1 label="Colossians 1:12" when=saints-day {
+        sentence "We give thanks to the Father, who has made us worthy to share in the inheritance of the saints in light." cite="Colossians 1:12"
+    }
+    option epiphany-1 label="Isaiah 60:3" when=epiphany {
+        sentence "Nations shall come to your light, and kings to the brightness of your rising." cite="Isaiah 60:3"
+    }
+    option thanksgiving label="Psalm 105:1" when=thanksgiving {
+        sentence "Give thanks to the Lord, and call upon his Name; make known his deeds among the peoples." cite="Psalm 105:1"
+    }
+    option any-1 label="Philippians 1:2" {
+        sentence "Grace to you and peace from God our Father and the Lord Jesus Christ." cite="Philippians 1:2"
+    }
+    option any-2 label="Psalm 122:1" {
+        sentence "I was glad when they said to me, “Let us go to the house of the Lord.”" cite="Psalm 122:1"
+    }
+    option none label="None: begin with “Lord, open our lips”"
+}
+
+choose confession label="Confession of Sin" {
+    option said label="Said" {
+        heading "Confession of Sin"
+        rubric "The Officiant says to the people"
+        choose invitation label="Invitation to confession" {
+            option short label="Let us confess our sins" {
+                text "Let us confess our sins against God and our neighbor."
+            }
+            option long label="Dearly beloved" {
+                text "Dearly beloved, we have come together in the presence of Almighty God our heavenly Father, to set forth his praise, to hear his holy Word, and to ask, for ourselves and on behalf of others, those things that are necessary for our life and our salvation. And so that we may prepare ourselves in heart and mind to worship him, let us kneel in silence, and with penitent and obedient hearts confess our sins, that we may obtain forgiveness by his infinite goodness and mercy."
+            }
+        }
+        rubric "Silence may be kept."
+        rubric "Officiant and People together, all kneeling"
+        people """
+            Most merciful God,
+            we confess that we have sinned against you
+            in thought, word, and deed,
+            by what we have done,
+            and by what we have left undone.
+            We have not loved you with our whole heart;
+            we have not loved our neighbors as ourselves.
+            We are truly sorry and we humbly repent.
+            For the sake of your Son Jesus Christ,
+            have mercy on us and forgive us;
+            that we may delight in your will,
+            and walk in your ways,
+            to the glory of your Name. Amen.
+            """
+        choose officiant {
+            option priest {
+                rubric "The Priest alone stands and says"
+                text "Almighty God have mercy on you, forgive you all your sins through our Lord Jesus Christ, strengthen you in all goodness, and by the power of the Holy Spirit keep you in eternal life. Amen."
+            }
+            // The rubric's "us" for "you" and "our" for "your", done.
+            option deacon lay {
+                text "Almighty God have mercy on us, forgive us all our sins through our Lord Jesus Christ, strengthen us in all goodness, and by the power of the Holy Spirit keep us in eternal life. Amen."
+            }
+        }
+    }
+    option omitted label="Omitted: begin with “Lord, open our lips”"
+}
+
+heading "The Invitatory and Psalter"
+rubric "All stand"
+versicles {
+    officiant "Lord, open our lips."
+    people "And our mouth shall proclaim your praise."
+}
+rubric "Officiant and People"
+people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." when=lent
+people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen. Alleluia." unless=lent
+
+// The antiphon is said before and after the Invitatory Psalm: the two
+// `choose antiphon` share their name, so they share the choice.
+choose antiphon label="Antiphon" {
+    option advent label="In Advent" when=advent {
+        people "Our King and Savior now draws near: Come let us adore him."
+    }
+    option christmas label="On the Twelve Days of Christmas" when=christmas {
+        people "Alleluia. To us a child is born: Come let us adore him. Alleluia."
+    }
+    option epiphany label="From the Epiphany through the Baptism of Christ" when="epiphany-week baptism-of-christ transfiguration holy-cross" {
+        people "The Lord has shown forth his glory: Come let us adore him."
+    }
+    option lent label="In Lent" when=lent {
+        people "The Lord is full of compassion and mercy: Come let us adore him."
+    }
+    option incarnation-easter label="On Feasts of the Incarnation, in Easter Season" when=annunciation+easter {
+        people "Alleluia. The Word was made flesh and dwelt among us: Come let us adore him. Alleluia."
+    }
+    option incarnation label="On Feasts of the Incarnation" when="annunciation presentation" {
+        people "The Word was made flesh and dwelt among us: Come let us adore him."
+    }
+    option saints-easter label="On Major Saints’ Days, in Easter Season" when=saints-day+easter {
+        people "Alleluia. The Lord is glorious in his saints: Come let us adore him. Alleluia."
+    }
+    option easter label="From Easter Day until the Ascension" when=easter unless="ascensiontide pentecost" {
+        people "Alleluia. The Lord is risen indeed: Come let us adore him. Alleluia."
+    }
+    option ascension label="From Ascension Day until the Day of Pentecost" when=ascensiontide {
+        people "Alleluia. Christ the Lord has ascended into heaven: Come let us adore him. Alleluia."
+    }
+    option pentecost label="On the Day of Pentecost" when=pentecost {
+        people "Alleluia. The Spirit of the Lord renews the face of the earth: Come let us adore him. Alleluia."
+    }
+    option trinity label="On Trinity Sunday" when=trinity-sunday {
+        people "Father, Son, and Holy Spirit, one God: Come let us adore him."
+    }
+    option saints label="On All Saints and other Major Saints’ Days" when=saints-day {
+        people "The Lord is glorious in his saints: Come let us adore him."
+    }
+    option earth label="The earth is the Lord’s" {
+        people "The earth is the Lord’s for he made it: Come let us adore him."
+    }
+    option beauty label="Worship the Lord in the beauty of holiness" {
+        people "Worship the Lord in the beauty of holiness: Come let us adore him."
+    }
+    option mercy label="The mercy of the Lord is everlasting" {
+        people "The mercy of the Lord is everlasting: Come let us adore him."
+    }
+    option none label="None"
+}
+
+choose invitatory label="Invitatory Psalm" {
+    option pascha-nostrum label="Christ our Passover" when=easter-week {
+        canticle "Christ our Passover" latin="Pascha nostrum" cite="1 Corinthians 5:7–8; Romans 6:9–11; 1 Corinthians 15:20–22" """
+            Alleluia.
+            Christ our Passover has been sacrificed for us; *
+                therefore let us keep the feast,
+            Not with the old leaven, the leaven of malice and evil, *
+                but with the unleavened bread of sincerity and truth. Alleluia.
+
+            Christ being raised from the dead will never die again; *
+                death no longer has dominion over him.
+            The death that he died, he died to sin, once for all; *
+                but the life he lives, he lives to God.
+            So also consider yourselves dead to sin, *
+                and alive to God in Jesus Christ our Lord. Alleluia.
+
+            Christ has been raised from the dead, *
+                the first fruits of those who have fallen asleep.
+            For since by a man came death, *
+                by a man has come also the resurrection of the dead.
+            For as in Adam all die, *
+                so also in Christ shall all be made alive. Alleluia.
+            """
+    }
+    option venite label="Venite" {
+        canticle "Venite" cite="Psalm 95:1–7" """
+            Come, let us sing to the Lord; *
+                let us shout for joy to the Rock of our salvation.
+            Let us come before his presence with thanksgiving *
+                and raise a loud shout to him with psalms.
+
+            For the Lord is a great God, *
+                and a great King above all gods.
+            In his hand are the caverns of the earth, *
+                and the heights of the hills are his also.
+            The sea is his, for he made it, *
+                and his hands have molded the dry land.
+
+            Come, let us bow down, and bend the knee, *
+                and kneel before the Lord our Maker.
+            For he is our God,
+            and we are the people of his pasture and the sheep of his hand. *
+                Oh, that today you would hearken to his voice!
+            """
+    }
+    option jubilate label="Jubilate" {
+        canticle "Jubilate" cite="Psalm 100" """
+            Be joyful in the Lord, all you lands; *
+                serve the Lord with gladness
+                and come before his presence with a song.
+
+            Know this: The Lord himself is God; *
+                he himself has made us, and we are his;
+                we are his people and the sheep of his pasture.
+
+            Enter his gates with thanksgiving;
+            go into his courts with praise; *
+                give thanks to him and call upon his Name.
+
+            For the Lord is good;
+            his mercy is everlasting; *
+                and his faithfulness endures from age to age.
+            """
+    }
+}
+
+choose antiphon
+
+subheading "The Psalm or Psalms Appointed"
+psalms morning
+rubric "At the end of the Psalms is sung or said"
+canticle people=#true """
+    Glory to the Father, and to the Son, and to the Holy Spirit: *
+        as it was in the beginning, is now, and will be for ever. Amen.
+    """
+
+heading "The Lessons"
+lesson first
+versicles {
+    reader "The Word of the Lord."
+    people "Thanks be to God."
+}

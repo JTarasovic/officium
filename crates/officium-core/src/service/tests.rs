@@ -1,0 +1,302 @@
+use super::*;
+use crate::calendar::Day;
+
+/// Fills every slot with a marker block, so tests see where slots went.
+struct Marks;
+
+impl Fill for Marks {
+    fn fill(&self, slot: &Slot) -> Vec<Block> {
+        vec![Block::Rubric {
+            text: format!("[{slot:?}]"),
+        }]
+    }
+}
+
+fn tags(date: &str) -> Tags {
+    tags_of(&Day::of(date.parse().unwrap()))
+}
+
+fn choices(pairs: &[(&str, &str)]) -> Choices {
+    pairs
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+fn morning_prayer() -> Template {
+    Template::parse(services::MORNING_PRAYER_2).expect("parses")
+}
+
+fn texts(s: &Service) -> Vec<String> {
+    s.blocks
+        .iter()
+        .map(|b| match b {
+            Block::Text { lines, .. } => lines.join("/"),
+            Block::Rubric { text } | Block::Heading { text } | Block::Subheading { text } => {
+                text.clone()
+            }
+            Block::Sentence { cite, .. } => cite.clone(),
+            Block::Versicles { lines } => lines[0].text.clone(),
+            Block::Psalm { title, .. } => title.clone().unwrap_or_default(),
+            _ => String::new(),
+        })
+        .collect()
+}
+
+fn chosen(s: &Service, name: &str) -> String {
+    s.choices
+        .iter()
+        .find(|c| c.name == name)
+        .unwrap_or_else(|| panic!("no choice {name}"))
+        .chosen
+        .clone()
+}
+
+#[test]
+fn morning_prayer_for_st_john_2026() {
+    let t = morning_prayer();
+    assert_eq!(t.title, "Daily Morning Prayer: Rite Two");
+    let s = t.build(
+        &tags("2026-12-28"),
+        &choices(&[("officiant", "lay")]),
+        &Marks,
+    );
+    // Christmastide: its sentence, antiphon and the Alleluia; the Venite.
+    assert_eq!(chosen(&s, "sentence"), "christmas-1");
+    assert_eq!(chosen(&s, "antiphon"), "christmas");
+    assert_eq!(chosen(&s, "invitatory"), "venite");
+    assert_eq!(chosen(&s, "confession"), "said");
+    assert_eq!(chosen(&s, "officiant"), "deacon");
+    let t = texts(&s);
+    assert!(
+        t.iter()
+            .any(|l| l.starts_with("Almighty God have mercy on us,"))
+    );
+    assert!(!t.iter().any(|l| l.contains("The Priest alone")));
+    assert!(t.iter().any(|l| l.ends_with("Amen. Alleluia.")));
+    // The antiphon before and after the Venite.
+    let antiphon = "Alleluia. To us a child is born: Come let us adore him. Alleluia.";
+    let at: Vec<usize> = (0..t.len()).filter(|&i| t[i] == antiphon).collect();
+    let venite = t.iter().position(|l| l == "Venite").unwrap();
+    assert_eq!(at, [venite - 1, venite + 1]);
+    // The slots, in order.
+    let slots: Vec<&String> = t.iter().filter(|l| l.starts_with('[')).collect();
+    assert_eq!(slots, ["[Psalms(Morning)]", "[Lesson(First)]"]);
+    // Each choice listed once, the antiphon's too.
+    let names: Vec<&str> = s.choices.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "sentence",
+            "confession",
+            "invitation",
+            "officiant",
+            "antiphon",
+            "invitatory"
+        ]
+    );
+}
+
+#[test]
+fn a_priest_absolves() {
+    let s = morning_prayer().build(
+        &tags("2026-12-28"),
+        &choices(&[("officiant", "priest")]),
+        &Marks,
+    );
+    let t = texts(&s);
+    let i = t
+        .iter()
+        .position(|l| l == "The Priest alone stands and says")
+        .unwrap();
+    assert!(t[i + 1].starts_with("Almighty God have mercy on you,"));
+    // The people's Amen, set apart.
+    let Block::Text { amen, lines, .. } = &s.blocks[i + 1] else {
+        panic!()
+    };
+    assert!(amen);
+    assert!(lines[0].ends_with("eternal life."));
+}
+
+#[test]
+fn the_seasons_pick_the_defaults() {
+    let t = morning_prayer();
+    let lay = choices(&[("officiant", "lay")]);
+    let pick = |date: &str| {
+        let s = t.build(&tags(date), &lay, &Marks);
+        (
+            chosen(&s, "sentence"),
+            chosen(&s, "antiphon"),
+            chosen(&s, "invitatory"),
+        )
+    };
+    let own = |a: &str, b: &str, c: &str| (a.to_owned(), b.to_owned(), c.to_owned());
+    assert_eq!(pick("2026-12-07"), own("advent-1", "advent", "venite"));
+    assert_eq!(pick("2027-01-06"), own("epiphany-1", "epiphany", "venite"));
+    assert_eq!(pick("2027-02-17"), own("lent-1", "lent", "venite"));
+    assert_eq!(pick("2027-03-23"), own("holy-week-1", "lent", "venite"));
+    assert_eq!(
+        pick("2027-03-29"),
+        own("easter-1", "easter", "pascha-nostrum")
+    );
+    assert_eq!(pick("2027-05-10"), own("easter-1", "ascension", "venite"));
+    assert_eq!(pick("2027-05-16"), own("easter-1", "pentecost", "venite"));
+    assert_eq!(pick("2027-05-23"), own("trinity", "trinity", "venite"));
+    assert_eq!(pick("2027-07-22"), own("saints-1", "saints", "venite"));
+    assert_eq!(pick("2027-07-20"), own("any-1", "earth", "venite"));
+    // St. Mark, transferred into Easter Season: the saints' Alleluias.
+    assert_eq!(pick("2027-04-26").1, "saints-easter");
+    // No Alleluia after the Gloria in Lent.
+    let s = t.build(&tags("2027-02-17"), &lay, &Marks);
+    assert!(texts(&s).iter().any(|l| l.ends_with("for ever. Amen.")));
+}
+
+#[test]
+fn the_user_changes_a_choice() {
+    let s = morning_prayer().build(
+        &tags("2026-12-28"),
+        &choices(&[
+            ("officiant", "lay"),
+            ("invitatory", "jubilate"),
+            ("confession", "omitted"),
+            ("antiphon", "none"),
+        ]),
+        &Marks,
+    );
+    let t = texts(&s);
+    assert!(t.contains(&"Jubilate".to_owned()));
+    assert!(!t.contains(&"Venite".to_owned()));
+    assert!(!t.contains(&"Confession of Sin".to_owned()));
+    let c = s.choices.iter().find(|c| c.name == "invitatory").unwrap();
+    assert_eq!(
+        (c.default.as_str(), c.chosen.as_str()),
+        ("venite", "jubilate")
+    );
+    // Choices not met (the absolution, with the Confession left out) aren't listed.
+    assert!(!s.choices.iter().any(|c| c.name == "officiant"));
+    // An unknown option falls back to the default.
+    let s = morning_prayer().build(
+        &tags("2026-12-28"),
+        &choices(&[("invitatory", "magnificat")]),
+        &Marks,
+    );
+    assert_eq!(chosen(&s, "invitatory"), "venite");
+}
+
+#[test]
+fn canticle_verses() {
+    let v = verses(
+        "Alleluia.\nChrist our Passover has been sacrificed for us; *\n    therefore let us keep the feast,\nNot with the old leaven, *\n    but with sincerity. Alleluia.\n\nFor he is our God,\nand we are his people. *\n    Oh, that today\n    you would hearken!\nAlleluia.\n",
+    )
+    .unwrap();
+    let f = |i: usize| (v[i].first.clone(), v[i].second.clone(), v[i].stanza);
+    assert_eq!(v.len(), 4);
+    assert_eq!(
+        f(0),
+        (
+            vec![
+                "Alleluia.".into(),
+                "Christ our Passover has been sacrificed for us;".into()
+            ],
+            vec!["therefore let us keep the feast,".into()],
+            false
+        )
+    );
+    assert!(!f(1).2);
+    assert_eq!(f(2).0, ["For he is our God,", "and we are his people."]);
+    assert_eq!(f(2).1, ["Oh, that today", "you would hearken!"]);
+    assert!(f(2).2);
+    assert_eq!(f(3), (vec!["Alleluia.".into()], vec![], false));
+    assert!(verses("  indented first\n").is_err());
+    assert!(verses("\n\n").is_err());
+}
+
+fn error(src: &str) -> Error {
+    Template::parse(src).expect_err("an error")
+}
+
+#[test]
+fn mistakes_are_reported_where_they_are() {
+    let e = error("title \"T\"\nheading \"A\"\n  rubrik \"“B”\"\n");
+    assert_eq!((e.line, e.column), (3, 3));
+    assert!(e.message.contains("`rubrik`"), "{e}");
+
+    let e = error("title \"T\"\ntext \"x\" when=advnt\n");
+    assert_eq!(e.line, 2);
+    assert!(e.message.contains("`advnt`"), "{e}");
+
+    let e = error("title \"T\"\nchoose a { option x; option x; }\n");
+    assert!(e.message.contains("second option `x`"), "{e}");
+
+    let e = error("title \"T\"\nchoose a\n");
+    assert!(e.message.contains("none came before"), "{e}");
+
+    let e = error("title \"T\"\nversicles { bishop \"x\"; }\n");
+    assert!(e.message.contains("`bishop`"), "{e}");
+
+    let e = error("title \"T\"\ncanticle \"   oops *\"\n");
+    assert!(e.message.contains("indented line"), "{e}");
+
+    let e = error("title \"T\"\nsentence \"x\"\n");
+    assert!(e.message.contains("`cite`"), "{e}");
+
+    let e = error("heading \"A\"\n");
+    assert!(e.message.contains("no title"), "{e}");
+
+    let e = error("title \"T\"\ntext \"unterminated\n");
+    assert_eq!(e.line, 2, "{e}");
+}
+
+#[test]
+fn conditions_combine() {
+    let t = Template::parse(
+        "title \"T\"\ntext \"a\" when=\"advent lent+friday\"\ntext \"b\" unless=lent\ntext \"c\" when=easter unless=easter-week\n",
+    )
+    .unwrap();
+    let got = |date: &str| texts(&t.build(&tags(date), &Choices::new(), &Marks)).join(",");
+    assert_eq!(got("2026-12-07"), "a,b");
+    assert_eq!(got("2027-02-19"), "a"); // a Friday in Lent
+    assert_eq!(got("2027-02-18"), "");
+    assert_eq!(got("2027-03-29"), "b"); // Easter Week
+    assert_eq!(got("2027-04-05"), "b,c");
+}
+
+#[test]
+fn blocks_serialize_for_the_typst_template() {
+    let v = serde_json::to_value(Block::Text {
+        lines: vec!["a".into()],
+        people: true,
+        amen: false,
+    })
+    .unwrap();
+    assert_eq!(
+        v,
+        serde_json::json!({"kind": "text", "lines": ["a"], "people": true, "amen": false})
+    );
+}
+
+#[test]
+fn the_docs_list_every_tag() {
+    let docs = include_str!("../../../../docs/services.md");
+    for tag in known_tags() {
+        assert!(
+            docs.contains(&format!("`{tag}`")),
+            "docs/services.md lacks `{tag}`"
+        );
+    }
+}
+
+#[test]
+fn the_docs_examples_parse() {
+    // The examples, with their elisions filled, as a whole template.
+    let docs = include_str!("../../../../docs/services.md");
+    let mut src = String::from("title \"T\"\n");
+    for block in docs.split("```kdl\n").skip(1) {
+        let block = block.split("```").next().unwrap();
+        if block.starts_with("title") {
+            continue;
+        }
+        src.push_str(&block.replace("{ … }", "{ text \"x\" }"));
+    }
+    Template::parse(&src).unwrap_or_else(|e| panic!("{e}\n{src}"));
+}
