@@ -105,7 +105,8 @@ jobs:
           mkdir -p dist/officium
           cp "$BIN.exe" README.md LICENSE-MIT LICENSE-APACHE dist/officium/
           echo "--- linked DLLs"
-          dumpbin=$(find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe -path '*Hostx64/x64*' | head -1)
+          vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          dumpbin=$("$vswhere" -latest -find 'VC/Tools/MSVC/**/bin/Hostx64/x64/dumpbin.exe' | head -1 | tr -d '\r')
           "$dumpbin" -nologo -dependents "$BIN.exe"
           cd dist && 7z a -tzip -bso0 "officium-${{ steps.version.outputs.version }}-windows-x64.zip" officium
 
