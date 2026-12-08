@@ -1,0 +1,20 @@
+[
+  {
+    "day": "Jul 4",
+    "title": "Independence Day",
+    "psalms": { "morning": ["33"], "evening": ["107:1–32"] },
+    "lessons": {
+      "morning": { "first": "Sir 10:1–8, 12–18", "second": "Jas 5:7–10" },
+      "evening": { "first": "Mic 4:1–5", "second": "Rev 21:1–7" }
+    }
+  },
+  {
+    "day": "Thanksgiving",
+    "title": "Thanksgiving Day",
+    "psalms": { "morning": ["147"], "evening": ["145"] },
+    "lessons": {
+      "morning": { "first": "Deut 26:1–11", "second": "John 6:26–35" },
+      "evening": { "first": "Joel 2:21–27", "second": "1 Thess 5:12–24" }
+    }
+  }
+]

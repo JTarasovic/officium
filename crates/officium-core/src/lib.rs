@@ -1,8 +1,10 @@
 //! The calendar, the services and their typesetting, for officium.
 //!
-//! For now: typesetting with Typst, fonts and templates embedded in the binary.
+//! For now: the calendar and the office lectionary, and typesetting with
+//! Typst, fonts and templates embedded in the binary.
 
 mod booklet;
+pub mod calendar;
 pub mod sample;
 
 use std::sync::LazyLock;
