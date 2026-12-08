@@ -19,6 +19,7 @@ typst-pdf = "0.15"
 typst-render = "0.15"
 typst-assets = { version = "0.15", features = ["fonts"] }
 
+# No LTO: across Slint and Typst it took most of a warm build (47 s against
+# 5 s locally, minutes on a runner) and didn't make the binary smaller.
 [profile.release]
-lto = "thin"
 strip = true
