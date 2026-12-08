@@ -16,3 +16,7 @@ typst-assets.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 kdl = { version = "6.7.1", default-features = false, features = ["span"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+roxmltree = "0.21.2"

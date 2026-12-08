@@ -7,7 +7,7 @@ mod template;
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::bible::Paragraph;
 
@@ -18,7 +18,7 @@ use template::{Cond, Node};
 
 /// A part of a service, ready to typeset: what the office template reads
 /// from `service.json`.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Block {
     Heading {
@@ -92,7 +92,7 @@ impl Block {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Versicle {
     pub who: String,
     pub text: String,
@@ -102,7 +102,7 @@ pub struct Versicle {
 /// A verse of a psalm or canticle: the lines before the asterisk, and the
 /// indented lines after it. A few canticles, the Te Deum among them, indent
 /// lines with no asterisk.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Verse {
     pub n: Option<u32>,
     pub first: Vec<String>,

@@ -3838,6 +3838,7 @@ name = "officium-core"
 version = "0.0.1"
 dependencies = [
  "kdl",
+ "roxmltree",
  "serde",
  "serde_json",
  "typst",
@@ -3845,6 +3846,7 @@ dependencies = [
  "typst-layout",
  "typst-pdf",
  "typst-render",
+ "zip",
 ]
 
 [[package]]

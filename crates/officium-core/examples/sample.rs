@@ -1,9 +1,10 @@
-//! Writes the sample office as PDFs and PNG previews, with timings:
+//! Writes the sample office as PDFs, PNG previews and Word documents, with
+//! timings:
 //! `cargo run --release -p officium-core --example sample -- <out-dir>`
 
 use std::time::Instant;
 
-use officium_core::{Typeset, sample};
+use officium_core::{Typeset, docx, sample};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out = std::path::PathBuf::from(std::env::args().nth(1).ok_or("usage: sample <out-dir>")?);
@@ -24,8 +25,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )?;
         }
         let png = t.elapsed();
+        let t = Instant::now();
+        std::fs::write(
+            out.join(format!("{paper}.docx")),
+            docx(&sample::service(paper))?,
+        )?;
+        let word = t.elapsed();
         println!(
-            "{paper}: {} pages; layout {layout:?}, PDF {pdf:?}, PNGs {png:?}",
+            "{paper}: {} pages; layout {layout:?}, PDF {pdf:?}, PNGs {png:?}, DOCX {word:?}",
             doc.page_count()
         );
 

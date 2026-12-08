@@ -2,12 +2,12 @@
 //! `\v`, and the markers that set the text out: `\p` and `\m` a paragraph,
 //! `\q1` and `\q2` a line of poetry, `\b` a break between stanzas.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::passage::{Span, Verse};
 
 /// A paragraph of a lesson: prose, one line, or poetry, a line each.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Paragraph {
     pub poetry: bool,
     pub lines: Vec<String>,
