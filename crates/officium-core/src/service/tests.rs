@@ -124,6 +124,40 @@ fn morning_prayer_for_st_john_2026() {
 }
 
 #[test]
+fn the_closing_sentence_ends_with_the_peoples_amen() {
+    let s = morning_prayer().build(
+        &tags("2026-12-28"),
+        &choices(&[("officiant", "lay")]),
+        &Marks,
+    );
+    let sentences: Vec<(&str, bool)> = s
+        .blocks
+        .iter()
+        .filter_map(|b| match b {
+            Block::Sentence { text, amen, .. } => Some((text.as_str(), *amen)),
+            _ => None,
+        })
+        .collect();
+    let (opening, closing) = (sentences[0], sentences[sentences.len() - 1]);
+    assert!(!opening.1, "{opening:?}");
+    assert!(closing.1, "{closing:?}");
+    assert!(
+        closing.0.ends_with("be with us all evermore."),
+        "{closing:?}"
+    );
+}
+
+#[test]
+fn the_prayer_book_is_acknowledged() {
+    let s = morning_prayer().build(
+        &tags("2026-12-28"),
+        &choices(&[("officiant", "lay")]),
+        &Marks,
+    );
+    assert_eq!(s.acknowledgments(), [BCP]);
+}
+
+#[test]
 fn a_priest_absolves() {
     let s = morning_prayer().build(
         &tags("2026-12-28"),
