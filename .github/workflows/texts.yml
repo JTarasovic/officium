@@ -1,9 +1,12 @@
 name: Texts
 
 # The Prayer Book's texts against Wikisource's and bcponline's transcriptions
-# (data/bcp/README.md). Not on every change: it reads a few hundred pages from
-# both sites. When the texts or the check change, and weekly, as the
-# witnesses are corrected too.
+# (data/bcp/README.md). The pages are fetched only on a schedule (and by hand),
+# as the witnesses are corrected too, and saved to the Actions cache: never
+# committed, and not downloadable as an artifact would be. Changes to the
+# texts or the check are checked offline, against the latest pages saved, so a
+# site that doesn't answer can't hold them up, and the sites aren't asked for
+# a few hundred pages each time.
 on:
   pull_request:
     paths:
@@ -21,7 +24,7 @@ on:
       - "crates/officium-core/src/service/**"
       - "crates/xtask/**"
   schedule:
-    - cron: "17 6 * * 1"
+    - cron: "17 6 * * 1,4"
   workflow_dispatch:
 
 permissions:
@@ -36,7 +39,9 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  check:
+  # Fetch the pages afresh, save them, and check against them.
+  refresh:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -50,4 +55,42 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - run: mise run texts
+      - run: cargo xtask fetch
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/witnesses
+          key: witnesses-${{ github.run_id }}
+
+      - run: cargo xtask check --offline
+
+  # Check against the latest pages saved: no network.
+  check:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - id: witnesses
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/witnesses
+          key: witnesses-
+          restore-keys: witnesses-
+
+      # None saved yet (or none used for a week, and evicted): a warning, not
+      # a failure. The scheduled run checks the texts all the same.
+      - if: steps.witnesses.outputs.cache-matched-key == ''
+        run: echo "::warning::No witnesses saved, so the texts weren't checked. Save them with \`gh workflow run texts.yml\`."
+
+      - if: steps.witnesses.outputs.cache-matched-key != ''
+        run: cargo xtask check --offline
