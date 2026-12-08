@@ -1,0 +1,320 @@
+//! The work done off the UI thread: building the service (which may read
+//! lessons from API.bible), typesetting it, drawing the page shown, saving
+//! it, and reporting to API.bible's FUMS what was shown and saved.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+use officium_core::bible::api::{Fums, Http};
+use officium_core::bible::{self, Chain};
+use officium_core::order::Order;
+use officium_core::service::Service;
+use officium_core::{Typeset, docx};
+use slint::{Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel, Weak};
+
+use crate::strings;
+use crate::ui::{AppWindow, ChoiceRow, HymnRow};
+
+/// The pixels per point a page is drawn at.
+const SCALE: f32 = 2.0;
+
+/// What the window asks for, given in full so the latest stands alone.
+#[derive(Clone)]
+pub struct Job {
+    pub order: Order,
+    /// 0: US Letter; 1: the half-letter booklet.
+    pub paper: i32,
+    pub page: usize,
+    /// The translations the lessons are read from, in order.
+    pub lessons: Vec<String>,
+    pub key: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Pdf,
+    Docx,
+}
+
+pub enum Msg {
+    Build(Job),
+    Page(usize),
+    Export(PathBuf, Format),
+}
+
+/// The translations the lessons are read from, and the key.
+type Sources = (Vec<String>, Option<String>);
+
+/// The service last built.
+struct Built {
+    data: serde_json::Value,
+    doc: Typeset,
+    fums: Vec<String>,
+}
+
+/// Starts the worker, which reports to `ui`; `device` is the ID FUMS
+/// reports carry (none: nothing is reported).
+pub fn spawn(ui: Weak<AppWindow>, device: Option<String>) -> Sender<Msg> {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || run(rx, ui, device));
+    tx
+}
+
+fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
+    let fums = device.map(|d| Arc::new(Fums::new(&d, Arc::new(Http::new()))));
+    // The chain last made, and the translations and key it was made from.
+    let mut chain: Option<(Sources, Chain)> = None;
+    let mut built: Option<Built> = None;
+    let mut shown: Vec<String> = Vec::new();
+
+    while let Ok(first) = rx.recv() {
+        // Of what's waiting, only the latest build matters; pages and
+        // exports follow it, in order.
+        let mut msgs = vec![first];
+        msgs.extend(rx.try_iter());
+        let last_build = msgs.iter().rposition(|m| matches!(m, Msg::Build(_)));
+        let mut page = None;
+        for (i, msg) in msgs.into_iter().enumerate() {
+            match msg {
+                Msg::Build(job) if Some(i) == last_build => {
+                    busy(&ui, true);
+                    let wanted = (job.lessons.clone(), job.key.clone());
+                    let bibles = match &chain {
+                        Some((w, c)) if *w == wanted => c.clone(),
+                        _ => {
+                            let c = bible::chain(&job.lessons, job.key.as_deref());
+                            chain = Some((wanted, c.clone()));
+                            c
+                        }
+                    };
+                    let service = job.order.morning_prayer(bibles);
+                    let result = build(&job, &service);
+                    let status = match &result {
+                        Ok(_) => lessons_note(&job, &service),
+                        Err(e) => format!("Couldn't typeset: {e}"),
+                    };
+                    let rendered = result.ok().map(|b| {
+                        let image = draw(&b.doc, job.page);
+                        let count = b.doc.page_count();
+                        built = Some(b);
+                        (image, count)
+                    });
+                    // What's shown is reported once, not on each keystroke.
+                    if let (Some(f), Some(b)) = (&fums, &built)
+                        && b.fums != shown
+                    {
+                        shown = b.fums.clone();
+                        report(f, shown.clone());
+                    }
+                    show(&ui, &job, &service, rendered, status);
+                }
+                Msg::Build(_) => {}
+                Msg::Page(p) => page = Some(p),
+                Msg::Export(path, format) => {
+                    if let Some(p) = page.take() {
+                        draw_page(&ui, built.as_ref(), p);
+                    }
+                    let status = match &built {
+                        Some(b) => match save(b, &path, format) {
+                            Ok(()) => {
+                                if let Some(f) = &fums {
+                                    report(f, b.fums.clone());
+                                }
+                                format!("Saved {}", path.display())
+                            }
+                            Err(e) => format!("Couldn't save {}: {e}", path.display()),
+                        },
+                        None => "There's nothing to save yet.".into(),
+                    };
+                    set_status(&ui, status);
+                }
+            }
+        }
+        if let Some(p) = page {
+            draw_page(&ui, built.as_ref(), p);
+        }
+    }
+}
+
+fn build(job: &Job, service: &Service) -> Result<Built, officium_core::Error> {
+    let paper = if job.paper == 1 {
+        "half-letter"
+    } else {
+        "letter"
+    };
+    let data = service.data(&job.order.day_line(), paper);
+    let doc = Typeset::office(&data)?;
+    let doc = if job.paper == 1 { doc.booklet() } else { doc };
+    Ok(Built {
+        data,
+        doc,
+        fums: service.fums(),
+    })
+}
+
+/// Says where the lessons came from, if not from the first translation
+/// asked for.
+fn lessons_note(job: &Job, service: &Service) -> String {
+    let mut notes = Vec::new();
+    if job.lessons.first().is_some_and(|l| l == "cev") && job.key.is_none() {
+        notes.push("No API.bible key is kept, so the lessons are from the RV.".to_owned());
+    }
+    let passed = service.passed();
+    if !passed.is_empty() {
+        notes.push(format!("Some lessons fell back: {}.", passed.join("; ")));
+    }
+    notes.join(" ")
+}
+
+fn save(b: &Built, path: &PathBuf, format: Format) -> Result<(), String> {
+    let bytes = match format {
+        Format::Pdf => b.doc.pdf(),
+        Format::Docx => docx(&b.data),
+    }
+    .map_err(|e| e.to_string())?;
+    std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+/// Reports to FUMS on a thread of its own: a slow network doesn't hold up
+/// the preview.
+fn report(fums: &Arc<Fums>, tokens: Vec<String>) {
+    if tokens.is_empty() {
+        return;
+    }
+    let fums = fums.clone();
+    std::thread::spawn(move || {
+        let _ = fums.report(&tokens);
+    });
+}
+
+type Pixels = Option<(SharedPixelBuffer<Rgba8Pixel>, usize)>;
+
+/// A page as pixels, and the page drawn (the last, if there are fewer).
+fn draw(doc: &Typeset, page: usize) -> Pixels {
+    let page = page.min(doc.page_count().saturating_sub(1));
+    let (pixels, width, height) = doc.render(page, SCALE)?;
+    Some((
+        SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&pixels, width, height),
+        page,
+    ))
+}
+
+fn draw_page(ui: &Weak<AppWindow>, built: Option<&Built>, page: usize) {
+    let Some(b) = built else { return };
+    let Some((pixels, page)) = draw(&b.doc, page) else {
+        return;
+    };
+    let _ = ui.upgrade_in_event_loop(move |ui| {
+        ui.set_preview(slint::Image::from_rgba8_premultiplied(pixels));
+        ui.set_page(page as i32);
+    });
+}
+
+fn busy(ui: &Weak<AppWindow>, busy: bool) {
+    let _ = ui.upgrade_in_event_loop(move |ui| ui.set_busy(busy));
+}
+
+fn set_status(ui: &Weak<AppWindow>, status: String) {
+    let _ = ui.upgrade_in_event_loop(move |ui| ui.set_status(status.into()));
+}
+
+/// What a place for a hymn is called in the window: the rubric printed
+/// there says only that a hymn may be sung.
+fn hymn_place(name: &str, label: &str) -> String {
+    match name {
+        "opening" => "At the beginning".into(),
+        "anthem" => "After the Collects: a hymn or anthem".into(),
+        "closing" => "At the end".into(),
+        _ => label.into(),
+    }
+}
+
+/// Puts a built service in the window: the preview, the day, its choices
+/// and hymn places. Rows already shown are left alone, so typing in them
+/// isn't interrupted.
+fn show(
+    ui: &Weak<AppWindow>,
+    job: &Job,
+    service: &Service,
+    rendered: Option<(Pixels, usize)>,
+    status: String,
+) {
+    let observance = job
+        .order
+        .day_line()
+        .split_once(": ")
+        .map(|(_, o)| o.to_owned())
+        .unwrap_or_default();
+    let choices: Vec<_> = service
+        .choices
+        .iter()
+        .filter(|c| c.name != "officiant")
+        .map(|c| {
+            let (ids, labels): (Vec<_>, Vec<_>) = c.options.iter().cloned().unzip();
+            let index = ids.iter().position(|i| *i == c.chosen).unwrap_or(0);
+            (c.name.clone(), c.label.clone(), labels, ids, index as i32)
+        })
+        .collect();
+    let hymns: Vec<(String, String)> = service
+        .hymns
+        .iter()
+        .map(|(name, label)| (name.clone(), hymn_place(name, label)))
+        .collect();
+    let order = job.order.clone();
+    let _ = ui.upgrade_in_event_loop(move |ui| {
+        ui.set_busy(false);
+        ui.set_observance(observance.into());
+        ui.set_status(status.into());
+        if let Some((pixels, count)) = rendered {
+            if let Some((pixels, page)) = pixels {
+                ui.set_preview(slint::Image::from_rgba8_premultiplied(pixels));
+                ui.set_page(page as i32);
+            }
+            ui.set_pages(count as i32);
+        }
+
+        let current = ui.get_choices();
+        let same = current.row_count() == choices.len()
+            && current.iter().zip(&choices).all(|(r, c)| {
+                r.name == c.0.as_str()
+                    && r.index == c.4
+                    && r.ids.iter().map(String::from).eq(c.3.iter().cloned())
+            });
+        if !same {
+            let rows: Vec<ChoiceRow> = choices
+                .into_iter()
+                .map(|(name, label, labels, ids, index)| ChoiceRow {
+                    name: name.into(),
+                    label: label.into(),
+                    labels: strings(labels),
+                    ids: strings(ids),
+                    index,
+                })
+                .collect();
+            ui.set_choices(ModelRc::new(VecModel::from(rows)));
+        }
+
+        let current = ui.get_hymns();
+        let same = current.row_count() == hymns.len()
+            && current
+                .iter()
+                .zip(&hymns)
+                .all(|(r, (n, _))| r.name == n.as_str());
+        if !same {
+            let rows: Vec<HymnRow> = hymns
+                .into_iter()
+                .map(|(name, label)| {
+                    let h = order.hymns.get(&name).cloned().unwrap_or_default();
+                    HymnRow {
+                        name: name.into(),
+                        label: label.into(),
+                        number: h.number.into(),
+                        title: h.title.into(),
+                    }
+                })
+                .collect();
+            ui.set_hymns(ModelRc::new(VecModel::from(rows)));
+        }
+    });
+}

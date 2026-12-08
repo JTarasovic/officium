@@ -1,41 +1,407 @@
-import { Button, ComboBox, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import {
+    Button, ComboBox, DatePickerPopup, GroupBox, HorizontalBox, LineEdit, Palette, ScrollView,
+    TextEdit, VerticalBox,
+} from "std-widgets.slint";
+
+/// A choice the service meets: its options' labels and names, and the
+/// option chosen.
+export struct ChoiceRow {
+    name: string,
+    label: string,
+    labels: [string],
+    ids: [string],
+    index: int,
+}
+
+/// A place where a hymn may be sung, and the hymn chosen for it.
+export struct HymnRow {
+    name: string,
+    label: string,
+    number: string,
+    title: string,
+}
+
+component Label inherits Text {
+    vertical-alignment: center;
+    color: Palette.foreground;
+}
+
+component Link inherits Text {
+    in property <string> url;
+    callback open(string);
+    color: Palette.accent-background;
+    vertical-alignment: center;
+    accessible-role: button;
+    accessible-action-default => { root.open(root.url); }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(root.url); }
+    }
+}
 
 export component AppWindow inherits Window {
     title: "officium";
-    preferred-width: 720px;
-    preferred-height: 900px;
+    preferred-width: 1240px;
+    preferred-height: 920px;
+    min-width: 900px;
+    min-height: 600px;
 
-    in property <image> preview;
-    in property <string> status;
+    // The day.
+    in-out property <string> date-text;
+    in property <int> year;
+    in property <int> month;
+    in property <int> day;
+    in property <string> observance;
+    callback date-entered(string);
+    callback date-picked(int, int, int);
+    callback date-step(int);
+    callback today();
+
+    // What the user chooses.
+    in-out property <int> officiant;
+    in-out property <int> lessons;
+    in property <[ChoiceRow]> choices;
+    in property <[HymnRow]> hymns;
+    in-out property <string> sermon;
+    callback officiant-changed(int);
+    callback lessons-changed(int);
+    callback choice-changed(string, string);
+    callback hymn-edited(string, string, string);
+    callback sermon-edited(string);
+
+    // The preview and export.
     in-out property <int> paper: 0;
+    in property <image> preview;
+    in property <int> page;
+    in property <int> pages;
+    in property <string> status;
+    in property <bool> busy;
     callback paper-changed(int);
+    callback page-changed(int);
     callback export-pdf();
+    callback export-docx();
+    callback open-url(string);
 
-    VerticalBox {
-        HorizontalBox {
-            alignment: start;
-            ComboBox {
-                model: ["US Letter", "Half-letter booklet"];
-                current-index <=> root.paper;
-                selected => { root.paper-changed(self.current-index); }
-                accessible-label: "Paper";
-            }
-            Button {
-                text: "Export PDF…";
-                clicked => { root.export-pdf(); }
-            }
-            Text {
-                text: root.status;
-                vertical-alignment: center;
+    // The settings.
+    in property <bool> has-settings: true;
+    in property <string> key-status;
+    in property <bool> has-key;
+    in-out property <int> usual-officiant;
+    in-out property <int> usual-lessons;
+    callback save-key(string);
+    callback remove-key();
+    callback usual-officiant-changed(int);
+    callback usual-lessons-changed(int);
+
+    property <[string]> officiants: ["Priest", "Deacon", "Lay person"];
+    property <[string]> sources: ["CEV, then RV", "RV", "Citations only"];
+
+    date-popup := DatePickerPopup {
+        x: 16px;
+        y: 60px;
+        date: { year: root.year, month: root.month, day: root.day };
+        accepted(d) => {
+            self.close();
+            root.date-picked(d.year, d.month, d.day);
+        }
+        canceled => { self.close(); }
+    }
+
+    settings-popup := PopupWindow {
+        x: (root.width - 480px) / 2;
+        y: 80px;
+        width: 480px;
+        close-policy: no-auto-close;
+
+        Rectangle {
+            background: Palette.background;
+            border-color: Palette.border;
+            border-width: 1px;
+            border-radius: 6px;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #0004;
+
+            VerticalBox {
+                Text {
+                    text: "Settings";
+                    font-size: 18px;
+                    font-weight: 600;
+                    color: Palette.foreground;
+                }
+                GroupBox {
+                    title: "API.bible";
+                    VerticalBox {
+                        padding: 0;
+                        Label {
+                            text: "Lessons from the Contemporary English Version (CEV) need a key from API.bible, licensed for the CEV (CEVDCO).";
+                            wrap: word-wrap;
+                        }
+                        HorizontalBox {
+                            padding: 0;
+                            key := LineEdit {
+                                input-type: password;
+                                placeholder-text: root.has-key ? "A key is kept" : "Your API.bible key";
+                                accessible-label: "API.bible key";
+                            }
+                            Button {
+                                text: "Save";
+                                enabled: key.text != "";
+                                clicked => {
+                                    root.save-key(key.text);
+                                    key.text = "";
+                                }
+                            }
+                            Button {
+                                text: "Remove";
+                                enabled: root.has-key;
+                                clicked => { root.remove-key(); }
+                            }
+                        }
+                        Label {
+                            text: root.key-status;
+                            wrap: word-wrap;
+                        }
+                        Link {
+                            text: "Get a key at api.bible";
+                            url: "https://api.bible";
+                            open(u) => { root.open-url(u); }
+                        }
+                    }
+                }
+                GroupBox {
+                    title: "For each new service";
+                    GridLayout {
+                        spacing: 8px;
+                        Row {
+                            Label { text: "Officiant"; }
+                            ComboBox {
+                                model: root.officiants;
+                                current-index <=> root.usual-officiant;
+                                selected => { root.usual-officiant-changed(self.current-index); }
+                                accessible-label: "Usual officiant";
+                            }
+                        }
+                        Row {
+                            Label { text: "Lessons"; }
+                            ComboBox {
+                                model: root.sources;
+                                current-index <=> root.usual-lessons;
+                                selected => { root.usual-lessons-changed(self.current-index); }
+                                accessible-label: "Usual source of the lessons";
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    Button {
+                        text: "Close";
+                        clicked => { settings-popup.close(); }
+                    }
+                }
             }
         }
+    }
+
+    HorizontalLayout {
+        // The service: the day and the choices.
         Rectangle {
-            background: #e0e0e0;
-            Image {
-                source: root.preview;
-                image-fit: contain;
-                accessible-role: image;
-                accessible-label: "Preview of the first page";
+            width: 400px;
+            VerticalLayout {
+                ScrollView {
+                    VerticalBox {
+                        alignment: start;
+                        GroupBox {
+                            title: "Day";
+                            VerticalBox {
+                                padding: 0;
+                                HorizontalBox {
+                                    padding: 0;
+                                    Button {
+                                        text: "‹";
+                                        accessible-label: "The day before";
+                                        clicked => { root.date-step(-1); }
+                                    }
+                                    LineEdit {
+                                        text <=> root.date-text;
+                                        placeholder-text: "YYYY-MM-DD";
+                                        accessible-label: "Date";
+                                        accepted(t) => { root.date-entered(t); }
+                                    }
+                                    Button {
+                                        text: "›";
+                                        accessible-label: "The day after";
+                                        clicked => { root.date-step(1); }
+                                    }
+                                    Button {
+                                        text: "Calendar…";
+                                        clicked => { date-popup.show(); }
+                                    }
+                                    Button {
+                                        text: "Today";
+                                        clicked => { root.today(); }
+                                    }
+                                }
+                                Text {
+                                    text: root.observance;
+                                    wrap: word-wrap;
+                                    font-weight: 600;
+                                    color: Palette.foreground;
+                                }
+                            }
+                        }
+                        GroupBox {
+                            title: "Morning Prayer, Rite Two";
+                            GridLayout {
+                                spacing: 8px;
+                                Row {
+                                    Label { text: "Officiant"; }
+                                    ComboBox {
+                                        model: root.officiants;
+                                        current-index <=> root.officiant;
+                                        selected => { root.officiant-changed(self.current-index); }
+                                        accessible-label: "Officiant";
+                                    }
+                                }
+                                Row {
+                                    Label { text: "Lessons"; }
+                                    ComboBox {
+                                        model: root.sources;
+                                        current-index <=> root.lessons;
+                                        selected => { root.lessons-changed(self.current-index); }
+                                        accessible-label: "Source of the lessons";
+                                    }
+                                }
+                            }
+                        }
+                        GroupBox {
+                            title: "Choices";
+                            VerticalBox {
+                                padding: 0;
+                                for c in root.choices: VerticalLayout {
+                                    spacing: 2px;
+                                    Label { text: c.label; }
+                                    ComboBox {
+                                        model: c.labels;
+                                        current-index: c.index;
+                                        selected => { root.choice-changed(c.name, c.ids[self.current-index]); }
+                                        accessible-label: c.label;
+                                    }
+                                }
+                            }
+                        }
+                        GroupBox {
+                            title: "Hymns";
+                            VerticalBox {
+                                padding: 0;
+                                for h in root.hymns: VerticalLayout {
+                                    spacing: 2px;
+                                    Label { text: h.label; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        number := LineEdit {
+                                            width: 72px;
+                                            text: h.number;
+                                            placeholder-text: "No.";
+                                            accessible-label: h.label + ": number";
+                                            edited(t) => { root.hymn-edited(h.name, t, title.text); }
+                                        }
+                                        title := LineEdit {
+                                            text: h.title;
+                                            placeholder-text: "Title";
+                                            accessible-label: h.label + ": title";
+                                            edited(t) => { root.hymn-edited(h.name, number.text, t); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        GroupBox {
+                            title: "Sermon and notices";
+                            TextEdit {
+                                height: 180px;
+                                text <=> root.sermon;
+                                wrap: word-wrap;
+                                placeholder-text: "Printed after the Lessons; a blank line between paragraphs";
+                                accessible-label: "Sermon and notices";
+                                edited(t) => { root.sermon-edited(t); }
+                            }
+                        }
+                    }
+                }
+                HorizontalBox {
+                    Link {
+                        text: "Powered by API.bible";
+                        url: "https://api.bible";
+                        open(u) => { root.open-url(u); }
+                    }
+                    Rectangle {}
+                    Button {
+                        text: "Settings…";
+                        enabled: root.has-settings;
+                        clicked => { settings-popup.show(); }
+                    }
+                }
+            }
+        }
+
+        // The preview, and export.
+        VerticalBox {
+            HorizontalBox {
+                padding: 0;
+                alignment: start;
+                vertical-stretch: 0;
+                ComboBox {
+                    model: ["US Letter", "Half-letter booklet"];
+                    current-index <=> root.paper;
+                    selected => { root.paper-changed(self.current-index); }
+                    accessible-label: "Paper";
+                }
+                Button {
+                    text: "Export PDF…";
+                    clicked => { root.export-pdf(); }
+                }
+                Button {
+                    text: "Export Word…";
+                    clicked => { root.export-docx(); }
+                }
+                Rectangle { width: 16px; }
+                Button {
+                    text: "‹";
+                    enabled: root.page > 0;
+                    accessible-label: "Previous page";
+                    clicked => { root.page-changed(root.page - 1); }
+                }
+                Label {
+                    text: root.pages == 0 ? "" : (root.paper == 1 ? "Sheet side " : "Page ") + (root.page + 1) + " of " + root.pages;
+                }
+                Button {
+                    text: "›";
+                    enabled: root.page + 1 < root.pages;
+                    accessible-label: "Next page";
+                    clicked => { root.page-changed(root.page + 1); }
+                }
+                Label {
+                    text: root.busy ? "Updating…" : "";
+                    color: Palette.foreground.transparentize(40%);
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                background: #d8d8d8;
+                Image {
+                    width: parent.width - 24px;
+                    height: parent.height - 24px;
+                    source: root.preview;
+                    image-fit: contain;
+                    accessible-role: image;
+                    accessible-label: "Preview of the page";
+                }
+            }
+            Label {
+                vertical-stretch: 0;
+                text: root.status;
+                wrap: word-wrap;
             }
         }
     }

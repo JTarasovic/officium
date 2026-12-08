@@ -1,7 +1,8 @@
 //! What the app keeps for the user: the API.bible key, in the OS's keychain
 //! (Windows' Credential Manager, the macOS Keychain, the Secret Service on
-//! Linux) or, where there's none, in the settings file; and the device ID
-//! that FUMS reports carry, in the settings file.
+//! Linux) or, where there's none, in the settings file; and, in the
+//! settings file, the device ID that FUMS reports carry, the usual
+//! officiant and the translations the lessons are read from.
 
 use std::path::PathBuf;
 
@@ -69,7 +70,18 @@ struct File {
     /// Only where there's no keychain.
     #[serde(skip_serializing_if = "Option::is_none")]
     api_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    officiant: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lessons: Option<Vec<String>>,
 }
+
+/// The officiant when none is set.
+pub const OFFICIANT: &str = "lay";
+
+/// The translations the lessons are read from when none are set, in order:
+/// the CEV (with a key), then the RV (`bible::chain`).
+pub const LESSONS: [&str; 2] = ["cev", "rv"];
 
 /// The user's settings: a file, and the keychain.
 pub struct Settings {
@@ -158,6 +170,34 @@ impl Settings {
         Ok(kept)
     }
 
+    /// The usual officiant: `priest`, `deacon` or `lay`.
+    pub fn officiant(&self) -> String {
+        self.read()
+            .ok()
+            .and_then(|f| f.officiant)
+            .unwrap_or_else(|| OFFICIANT.to_owned())
+    }
+
+    pub fn set_officiant(&self, officiant: &str) -> Result<(), String> {
+        let mut file = self.read()?;
+        file.officiant = Some(officiant.to_owned());
+        self.write(&file)
+    }
+
+    /// The translations the lessons are read from, in order (`bible::chain`).
+    pub fn lessons(&self) -> Vec<String> {
+        self.read()
+            .ok()
+            .and_then(|f| f.lessons)
+            .unwrap_or_else(|| LESSONS.map(str::to_owned).to_vec())
+    }
+
+    pub fn set_lessons(&self, lessons: &[String]) -> Result<(), String> {
+        let mut file = self.read()?;
+        file.lessons = Some(lessons.to_vec());
+        self.write(&file)
+    }
+
     /// Forgets the API.bible key, wherever it was kept. The passages read
     /// with it should go too: `Cache::clear`.
     pub fn delete_api_key(&self) -> Result<(), String> {
@@ -239,6 +279,21 @@ mod tests {
         assert_eq!(s.device_id().unwrap(), id);
         s.delete_api_key().unwrap();
         assert_eq!(s.api_key().unwrap(), None);
+        assert_eq!(s.device_id().unwrap(), id);
+    }
+
+    #[test]
+    fn the_officiant_and_the_lessons_are_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = settings(&dir, true);
+        assert_eq!(s.officiant(), "lay");
+        assert_eq!(s.lessons(), ["cev", "rv"]);
+        let id = s.device_id().unwrap();
+        s.set_officiant("priest").unwrap();
+        s.set_lessons(&["rv".to_owned()]).unwrap();
+        let s = settings(&dir, true);
+        assert_eq!(s.officiant(), "priest");
+        assert_eq!(s.lessons(), ["rv"]);
         assert_eq!(s.device_id().unwrap(), id);
     }
 }

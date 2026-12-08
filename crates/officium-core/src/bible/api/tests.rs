@@ -374,3 +374,22 @@ fn a_service_carries_its_tokens_and_the_copyright() {
             .contains(&"Made-Up Version © 2026.".to_owned())
     );
 }
+
+/// A service whose lessons fell back says why, each reason once.
+#[test]
+fn a_service_says_why_its_lessons_fell_back() {
+    use crate::calendar::Date;
+    use crate::order::Order;
+
+    let offline = Arc::new(Mock {
+        offline: true,
+        ..Mock::default()
+    });
+    let chain = Chain::new(vec![Arc::new(bible(&offline, None)), Arc::new(Rv)]);
+    let service = Order::new(Date::new(2026, 12, 28).unwrap(), "lay").morning_prayer(chain);
+    assert_eq!(
+        service.passed(),
+        ["MUV: API.bible can't be reached: offline"]
+    );
+    assert!(service.fums().is_empty());
+}
