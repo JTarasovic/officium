@@ -46,7 +46,7 @@ In `versicles`, `who` is `officiant`, `people`, `reader`, `priest`, `deacon`, `c
 
 ### Canticles
 
-A canticle is written as the Prayer Book prints it. A line ending in `*` ends the first half of a verse, and the indented lines after it are the second half. A first half may run over several lines, and a blank line starts a new group of verses.
+A canticle is written as the Prayer Book prints it. A line ending in `*` ends the first half of a verse, and the indented lines after it are the second half. A first half may run over several lines, and a blank line starts a new group of verses. Indented lines without an asterisk before them, as in the Te Deum, are printed indented, with no asterisk.
 
 ```kdl
 canticle "Venite" cite="Psalm 95:1–7" """

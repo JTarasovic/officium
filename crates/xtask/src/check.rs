@@ -1,0 +1,401 @@
+//! Compares our texts, word by word and line by line, with Wikisource's and
+//! bcponline's transcriptions of the printed book, and fails on any
+//! difference not settled in `data/bcp/differences.kdl`.
+
+use std::collections::BTreeSet;
+
+use kdl::KdlDocument;
+use officium_core::texts::{self, Part};
+use similar::{Algorithm, DiffOp, capture_diff_slices};
+
+use crate::fetch;
+use crate::import::data_dir;
+use crate::markup::{self, ITALIC, Line, ROMAN};
+use crate::tokens::{BREAK, Stream, Tok, join, words};
+
+/// A text of ours and where the witnesses print it.
+struct Corpus {
+    name: &'static str,
+    ours: Stream,
+    /// Whether line breaks count: not in prose.
+    breaks: bool,
+    /// Whether what's in italics counts: not among the collects, where it's
+    /// directions and the proper prefaces.
+    italics: bool,
+    wikisource: std::ops::RangeInclusive<u32>,
+    bcponline: &'static [&'static str],
+    /// Where in the witnesses' pages the text starts: the line with these
+    /// words. It ends with the paragraph with `end`.
+    start: String,
+    end: String,
+}
+
+fn verses(s: &mut Stream, at: &dyn Fn(Option<u32>) -> String, part: &Part) {
+    for v in &part.verses {
+        let at = at(v.n);
+        if let Some(n) = v.n {
+            s.push(&n.to_string(), &at);
+        }
+        for (i, l) in v.first.iter().enumerate() {
+            s.push(l, &at);
+            if i + 1 == v.first.len() && v.asterisk {
+                s.push("*", &at);
+            }
+            s.brk(&at);
+        }
+        for l in &v.second {
+            s.push(l, &at);
+            s.brk(&at);
+        }
+    }
+}
+
+fn psalter() -> Corpus {
+    let mut s = Stream::default();
+    for p in texts::psalter() {
+        let at = |v: Option<u32>| match v {
+            Some(v) => format!("Psalm {}:{v}", p.n),
+            None => format!("Psalm {}", p.n),
+        };
+        let single = p.parts.len() == 1 && p.parts[0].title.is_none();
+        s.push(&p.n.to_string(), &at(None));
+        if single && let Some(l) = &p.parts[0].latin {
+            s.push(l, &at(None));
+        }
+        s.brk(&at(None));
+        for (i, part) in p.parts.iter().enumerate() {
+            if !single {
+                let title = part.title.as_deref().unwrap_or("");
+                if i > 0 && title.starts_with("Part ") {
+                    s.push(&format!("Psalm {}:", p.n), &at(None));
+                }
+                s.push(title, &at(None));
+                if let Some(l) = &part.latin {
+                    s.push(l, &at(None));
+                }
+                s.brk(&at(None));
+            }
+            verses(&mut s, &at, part);
+        }
+    }
+    let last = texts::psalter().last().unwrap();
+    let last = last.parts.last().unwrap().verses.last().unwrap();
+    Corpus {
+        name: "psalter",
+        ours: s,
+        breaks: true,
+        italics: true,
+        wikisource: 585..=808,
+        bcponline: &["Psalter/the_psalter.html"],
+        start: texts::psalter()[0].parts[0]
+            .latin
+            .clone()
+            .unwrap_or_default(),
+        end: last.first[0].clone(),
+    }
+}
+
+fn canticles(
+    range: std::ops::RangeInclusive<u32>,
+    wikisource: std::ops::RangeInclusive<u32>,
+    bcponline: &'static [&'static str],
+) -> Corpus {
+    let mut s = Stream::default();
+    let all: Vec<_> = texts::canticles()
+        .iter()
+        .filter(|c| range.contains(&c.n))
+        .collect();
+    for c in &all {
+        let at = |_: Option<u32>| format!("Canticle {}", c.n);
+        let at = &at;
+        s.push(&c.n.to_string(), &at(None));
+        s.push(&c.title, &at(None));
+        if let Some(l) = &c.latin {
+            s.push(l, &at(None));
+        }
+        s.brk(&at(None));
+        for t in [&c.cite, &c.rubric].into_iter().flatten() {
+            s.push(t, &at(None));
+            s.brk(&at(None));
+        }
+        for part in &c.sections {
+            if let Some(t) = &part.title {
+                s.push(t, &at(None));
+                s.brk(&at(None));
+            }
+            verses(&mut s, at, part);
+        }
+    }
+    let last = all.last().unwrap().sections.last().unwrap();
+    let last = last.verses.last().unwrap();
+    Corpus {
+        name: if *range.start() == 1 {
+            "canticles 1–7"
+        } else {
+            "canticles 8–21"
+        },
+        ours: s,
+        breaks: true,
+        italics: true,
+        wikisource,
+        bcponline,
+        start: all[0].title.clone(),
+        end: last.first[0].clone(),
+    }
+}
+
+fn collects() -> Corpus {
+    let mut s = Stream::default();
+    for c in texts::collects() {
+        s.push(&c.title, &c.title);
+        s.push(&c.text, &c.title);
+        for alt in &c.alternatives {
+            s.push(alt, &c.title);
+        }
+    }
+    Corpus {
+        name: "collects",
+        ours: s,
+        breaks: false,
+        italics: false,
+        wikisource: 211..=246,
+        bcponline: &["Collects/seasonsc.html", "Collects/holydaysc.html"],
+        start: texts::collects()[0].title.clone(),
+        end: "the relief of all who are in need".into(),
+    }
+}
+
+/// The Psalter's headings, which aren't the psalms' text: "Book Two",
+/// "Second Day: Morning Prayer".
+fn furniture(l: &Line) -> bool {
+    let t = l.text.replace([ITALIC, ROMAN], "");
+    let t = t.trim();
+    let book = ["One", "Two", "Three", "Four", "Five"].map(|n| format!("Book {n}"));
+    book.iter().any(|b| b == t)
+        || t.ends_with("Day: Morning Prayer")
+        || t.ends_with("Day: Evening Prayer")
+}
+
+fn plain(l: &Line) -> Vec<String> {
+    words(&l.text.replace([ITALIC, ROMAN], ""))
+}
+
+/// The lines from the one with `start` to the end of the paragraph with `end`.
+fn crop(lines: Vec<Line>, start: &str, end: &str) -> Result<Vec<Line>, String> {
+    let has = |l: &Line, w: &[String]| plain(l).windows(w.len()).any(|x| x == w);
+    let (start, end) = (words(start), words(end));
+    let i = lines
+        .iter()
+        .position(|l| has(l, &start))
+        .ok_or_else(|| format!("no `{}`", join_owned(&start)))?;
+    let j = lines[i..]
+        .iter()
+        .position(|l| has(l, &end))
+        .ok_or_else(|| format!("no `{}`", join_owned(&end)))?
+        + i;
+    let k = lines[j..]
+        .iter()
+        .position(|l| l.text.is_empty())
+        .map_or(lines.len(), |k| k + j);
+    Ok(lines[i..k].to_vec())
+}
+
+fn join_owned(w: &[String]) -> String {
+    join(&w.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// A place where a witness reads otherwise.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Difference {
+    witness: String,
+    at: String,
+    ours: String,
+    theirs: String,
+}
+
+fn toks(s: &[Tok]) -> Vec<&str> {
+    s.iter().map(|t| t.s.as_str()).collect()
+}
+
+fn compare(corpus: &Corpus, witness: &str, theirs: &Stream) -> Vec<(Difference, String)> {
+    let a: Vec<&str> = corpus.ours.toks.iter().map(|t| t.s.as_str()).collect();
+    let b: Vec<&str> = theirs.toks.iter().map(|t| t.s.as_str()).collect();
+    let ops = capture_diff_slices(Algorithm::Myers, &a, &b);
+    // Runs of changes, as (ours, theirs) ranges.
+    let mut runs: Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> = Vec::new();
+    let mut open = false;
+    for op in ops {
+        let (o, t) = (op.old_range(), op.new_range());
+        if matches!(op, DiffOp::Equal { .. }) {
+            open = false;
+            continue;
+        }
+        match runs.last_mut() {
+            Some(r) if open => {
+                r.0.end = o.end;
+                r.1.end = t.end;
+            }
+            _ => runs.push((o, t)),
+        }
+        open = true;
+    }
+    runs.into_iter()
+        .map(|(o, t)| {
+            let ours = &corpus.ours.toks;
+            let at = ours
+                .get(o.start)
+                .filter(|_| !o.is_empty())
+                .or_else(|| ours.get(o.start.saturating_sub(1)))
+                .map(|t| t.at.clone())
+                .unwrap_or_default();
+            let page = theirs
+                .toks
+                .get(t.start)
+                .or_else(|| theirs.toks.get(t.start.saturating_sub(1)))
+                .map(|t| t.at.clone())
+                .unwrap_or_default();
+            let before = join(&toks(&ours[o.start.saturating_sub(4)..o.start]));
+            let after = join(&toks(&ours[o.end..(o.end + 4).min(ours.len())]));
+            let d = Difference {
+                witness: witness.into(),
+                at,
+                ours: join(&toks(&ours[o.clone()])),
+                theirs: join(&toks(&theirs.toks[t])),
+            };
+            let shown = format!(
+                "{} ({witness}{}{page}): …{before} [{} → {}] {after}…",
+                d.at,
+                if page.is_empty() { "" } else { ", " },
+                d.ours,
+                d.theirs
+            );
+            (d, shown)
+        })
+        .collect()
+}
+
+fn known() -> Result<Vec<Difference>, String> {
+    let path = data_dir().join("differences.kdl");
+    let src = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let doc = KdlDocument::parse_v2(&src).map_err(|e| format!("differences.kdl: {e}"))?;
+    let mut out = Vec::new();
+    for n in doc.nodes() {
+        let arg = |i: usize| {
+            n.entries()
+                .iter()
+                .filter(|e| e.name().is_none())
+                .nth(i)
+                .and_then(|e| e.value().as_string())
+                .map(str::to_owned)
+        };
+        let prop = |k: &str| n.get(k).and_then(|v| v.as_string()).map(str::to_owned);
+        let bad = || format!("differences.kdl: `{n}`");
+        if n.name().value() != "difference" || prop("why").is_none_or(|w| w.trim().is_empty()) {
+            return Err(bad());
+        }
+        out.push(Difference {
+            witness: arg(0).ok_or_else(bad)?,
+            at: arg(1).ok_or_else(bad)?,
+            ours: prop("ours").ok_or_else(bad)?,
+            theirs: prop("theirs").ok_or_else(bad)?,
+        });
+    }
+    Ok(out)
+}
+
+fn quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+pub fn run(only: Option<&str>) -> Result<(), String> {
+    let known = known()?;
+    let corpora = [
+        psalter(),
+        canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
+        canticles(8..=21, 85..=96, &["DailyOffice/mp2.html"]),
+        collects(),
+    ];
+    let mut found: Vec<(Difference, String)> = Vec::new();
+    for c in corpora
+        .iter()
+        .filter(|c| only.is_none_or(|o| c.name.starts_with(o)))
+    {
+        let ws = fetch::wikisource(c.wikisource.clone())?;
+        let ws: Vec<Line> = ws
+            .iter()
+            .flat_map(|(p, t)| markup::wikitext(*p, t))
+            .collect();
+        let mut bo = Vec::new();
+        for page in c.bcponline {
+            bo.extend(markup::html(&fetch::bcponline(page)?));
+            bo.push(Line {
+                text: String::new(),
+                page: None,
+            });
+        }
+        for (witness, lines) in [("wikisource", ws), ("bcponline", bo)] {
+            let lines = crop(lines, &c.start, &c.end)
+                .map_err(|e| format!("{} in {witness}: {e}", c.name))?;
+            let lines: Vec<Line> = lines.into_iter().filter(|l| !furniture(l)).collect();
+            let theirs = Stream::lines(&lines, c.breaks, c.italics);
+            let mut ours = Stream::default();
+            ours.toks = c
+                .ours
+                .toks
+                .iter()
+                .filter(|t| c.breaks || t.s != BREAK)
+                .cloned()
+                .collect();
+            if ours.toks.last().is_some_and(|t| t.s == BREAK) {
+                ours.toks.pop();
+            }
+            let corpus = Corpus {
+                ours,
+                start: String::new(),
+                end: String::new(),
+                bcponline: &[],
+                wikisource: 0..=0,
+                ..*c
+            };
+            let diffs = compare(&corpus, witness, &theirs);
+            eprintln!(
+                "{}: {} tokens, {witness} {}: {} differences",
+                c.name,
+                corpus.ours.toks.len(),
+                theirs.toks.len(),
+                diffs.len()
+            );
+            found.extend(diffs);
+        }
+    }
+    let seen: BTreeSet<&Difference> = found.iter().map(|(d, _)| d).collect();
+    let mut failed = false;
+    for (d, shown) in &found {
+        if !known.contains(d) {
+            failed = true;
+            println!("{shown}");
+            println!(
+                "difference {} {} ours={} theirs={} why=\"\"\n",
+                quote(&d.witness),
+                quote(&d.at),
+                quote(&d.ours),
+                quote(&d.theirs)
+            );
+        }
+    }
+    if only.is_none() {
+        for d in known.iter().filter(|d| !seen.contains(d)) {
+            failed = true;
+            println!(
+                "no longer found: {} at {}: [{} → {}]",
+                d.witness, d.at, d.ours, d.theirs
+            );
+        }
+    }
+    if failed {
+        Err("differences not settled in data/bcp/differences.kdl".into())
+    } else {
+        eprintln!("every difference is settled");
+        Ok(())
+    }
+}

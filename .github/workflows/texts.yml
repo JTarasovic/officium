@@ -1,0 +1,49 @@
+name: Texts
+
+# The Prayer Book's texts against Wikisource's and bcponline's transcriptions
+# (data/bcp/README.md). Not on every change: it reads a few hundred pages from
+# both sites. When the texts or the check change, and weekly, as the
+# witnesses are corrected too.
+on:
+  pull_request:
+    paths:
+      - "crates/officium-core/data/bcp/**"
+      - "crates/officium-core/src/texts.rs"
+      - "crates/xtask/**"
+  push:
+    branches: [main]
+    paths:
+      - "crates/officium-core/data/bcp/**"
+      - "crates/officium-core/src/texts.rs"
+      - "crates/xtask/**"
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: texts-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - run: mise run texts

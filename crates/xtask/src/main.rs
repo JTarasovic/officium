@@ -1,0 +1,39 @@
+//! `cargo xtask import <psalter|canticles|collects> [--force]`: the one-off
+//! import of Vittv's text into `data/bcp/`.
+//!
+//! `cargo xtask check [psalter|canticles|collects] [--refresh]`: our texts
+//! against Wikisource and bcponline, cached under `target/witnesses/`.
+
+mod check;
+mod fetch;
+mod import;
+mod markup;
+mod tokens;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    if flag("--refresh") {
+        fetch::REFRESH.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let rest: Vec<&str> = args
+        .iter()
+        .map(String::as_str)
+        .filter(|a| !a.starts_with("--"))
+        .collect();
+    let result = match rest.as_slice() {
+        ["import", what] => import::run(what, flag("--force")),
+        ["check"] => check::run(None),
+        ["check", what] => check::run(Some(what)),
+        _ => Err("usage: cargo xtask import <psalter|canticles|collects> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh]".into()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}

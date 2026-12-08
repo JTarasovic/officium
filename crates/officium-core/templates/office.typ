@@ -77,7 +77,7 @@
       set par(hanging-indent: 2em, spacing: 0.5em)
       let last = v.first.len() - 1
       for (i, l) in v.first.enumerate() {
-        if i == last and v.second.len() > 0 { par[#l #h(0.25em)\*] } else { par(l) }
+        if i == last and v.asterisk { par[#l #h(0.25em)\*] } else { par(l) }
       }
       for l in v.second { par(first-line-indent: (amount: 2em, all: true), l) }
     }

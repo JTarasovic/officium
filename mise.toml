@@ -19,3 +19,7 @@ run = "cargo test --workspace --locked"
 [tasks.check]
 description = "Everything CI runs"
 depends = ["lint", "test"]
+
+[tasks.texts]
+description = "The Prayer Book's texts against two transcriptions (network; data/bcp/README.md)"
+run = "cargo xtask check"

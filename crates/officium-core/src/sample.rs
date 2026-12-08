@@ -1,52 +1,19 @@
 //! A sample of Morning Prayer, Rite Two, for Saint John's Day 2026, built
-//! from the service template with sample propers: four verses of Psalm 146
-//! (BCP 1979, public domain) for the psalms, and a placeholder for the
-//! lesson, with no Bible translation's text, until the psalter (#10) and the
-//! lessons (#13) fill them.
+//! from the service template with sample propers: Psalm 146 for the psalms,
+//! and a placeholder for the lesson, with no Bible translation's text, until
+//! the propers (#12) and the lessons (#13) fill them.
 
 use serde_json::Value;
 
 use crate::calendar::Day;
-use crate::service::{Block, Choices, Fill, Reading, Slot, Template, Verse, services, tags_of};
+use crate::service::{Block, Choices, Fill, Reading, Slot, Template, services, tags_of};
 
 struct SampleFill;
 
 impl Fill for SampleFill {
     fn fill(&self, slot: &Slot) -> Vec<Block> {
         match slot {
-            Slot::Psalms(_) => vec![Block::Psalm {
-                title: Some("Psalm 146".into()),
-                latin: Some("Lauda, anima mea".into()),
-                cite: None,
-                people: false,
-                verses: [
-                    (
-                        "Hallelujah! Praise the LORD, O my soul!",
-                        "I will praise the LORD as long as I live; I will sing praises to my God while I have my being.",
-                    ),
-                    (
-                        "Put not your trust in rulers, nor in any child of earth,",
-                        "for there is no help in them.",
-                    ),
-                    (
-                        "When they breathe their last, they return to earth,",
-                        "and in that day their thoughts perish.",
-                    ),
-                    (
-                        "Happy are they who have the God of Jacob for their help!",
-                        "whose hope is in the LORD their God;",
-                    ),
-                ]
-                .into_iter()
-                .zip(1..)
-                .map(|((a, b), n)| Verse {
-                    n: Some(n),
-                    first: vec![a.into()],
-                    second: vec![b.into()],
-                    stanza: false,
-                })
-                .collect(),
-            }],
+            Slot::Psalms(_) => crate::texts::psalm(146).expect("Psalm 146").blocks(),
             Slot::Lesson(Reading::First) => vec![Block::Lesson {
                 title: "The First Lesson".into(),
                 announce: "A Reading from the First Letter of John.".into(),

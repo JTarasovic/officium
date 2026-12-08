@@ -75,11 +75,13 @@ pub struct Versicle {
 }
 
 /// A verse of a psalm or canticle: the lines before the asterisk, and the
-/// indented lines after it.
+/// indented lines after it. A few canticles, the Te Deum among them, indent
+/// lines with no asterisk.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Verse {
     pub n: Option<u32>,
     pub first: Vec<String>,
+    pub asterisk: bool,
     pub second: Vec<String>,
     /// Space before it, as between the BCP's groups of verses.
     pub stanza: bool,
@@ -89,11 +91,19 @@ pub struct Verse {
 /// verse's first half, indented lines are its second half, and a blank line
 /// starts a new group.
 pub(crate) fn verses(text: &str) -> Result<Vec<Verse>, String> {
+    parse_verses(text, false)
+}
+
+/// A psalm's text as printed: as for a canticle, and each verse begins with
+/// its number.
+pub(crate) fn numbered_verses(text: &str) -> Result<Vec<Verse>, String> {
+    parse_verses(text, true)
+}
+
+fn parse_verses(text: &str, numbered: bool) -> Result<Vec<Verse>, String> {
     let mut out: Vec<Verse> = Vec::new();
     let mut cur = Verse::default();
     let mut stanza = false;
-    // Whether `cur` has its asterisk, so a line flush left starts a new verse.
-    let mut halved = false;
     let flush = |out: &mut Vec<Verse>, cur: &mut Verse| {
         if !cur.first.is_empty() {
             out.push(std::mem::take(cur));
@@ -102,38 +112,49 @@ pub(crate) fn verses(text: &str) -> Result<Vec<Verse>, String> {
     for line in text.lines() {
         if line.trim().is_empty() {
             flush(&mut out, &mut cur);
-            halved = false;
             stanza = !out.is_empty();
             continue;
         }
         if line.starts_with(char::is_whitespace) {
-            if !halved {
+            if cur.first.is_empty() {
                 return Err(format!(
-                    "an indented line before an asterisk: `{}`",
+                    "an indented line with no line before it: `{}`",
                     line.trim()
                 ));
             }
             cur.second.push(line.trim().to_owned());
             continue;
         }
-        if halved {
+        let mut line = line.trim_end();
+        let number = numbered
+            .then(|| {
+                let (n, rest) = line.split_once(' ')?;
+                Some((n.parse::<u32>().ok()?, rest))
+            })
+            .flatten();
+        let ended = cur.asterisk || !cur.second.is_empty();
+        if let Some((n, rest)) = number {
             flush(&mut out, &mut cur);
-            halved = false;
+            cur.n = Some(n);
+            line = rest.trim_start();
+        } else if numbered && (ended || cur.first.is_empty()) {
+            return Err(format!("a verse without its number: `{line}`"));
+        } else if ended {
+            flush(&mut out, &mut cur);
         }
         if cur.first.is_empty() {
             cur.stanza = std::mem::take(&mut stanza);
         }
-        let line = line.trim_end();
         if let Some(first) = line.strip_suffix('*') {
             cur.first.push(first.trim_end().to_owned());
-            halved = true;
+            cur.asterisk = true;
         } else {
             cur.first.push(line.to_owned());
         }
     }
     flush(&mut out, &mut cur);
     if out.is_empty() {
-        return Err("a canticle with no verses".into());
+        return Err("no verses".into());
     }
     Ok(out)
 }
