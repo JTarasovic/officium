@@ -16,7 +16,7 @@ A desktop app that puts together an Episcopal service for a given day, from the 
 ## Changes
 
 - A branch per issue (`<issue>-<slug>`), a pull request, squash-merged: the PR title becomes the commit on `main`; `Closes #n` in the body
-- Releases: push a `v*` tag; `.github/workflows/release.yml` builds Windows, macOS (universal) and Linux and publishes them
+- Releases: push a `v*` tag; `.github/workflows/release.yml` builds Windows, macOS (universal) and Linux and publishes them. It doesn't run on PRs: after changing it or `packaging/`, run it by hand (`gh workflow run release.yml --ref <branch>`), which only builds
 
 ## Content rules
 
