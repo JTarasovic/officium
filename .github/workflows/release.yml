@@ -93,8 +93,11 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev.${GITHUB_RUN_NUMBER}"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
+      # The About dialog shows it.
       - name: Build
         shell: bash
+        env:
+          OFFICIUM_VERSION: ${{ steps.version.outputs.version }}
         run: |
           start=$SECONDS
           cargo build --release --locked -p officium --target ${{ matrix.target }}
@@ -105,7 +108,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/officium
-          cp "$BIN.exe" README.md LICENSE-MIT LICENSE-APACHE dist/officium/
+          cp "$BIN.exe" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/officium/
           echo "--- linked DLLs"
           vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
           dumpbin=$("$vswhere" -latest -find 'VC/Tools/MSVC/**/bin/Hostx64/x64/dumpbin.exe' | head -1 | tr -d '\r')
@@ -123,7 +126,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist/officium
-          cp "$BIN" README.md LICENSE-MIT LICENSE-APACHE dist/officium/
+          cp "$BIN" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/officium/
           echo "--- NEEDED"; objdump -p "$BIN" | grep NEEDED
           echo "--- glibc floor"; objdump -T "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
           cd dist && tar -czf "officium-${{ steps.version.outputs.version }}-linux-x64.tar.gz" officium
@@ -174,9 +177,9 @@ jobs:
           # Ad-hoc signature: required for arm64; not a Developer ID.
           codesign --force --sign - dist/officium.app
           echo "--- architectures"; lipo -info "$app/MacOS/officium"
-          cp README.md LICENSE-MIT LICENSE-APACHE dist/
+          cp README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/
           cd dist && ditto -c -k --keepParent officium.app "officium-${{ steps.version.outputs.version }}-macos-universal.zip"
-          zip -q "officium-${{ steps.version.outputs.version }}-macos-universal.zip" README.md LICENSE-MIT LICENSE-APACHE
+          zip -q "officium-${{ steps.version.outputs.version }}-macos-universal.zip" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt
           ls -l
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v8.0.1

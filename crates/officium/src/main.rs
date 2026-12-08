@@ -22,6 +22,17 @@ mod ui {
 }
 use ui::AppWindow;
 
+/// The version: a release's tag, which the release workflow passes in, or
+/// Cargo's.
+const VERSION: &str = match option_env!("OFFICIUM_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+/// The licenses of what the app is built from (`cargo xtask notices`), so
+/// they go with the program even as a bare executable.
+const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES.txt");
+
 /// The officiants, in the order the window lists them.
 const OFFICIANTS: [&str; 3] = ["priest", "deacon", "lay"];
 
@@ -144,6 +155,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui.set_has_key(a.key.is_some());
         ui.set_key_status(key_status(None, a.key.is_some()).into());
     }
+    ui.set_version(VERSION.into());
+    ui.set_repository(env!("CARGO_PKG_REPOSITORY").into());
+    ui.set_notices(NOTICES.into());
     let date = app.borrow().order.date;
     set_date(&ui, &app, date);
 

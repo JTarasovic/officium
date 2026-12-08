@@ -10,7 +10,7 @@ A psalm or canticle is written as the book prints it: a line ending in `*` ends 
 
 ## Where it comes from
 
-The words are [Vittv/bcp](https://github.com/Vittv/bcp)'s (`src/lib/content/vendor/bcp1979/` at `21d1f9e`), from the public-domain *Book of Common Prayer (1979) E-text Edition* of 1993 (their `PROVENANCE.md`). Vittv's data is MIT licensed: `LICENSE-MIT-vittv` (© 2026 Vittv). Its notice goes in the app's third-party notices (#18).
+The words are [Vittv/bcp](https://github.com/Vittv/bcp)'s (`src/lib/content/vendor/bcp1979/` at `21d1f9e`), from the public-domain *Book of Common Prayer (1979) E-text Edition* of 1993 (their `PROVENANCE.md`). Vittv's data is MIT licensed: `LICENSE-MIT-vittv` (© 2026 Vittv). Its notice is in `THIRD-PARTY-NOTICES.txt`, from `packaging/notices.txt`.
 
 The E-text keeps the words but not the printed lines, so the layout (the asterisks and line breaks, the stanzas, the Latin titles, the psalms' parts and the canticles' sections) was taken from [bcponline.org](https://www.bcponline.org/), word for word where the two agree. `cargo xtask import` did this once; since then these files are the text, corrected by hand.
 

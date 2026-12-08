@@ -9,12 +9,15 @@
 //! `target/witnesses/`; `--offline` reads the cache alone.
 //!
 //! `cargo xtask fetch`: every witness page, afresh, into the cache.
+//!
+//! `cargo xtask notices [--check]`: `THIRD-PARTY-NOTICES.txt`.
 
 mod bible;
 mod check;
 mod fetch;
 mod import;
 mod markup;
+mod notices;
 mod tokens;
 
 use std::process::ExitCode;
@@ -40,10 +43,12 @@ fn main() -> ExitCode {
             fetch::REFRESH.store(true, std::sync::atomic::Ordering::Relaxed);
             check::fetch()
         }
+        ["notices"] => notices::run(flag("--check")),
         ["check"] => check::run(None),
         ["check", what] => check::run(Some(what)),
         _ => Err("usage: cargo xtask import <psalter|canticles|collects> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh|--offline]
-       cargo xtask fetch".into()),
+       cargo xtask fetch
+       cargo xtask notices [--check]".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

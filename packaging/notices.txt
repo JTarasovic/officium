@@ -1,0 +1,44 @@
+officium: third-party notices
+
+officium is MIT or Apache-2.0, at your option: LICENSE-MIT and LICENSE-APACHE,
+and https://github.com/JTarasovic/officium. It is built from the works below,
+under their own licenses. `cargo xtask notices` writes this file from
+packaging/notices.txt and the crates in Cargo.lock.
+
+--------------------------------------------------------------------------------
+THE BOOK OF COMMON PRAYER
+
+The Book of Common Prayer (1979) of the Episcopal Church is in the public
+domain. The words of its psalter, canticles and collects are those of
+Vittv/bcp (https://github.com/Vittv/bcp), from the public-domain Book of Common
+Prayer (1979) E-text Edition of 1993. Its tables of the Daily Office Lectionary
+are Vittv's, corrected from Reuben Lillie's daily-office
+(https://github.com/reubenlillie/daily-office). Both are MIT licensed:
+
+@include crates/officium-core/data/bcp/LICENSE-MIT-vittv
+
+@include crates/officium-core/data/lectionary/LICENSE-MIT-lillie
+
+--------------------------------------------------------------------------------
+THE BIBLE
+
+The Revised Version (1881-1895), from eBible.org (https://ebible.org/eng-rv/),
+is in the public domain. Lessons from the Contemporary English Version come
+from API.bible with the user's own key and aren't part of the program; they
+are under the American Bible Society's terms.
+
+--------------------------------------------------------------------------------
+THE FONTS
+
+The PDFs are set in Libertinus Serif (SIL Open Font License 1.1). It and the
+other fonts the typesetting can fall back to come with the typst-assets crate,
+whose NOTICE, below among the crates' notices, gives their licenses: the OFL,
+the GUST Font License, the GPL with its Font and Distribution Exceptions, and
+the PDFium license.
+
+--------------------------------------------------------------------------------
+SLINT
+
+The interface is built with Slint (https://slint.dev), under the Slint
+Royalty-free Desktop, Mobile, and Web Applications License 2.0, below among the
+crates. The About dialog carries the attribution that license asks for.
