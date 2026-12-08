@@ -1,4 +1,4 @@
-import { Button, ScrollView, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { Button, ComboBox, VerticalBox, HorizontalBox } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "officium";
@@ -7,11 +7,19 @@ export component AppWindow inherits Window {
 
     in property <image> preview;
     in property <string> status;
+    in-out property <int> paper: 0;
+    callback paper-changed(int);
     callback export-pdf();
 
     VerticalBox {
         HorizontalBox {
             alignment: start;
+            ComboBox {
+                model: ["US Letter", "Half-letter booklet"];
+                current-index <=> root.paper;
+                selected => { root.paper-changed(self.current-index); }
+                accessible-label: "Paper";
+            }
             Button {
                 text: "Export PDF…";
                 clicked => { root.export-pdf(); }
@@ -29,11 +37,6 @@ export component AppWindow inherits Window {
                 accessible-role: image;
                 accessible-label: "Preview of the first page";
             }
-        }
-        Text {
-            text: "Powered by API.bible: https://api.bible";
-            font-size: 11px;
-            color: #666;
         }
     }
 }
