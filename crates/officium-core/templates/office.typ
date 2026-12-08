@@ -22,7 +22,7 @@
 #show regex("LORD(['’]S)?"): it => smallcaps(lower(it.text).replace("l", "L"))
 
 #let title(t) = align(center, block(below: 1.2em, text(1.6em, t)))
-#let heading(t) = block(above: 1.6em, below: 0.7em, sticky: true, align(center, text(1.15em, smallcaps(t))))
+#let heading(t) = block(width: 100%, above: 1.6em, below: 0.7em, sticky: true, align(center, text(1.15em, smallcaps(t))))
 #let rubric(t) = block(sticky: true, text(style: "italic", fill: rubric-fill, t))
 
 #let subheading(t) = block(above: 1.4em, below: 0.7em, sticky: true, text(weight: "bold", t))

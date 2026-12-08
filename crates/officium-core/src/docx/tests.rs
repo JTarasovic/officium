@@ -1,0 +1,196 @@
+use std::collections::BTreeSet;
+use std::io::{Cursor, Read};
+
+use super::*;
+use crate::sample;
+
+/// The parts of a .docx, by name.
+fn parts(docx: &[u8]) -> Vec<(String, String)> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(docx)).expect("a zip");
+    (0..zip.len())
+        .map(|i| {
+            let mut f = zip.by_index(i).expect("a part");
+            let mut s = String::new();
+            f.read_to_string(&mut s).expect("UTF-8");
+            (f.name().expect("a name").to_string(), s)
+        })
+        .collect()
+}
+
+fn part<'a>(parts: &'a [(String, String)], name: &str) -> &'a str {
+    &parts
+        .iter()
+        .find(|(n, _)| n == name)
+        .unwrap_or_else(|| panic!("no {name}"))
+        .1
+}
+
+const W_NS: &str = W;
+
+fn attr(n: roxmltree::Node, name: &str) -> String {
+    n.attribute((W_NS, name)).expect("the attribute").to_owned()
+}
+
+#[test]
+fn every_part_is_well_formed_xml() {
+    for paper in ["letter", "half-letter"] {
+        let docx = docx(&sample::service(paper)).expect("a document");
+        let parts = parts(&docx);
+        assert_eq!(parts[0].0, "[Content_Types].xml");
+        for (name, xml) in &parts {
+            roxmltree::Document::parse(xml).unwrap_or_else(|e| panic!("{paper} {name}: {e}"));
+        }
+    }
+}
+
+#[test]
+fn the_page_is_letter_or_half_letter() {
+    for (paper, size) in [
+        ("letter", ("12240", "15840")),
+        ("half-letter", ("7920", "12240")),
+    ] {
+        let parts = parts(&docx(&sample::service(paper)).unwrap());
+        let doc = roxmltree::Document::parse(part(&parts, "word/document.xml")).unwrap();
+        let pg = doc
+            .descendants()
+            .find(|n| n.has_tag_name((W_NS, "pgSz")))
+            .expect("a page size");
+        assert_eq!((attr(pg, "w").as_str(), attr(pg, "h").as_str()), size);
+    }
+}
+
+#[test]
+fn every_style_used_is_defined_and_nothing_is_formatted_directly() {
+    let parts = parts(&docx(&sample::service("letter")).unwrap());
+    let styles = roxmltree::Document::parse(part(&parts, "word/styles.xml")).unwrap();
+    let defined: BTreeSet<(String, String)> = styles
+        .descendants()
+        .filter(|n| n.has_tag_name((W_NS, "style")))
+        .map(|n| (attr(n, "type"), attr(n, "styleId")))
+        .collect();
+
+    for name in ["word/document.xml", "word/footer1.xml"] {
+        let doc = roxmltree::Document::parse(part(&parts, name)).unwrap();
+        for n in doc.descendants() {
+            let used = if n.has_tag_name((W_NS, "pStyle")) {
+                ("paragraph", attr(n, "val"))
+            } else if n.has_tag_name((W_NS, "rStyle")) {
+                ("character", attr(n, "val"))
+            } else {
+                continue;
+            };
+            assert!(
+                defined.contains(&(used.0.to_owned(), used.1.clone())),
+                "{name}: no {} style {}",
+                used.0,
+                used.1
+            );
+        }
+        // A paragraph has its style and what keeps it with the next; a run
+        // its character style. Nothing else, so the styles govern the look.
+        for n in doc.descendants().filter(|n| n.is_element()) {
+            let parent = n.parent_element().map(|p| p.tag_name().name());
+            match parent {
+                Some("pPr") => assert!(
+                    ["pStyle", "keepNext"].contains(&n.tag_name().name()),
+                    "{name}: a paragraph's {}",
+                    n.tag_name().name()
+                ),
+                Some("rPr") => assert!(
+                    ["rStyle", "b"].contains(&n.tag_name().name()),
+                    "{name}: a run's {}",
+                    n.tag_name().name()
+                ),
+                _ => {}
+            }
+        }
+    }
+}
+
+#[test]
+fn the_service_is_all_there() {
+    let service = sample::service("letter");
+    let parts = parts(&docx(&service).unwrap());
+    let doc = roxmltree::Document::parse(part(&parts, "word/document.xml")).unwrap();
+    let text: String = doc
+        .descendants()
+        .filter(|n| n.has_tag_name((W_NS, "t")))
+        .filter_map(|n| n.text())
+        .collect();
+    assert!(
+        text.starts_with("Daily Morning Prayer: Rite Two"),
+        "{text:.80}"
+    );
+    for ack in service["acknowledgments"].as_array().unwrap() {
+        assert!(text.contains(ack.as_str().unwrap()), "{ack}");
+    }
+    assert!(
+        !text.contains("LORD"),
+        "the divine name is in small capitals"
+    );
+    assert!(text.contains("Glory to the Father"));
+    assert!(core(service["title"].as_str().unwrap()).contains("<dc:title>Daily"));
+}
+
+#[test]
+fn the_divine_name_is_lord_in_small_capitals() {
+    let mut o = String::new();
+    run(
+        &mut o,
+        "Praise the LORD; the LORD'S name, LORD’S.",
+        Some(PEOPLE),
+    );
+    let xml = format!(r#"<w:p xmlns:w="{W}">{o}</w:p>"#);
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let runs: Vec<(Option<String>, String)> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name((W_NS, "r")))
+        .map(|r| {
+            let style = r
+                .descendants()
+                .find(|n| n.has_tag_name((W_NS, "rStyle")))
+                .map(|n| attr(n, "val"));
+            let text = r
+                .descendants()
+                .filter(|n| n.is_text())
+                .filter_map(|n| n.text())
+                .collect();
+            (style, text)
+        })
+        .collect();
+    let people = Some(PEOPLE.to_owned());
+    let name = Some(DIVINE_NAME.to_owned());
+    assert_eq!(
+        runs,
+        [
+            (people.clone(), "Praise the ".into()),
+            (name.clone(), "Lord".into()),
+            (people.clone(), "; the ".into()),
+            (name.clone(), "Lord's".into()),
+            (people.clone(), " name, ".into()),
+            (name.clone(), "Lord’s".into()),
+            (people, ".".into()),
+        ]
+    );
+}
+
+#[test]
+fn text_is_escaped() {
+    let mut service = sample::service("letter");
+    service["blocks"] = serde_json::json!([
+        { "kind": "rubric", "text": "<w:p> & \"quotes\" </w:t>" }
+    ]);
+    let parts = parts(&docx(&service).unwrap());
+    let doc = roxmltree::Document::parse(part(&parts, "word/document.xml")).unwrap();
+    assert!(
+        doc.descendants()
+            .any(|n| n.text() == Some("<w:p> & \"quotes\" </w:t>"))
+    );
+}
+
+#[test]
+fn an_unknown_paper_is_an_error() {
+    let mut service = sample::service("letter");
+    service["paper"] = "a4".into();
+    assert!(docx(&service).is_err());
+}

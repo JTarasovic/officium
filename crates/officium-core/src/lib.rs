@@ -1,11 +1,13 @@
 //! The calendar, the services and their typesetting, for officium.
 //!
 //! For now: the calendar and the office lectionary, and typesetting with
-//! Typst, fonts and templates embedded in the binary.
+//! Typst, fonts and templates embedded in the binary, or as a Word
+//! document.
 
 pub mod bible;
 mod booklet;
 pub mod calendar;
+mod docx;
 pub mod propers;
 pub mod sample;
 pub mod service;
@@ -20,6 +22,8 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 use typst_layout::PagedDocument;
+
+pub use docx::docx;
 
 /// The template for the daily office.
 const OFFICE_TEMPLATE: &str = include_str!("../templates/office.typ");
@@ -98,7 +102,7 @@ impl World for Doc {
     }
 }
 
-/// A typesetting failure: Typst's own messages.
+/// A typesetting failure: its messages, Typst's own for a PDF.
 #[derive(Debug)]
 pub struct Error(pub Vec<String>);
 
