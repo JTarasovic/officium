@@ -19,7 +19,7 @@
 #set block(spacing: 0.85em)
 
 // The BCP prints the divine name in small capitals.
-#show "LORD": smallcaps[Lord]
+#show regex("LORD(['’]S)?"): it => smallcaps(lower(it.text).replace("l", "L"))
 
 #let title(t) = align(center, block(below: 1.2em, text(1.6em, t)))
 #let heading(t) = block(above: 1.6em, below: 0.7em, sticky: true, align(center, text(1.15em, smallcaps(t))))
@@ -98,9 +98,15 @@
     text(weight: "bold", l.title)
     if l.cite != "" { h(1em); text(style: "italic", l.cite) }
   })
-  if l.announce != "" { block(sticky: l.text != "", l.announce) }
-  if l.text != "" { block(par(justify: true, l.text)) }
-  if "acknowledgment" in l { text(0.8em, style: "italic", l.acknowledgment) }
+  if l.announce != "" { block(sticky: l.text.len() > 0, l.announce) }
+  for p in l.text {
+    if p.poetry {
+      block(above: 0.6em, below: 0.6em, {
+        set par(hanging-indent: 2em, spacing: 0.3em)
+        for line in p.lines { par(line) }
+      })
+    } else { par(justify: true, first-line-indent: 1.2em, p.lines.at(0)) }
+  }
 }
 
 #let hymn(x) = block(above: 1.2em, {
@@ -132,4 +138,10 @@
   else if b.kind == "hymn" { hymn(b) }
   else if b.kind == "sermon" { sermon(b.text) }
   else { panic("unknown block: " + b.kind) }
+}
+
+#if data.acknowledgments.len() > 0 {
+  v(1.4em)
+  set text(0.8em, style: "italic")
+  for a in data.acknowledgments { par(a) }
 }

@@ -30,19 +30,34 @@ pub fn get(url: &str, name: &str) -> Result<String, String> {
     {
         return Ok(s);
     }
+    get_to(url, &path)?;
+    std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Downloads `url` to `path`.
+fn get_to(url: &str, path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     eprintln!("fetching {url}");
     let out = Command::new("curl")
         .args(["-sSfL", "--retry", "3", "--compressed", "-A", AGENT, "-o"])
-        .arg(&path)
+        .arg(path)
         .arg(url)
         .status()
         .map_err(|e| format!("running curl: {e}"))?;
     if !out.success() {
-        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path);
         return Err(format!("curl failed for {url}"));
     }
-    std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+    Ok(())
+}
+
+/// The file at `url`, kept as `name` in the cache: its path.
+pub fn download(url: &str, name: &str) -> Result<PathBuf, String> {
+    let path = cache_dir().join(name);
+    if refresh() || !path.exists() {
+        get_to(url, &path)?;
+    }
+    Ok(path)
 }
 
 const WIKISOURCE_PAGE: &str = "Page:Book_of_common_prayer_(TEC,_1979).pdf/";
