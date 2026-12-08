@@ -1,0 +1,244 @@
+//! What the app keeps for the user: the API.bible key, in the OS's keychain
+//! (Windows' Credential Manager, the macOS Keychain, the Secret Service on
+//! Linux) or, where there's none, in the settings file; and the device ID
+//! that FUMS reports carry, in the settings file.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+/// The keychain entry the key is kept under.
+const SERVICE: &str = "officium";
+const ACCOUNT: &str = "api.bible";
+
+/// Where a secret can be kept: the OS's keychain, or a test's.
+pub trait Secrets: Send + Sync {
+    /// The secret, `Ok(None)` if there's none, or `Err` if the keychain
+    /// can't be used.
+    fn get(&self) -> Result<Option<String>, String>;
+    fn set(&self, secret: &str) -> Result<(), String>;
+    fn delete(&self) -> Result<(), String>;
+}
+
+/// The OS's keychain, through `keyring`.
+pub struct Keychain;
+
+impl Keychain {
+    fn entry() -> Result<keyring::Entry, String> {
+        keyring::Entry::new(SERVICE, ACCOUNT).map_err(|e| e.to_string())
+    }
+}
+
+impl Secrets for Keychain {
+    fn get(&self) -> Result<Option<String>, String> {
+        match Keychain::entry()?.get_password() {
+            Ok(s) => Ok(Some(s)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn set(&self, secret: &str) -> Result<(), String> {
+        Keychain::entry()?
+            .set_password(secret)
+            .map_err(|e| e.to_string())
+    }
+
+    fn delete(&self) -> Result<(), String> {
+        match Keychain::entry()?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+
+/// Where the key was kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    Keychain,
+    /// The settings file: there's no keychain.
+    File,
+}
+
+/// The settings file's contents.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+struct File {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    device_id: Option<String>,
+    /// Only where there's no keychain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    api_key: Option<String>,
+}
+
+/// The user's settings: a file, and the keychain.
+pub struct Settings {
+    path: PathBuf,
+    secrets: Box<dyn Secrets>,
+}
+
+impl Settings {
+    /// The user's: `officium/settings.json` in the OS's config folder, and
+    /// the OS's keychain.
+    pub fn user() -> Option<Settings> {
+        let path = dirs::config_dir()?.join("officium").join("settings.json");
+        Some(Settings::new(path, Box::new(Keychain)))
+    }
+
+    pub fn new(path: impl Into<PathBuf>, secrets: Box<dyn Secrets>) -> Settings {
+        Settings {
+            path: path.into(),
+            secrets,
+        }
+    }
+
+    fn read(&self) -> Result<File, String> {
+        match std::fs::read_to_string(&self.path) {
+            Ok(s) => serde_json::from_str(&s)
+                .map_err(|e| format!("{} can't be read: {e}", self.path.display())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(File::default()),
+            Err(e) => Err(format!("{} can't be read: {e}", self.path.display())),
+        }
+    }
+
+    fn write(&self, file: &File) -> Result<(), String> {
+        let fail = |e: std::io::Error| format!("{} can't be written: {e}", self.path.display());
+        if let Some(dir) = self.path.parent() {
+            std::fs::create_dir_all(dir).map_err(fail)?;
+        }
+        let json = serde_json::to_string_pretty(file).expect("settings serialize");
+        std::fs::write(&self.path, json).map_err(fail)?;
+        // A key in the file is the user's alone to read.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&self.path, std::fs::Permissions::from_mode(0o600))
+                .map_err(fail)?;
+        }
+        Ok(())
+    }
+
+    /// The ID FUMS reports carry for this device: made the first time it's
+    /// asked for, and kept.
+    pub fn device_id(&self) -> Result<String, String> {
+        let mut file = self.read()?;
+        if let Some(id) = &file.device_id {
+            return Ok(id.clone());
+        }
+        let id = crate::bible::api::random_id();
+        file.device_id = Some(id.clone());
+        self.write(&file)?;
+        Ok(id)
+    }
+
+    /// The API.bible key: from the keychain, or the settings file.
+    pub fn api_key(&self) -> Result<Option<String>, String> {
+        if let Ok(Some(key)) = self.secrets.get() {
+            return Ok(Some(key));
+        }
+        Ok(self.read()?.api_key)
+    }
+
+    /// Keeps the API.bible key: in the keychain, or, if there's none, in
+    /// the settings file.
+    pub fn set_api_key(&self, key: &str) -> Result<Kept, String> {
+        let key = key.trim();
+        let mut file = self.read()?;
+        let kept = match self.secrets.set(key) {
+            Ok(()) => {
+                file.api_key = None;
+                Kept::Keychain
+            }
+            Err(_) => {
+                file.api_key = Some(key.to_owned());
+                Kept::File
+            }
+        };
+        self.write(&file)?;
+        Ok(kept)
+    }
+
+    /// Forgets the API.bible key, wherever it was kept. The passages read
+    /// with it should go too: `Cache::clear`.
+    pub fn delete_api_key(&self) -> Result<(), String> {
+        let mut file = self.read()?;
+        if file.api_key.take().is_some() {
+            self.write(&file)?;
+        }
+        match self.secrets.delete() {
+            // No keychain: the key was in the file.
+            Err(_) if self.secrets.get().is_err() => Ok(()),
+            r => r,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+
+    /// A keychain in memory, or none.
+    struct Memory(Option<Mutex<Option<String>>>);
+
+    impl Secrets for Memory {
+        fn get(&self) -> Result<Option<String>, String> {
+            let m = self.0.as_ref().ok_or("no keychain")?;
+            Ok(m.lock().unwrap().clone())
+        }
+        fn set(&self, secret: &str) -> Result<(), String> {
+            let m = self.0.as_ref().ok_or("no keychain")?;
+            *m.lock().unwrap() = Some(secret.into());
+            Ok(())
+        }
+        fn delete(&self) -> Result<(), String> {
+            let m = self.0.as_ref().ok_or("no keychain")?;
+            *m.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    fn settings(dir: &tempfile::TempDir, keychain: bool) -> Settings {
+        Settings::new(
+            dir.path().join("officium").join("settings.json"),
+            Box::new(Memory(keychain.then(|| Mutex::new(None)))),
+        )
+    }
+
+    #[test]
+    fn the_device_id_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = settings(&dir, true);
+        let id = s.device_id().unwrap();
+        assert_eq!(id.len(), 32);
+        assert_eq!(s.device_id().unwrap(), id);
+        assert_eq!(settings(&dir, true).device_id().unwrap(), id);
+    }
+
+    #[test]
+    fn the_key_goes_in_the_keychain() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = settings(&dir, true);
+        assert_eq!(s.api_key().unwrap(), None);
+        assert_eq!(s.set_api_key(" made-up key\n").unwrap(), Kept::Keychain);
+        assert_eq!(s.api_key().unwrap().as_deref(), Some("made-up key"));
+        let file = std::fs::read_to_string(dir.path().join("officium/settings.json")).unwrap();
+        assert!(!file.contains("made-up key"), "{file}");
+        s.delete_api_key().unwrap();
+        assert_eq!(s.api_key().unwrap(), None);
+    }
+
+    #[test]
+    fn with_no_keychain_the_key_goes_in_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = settings(&dir, false);
+        let id = s.device_id().unwrap();
+        assert_eq!(s.set_api_key("made-up key").unwrap(), Kept::File);
+        assert_eq!(s.api_key().unwrap().as_deref(), Some("made-up key"));
+        assert_eq!(s.device_id().unwrap(), id);
+        s.delete_api_key().unwrap();
+        assert_eq!(s.api_key().unwrap(), None);
+        assert_eq!(s.device_id().unwrap(), id);
+    }
+}

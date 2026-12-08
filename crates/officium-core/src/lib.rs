@@ -11,6 +11,7 @@ mod docx;
 pub mod propers;
 pub mod sample;
 pub mod service;
+pub mod settings;
 pub mod texts;
 
 use std::sync::LazyLock;

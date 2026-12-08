@@ -1,8 +1,9 @@
 //! The Bible: the books as the office lectionary cites them, their names
 //! and how a reader announces them; the translations a lesson's text comes
-//! from, the Revised Version bundled; and the chain that falls from one to
-//! the next.
+//! from, the Revised Version bundled and API.bible's with a key; and the
+//! chain that falls from one to the next.
 
+pub mod api;
 mod passage;
 mod rv;
 mod usfm;
@@ -210,6 +211,11 @@ const BOOKS: &[Book] = &[
     b("REV", &["Rev"], "Revelation", "the Revelation to John"),
 ];
 
+/// A book's name, by its USFM code: `"Isaiah"`.
+fn name(code: &str) -> Option<&'static str> {
+    BOOKS.iter().find(|b| b.code == code).map(|b| b.name)
+}
+
 /// A lesson as the lectionary cites it, read out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Citation {
@@ -248,8 +254,6 @@ pub fn cite(lectionary: &str) -> Option<Citation> {
 pub trait Bible: Send + Sync {
     /// What a lesson that fell back to it is labeled with: `"RV"`.
     fn abbrev(&self) -> &str;
-    /// What the acknowledgments say of it, when a lesson is read from it.
-    fn acknowledgment(&self) -> String;
     /// The text of `passage`, or why there's none.
     fn text(&self, passage: &Passage) -> Result<Text, String>;
 }
@@ -261,6 +265,11 @@ pub struct Text {
     /// The verses it gives, if not those asked for: a translation that
     /// prints some verses as one widens a lesson to the whole of them.
     pub reference: Option<String>,
+    /// What the acknowledgments say of its translation.
+    pub acknowledgment: String,
+    /// What's reported to API.bible's fair-use system when the text is
+    /// shown or exported: its FUMS tokens.
+    pub fums: Vec<String>,
 }
 
 /// The translations a lesson is looked for in, in order. Its citation alone
@@ -371,9 +380,6 @@ mod tests {
     impl Bible for Absent {
         fn abbrev(&self) -> &str {
             "ABS"
-        }
-        fn acknowledgment(&self) -> String {
-            String::new()
         }
         fn text(&self, _: &Passage) -> Result<Text, String> {
             Err("no key".into())

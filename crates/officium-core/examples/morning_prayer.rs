@@ -1,8 +1,16 @@
 //! Typesets Morning Prayer, Rite Two, for each day from FROM to TO, as
 //! Letter PDFs with a PNG of each page:
 //! `cargo run --release -p officium-core --example morning_prayer -- 2026-12-28 2027-01-01 <out-dir>`
+//!
+//! With an API.bible key kept (`--example api-key`), the lessons are the
+//! CEV's, and their FUMS tokens are reported for each PDF written.
 
+use std::sync::Arc;
+
+use officium_core::bible::api::{ApiBible, Fums, Http};
+use officium_core::bible::{Chain, Rv};
 use officium_core::calendar::Date;
+use officium_core::settings::Settings;
 use officium_core::{Typeset, sample};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -13,10 +21,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (from, to): (Date, Date) = (from.parse()?, to.parse()?);
     let out = std::path::PathBuf::from(out);
     std::fs::create_dir_all(&out)?;
+
+    let settings = Settings::user().ok_or("no config folder")?;
+    let (bibles, fums) = match settings.api_key()? {
+        Some(key) => {
+            println!("lessons: the CEV, then the RV");
+            let fums = Fums::new(&settings.device_id()?, Arc::new(Http::new()));
+            let chain = Chain::new(vec![Arc::new(ApiBible::cev(&key)), Arc::new(Rv)]);
+            (chain, Some(fums))
+        }
+        None => (Chain::default(), None),
+    };
+
     let mut date = from;
     while date <= to {
-        let doc = Typeset::office(&sample::morning_prayer(date, "letter"))?;
+        let (service, tokens) = sample::morning_prayer_from(date, "letter", bibles.clone());
+        let doc = Typeset::office(&service)?;
         std::fs::write(out.join(format!("{date}.pdf")), doc.pdf()?)?;
+        if let Some(f) = &fums
+            && let Err(e) = f.report(&tokens)
+        {
+            println!("{date}: FUMS not reported: {e}");
+        }
         for i in 0..doc.page_count() {
             std::fs::write(
                 out.join(format!("{date}-{}.png", i + 1)),
