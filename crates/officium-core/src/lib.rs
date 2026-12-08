@@ -3,8 +3,10 @@
 //! For now: the calendar and the office lectionary, and typesetting with
 //! Typst, fonts and templates embedded in the binary.
 
+pub mod bible;
 mod booklet;
 pub mod calendar;
+pub mod propers;
 pub mod sample;
 pub mod service;
 pub mod texts;

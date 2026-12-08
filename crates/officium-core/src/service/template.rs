@@ -34,8 +34,8 @@ impl std::error::Error for Error {}
 /// `unless`'s.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Cond {
-    when: Option<Vec<Vec<String>>>,
-    unless: Vec<Vec<String>>,
+    pub(super) when: Option<Vec<Vec<String>>>,
+    pub(super) unless: Vec<Vec<String>>,
 }
 
 impl Cond {
@@ -49,7 +49,8 @@ impl Cond {
 pub(super) enum Node {
     Block(Block, Cond),
     Choose(Choose, Cond),
-    Slot(Slot, Cond),
+    /// A slot, and what follows it only when it's filled.
+    Slot(Slot, Cond, Vec<Node>),
 }
 
 /// Text written in the template itself.
@@ -58,10 +59,20 @@ pub(super) enum Block {
     Heading(String),
     Subheading(String),
     Rubric(String),
-    Text { text: String, people: bool },
-    Sentence { text: String, cite: String },
+    Text {
+        text: String,
+        people: bool,
+    },
+    Sentence {
+        text: String,
+        cite: String,
+    },
     Versicles(Vec<(Role, String)>),
     Canticle(Canticle),
+    /// A canticle of the Prayer Book's, by its number (`texts`).
+    BookCanticle(u32),
+    /// A psalm of the Prayer Book's Psalter, whole.
+    BookPsalm(u32),
 }
 
 #[derive(Clone, Debug)]
@@ -399,6 +410,26 @@ impl Parser<'_> {
                 }
                 (Block::Versicles(lines), props)
             }
+            "canticle" | "psalm" if self.args(node).first().is_some_and(|v| v.is_integer()) => {
+                self.no_children(node)?;
+                let props = self.props(node, &[])?;
+                let args = self.args(node);
+                let n = args[0]
+                    .as_integer()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .filter(|_| args.len() == 1)
+                    .ok_or_else(|| self.err(node, format!("`{name} <number>` takes one number")))?;
+                let block = if name == "canticle" {
+                    crate::texts::canticle(n)
+                        .ok_or_else(|| self.err(node, format!("no canticle {n}")))?;
+                    Block::BookCanticle(n)
+                } else {
+                    crate::texts::psalm(n)
+                        .ok_or_else(|| self.err(node, format!("no psalm {n}")))?;
+                    Block::BookPsalm(n)
+                };
+                (block, props)
+            }
             "canticle" => {
                 self.no_children(node)?;
                 let props = self.props(node, &["latin", "cite", "people"])?;
@@ -434,7 +465,6 @@ impl Parser<'_> {
 
     fn slot(&mut self, node: &KdlNode) -> Result<Node, Error> {
         let name = node.name().value();
-        self.no_children(node)?;
         let props = self.props(node, if name == "hymn" { &["label"] } else { &[] })?;
         let cond = self.cond(node, &props)?;
         let slot = match name {
@@ -465,7 +495,7 @@ impl Parser<'_> {
                 Slot::Hymn { name, label }
             }
         };
-        Ok(Node::Slot(slot, cond))
+        Ok(Node::Slot(slot, cond, self.body(node)?))
     }
 
     fn choose(&mut self, node: &KdlNode) -> Result<Node, Error> {

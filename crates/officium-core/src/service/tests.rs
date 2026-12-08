@@ -61,8 +61,11 @@ fn morning_prayer_for_st_john_2026() {
         &choices(&[("officiant", "lay")]),
         &Marks,
     );
-    // Christmastide: its sentence, antiphon and the Alleluia; the Venite.
+    // Christmastide: its sentence, antiphon and the Alleluia; the Venite;
+    // a Major Feast's canticles.
     assert_eq!(chosen(&s, "sentence"), "christmas-1");
+    assert_eq!(chosen(&s, "canticle-1"), "c16");
+    assert_eq!(chosen(&s, "canticle-2"), "c21");
     assert_eq!(chosen(&s, "antiphon"), "christmas");
     assert_eq!(chosen(&s, "invitatory"), "venite");
     assert_eq!(chosen(&s, "confession"), "said");
@@ -81,8 +84,21 @@ fn morning_prayer_for_st_john_2026() {
     assert_eq!(at, [venite - 1, venite + 1]);
     // The slots, in order.
     let slots: Vec<&String> = t.iter().filter(|l| l.starts_with('[')).collect();
-    assert_eq!(slots, ["[Psalms(Morning)]", "[Lesson(First)]"]);
-    // Each choice listed once, the antiphon's too.
+    assert_eq!(
+        slots,
+        [
+            "[Hymn { name: \"opening\", label: \"A hymn may be sung\" }]",
+            "[Psalms(Morning)]",
+            "[Lesson(First)]",
+            "[Lesson(Second)]",
+            "[Lesson(Gospel)]",
+            "[Sermon]",
+            "[Collect]",
+            "[Hymn { name: \"anthem\", label: \"Here may be sung a hymn or anthem\" }]",
+            "[Hymn { name: \"closing\", label: \"A hymn may be sung\" }]",
+        ]
+    );
+    // Each choice listed once, the antiphon's and the lessons' ending too.
     let names: Vec<&str> = s.choices.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(
         names,
@@ -92,7 +108,17 @@ fn morning_prayer_for_st_john_2026() {
             "invitation",
             "officiant",
             "antiphon",
-            "invitatory"
+            "invitatory",
+            "ending",
+            "canticle-1",
+            "canticle-2",
+            "lords-prayer",
+            "suffrages",
+            "weekly-collect",
+            "mission",
+            "general-thanksgiving",
+            "chrysostom",
+            "closing",
         ]
     );
 }
@@ -135,6 +161,7 @@ fn the_seasons_pick_the_defaults() {
     assert_eq!(pick("2027-01-06"), own("epiphany-1", "epiphany", "venite"));
     assert_eq!(pick("2027-02-17"), own("lent-1", "lent", "venite"));
     assert_eq!(pick("2027-03-23"), own("holy-week-1", "lent", "venite"));
+    assert_eq!(pick("2027-03-25").1, "lent"); // the Annunciation, in Lent
     assert_eq!(
         pick("2027-03-29"),
         own("easter-1", "easter", "pascha-nostrum")
@@ -144,11 +171,105 @@ fn the_seasons_pick_the_defaults() {
     assert_eq!(pick("2027-05-23"), own("trinity", "trinity", "venite"));
     assert_eq!(pick("2027-07-22"), own("saints-1", "saints", "venite"));
     assert_eq!(pick("2027-07-20"), own("any-1", "earth", "venite"));
-    // St. Mark, transferred into Easter Season: the saints' Alleluias.
-    assert_eq!(pick("2027-04-26").1, "saints-easter");
+    // St. Mark, transferred into Easter Week's octave: the season's
+    // antiphon; given the saints', it has its Alleluias.
+    assert_eq!(pick("2027-04-26").1, "easter");
+    let s = t.build(
+        &tags("2027-04-26"),
+        &choices(&[("antiphon", "saints")]),
+        &Marks,
+    );
+    assert!(texts(&s).contains(
+        &"Alleluia. The Lord is glorious in his saints: Come let us adore him. Alleluia.".into()
+    ));
     // No Alleluia after the Gloria in Lent.
     let s = t.build(&tags("2027-02-17"), &lay, &Marks);
     assert!(texts(&s).iter().any(|l| l.ends_with("for ever. Amen.")));
+}
+
+#[test]
+fn the_canticles_suggested_for_the_day() {
+    let t = morning_prayer();
+    let pick = |date: &str| {
+        let s = t.build(&tags(date), &Choices::new(), &Marks);
+        (chosen(&s, "canticle-1"), chosen(&s, "canticle-2"))
+    };
+    let own = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    // BCP p. 144, a week after Pentecost with no Holy Day in it.
+    assert_eq!(pick("2027-06-13"), own("c16", "c21")); // Sunday
+    assert_eq!(pick("2027-06-14"), own("c9", "c19"));
+    assert_eq!(pick("2027-06-15"), own("c13", "c18"));
+    assert_eq!(pick("2027-06-16"), own("c11", "c16"));
+    assert_eq!(pick("2027-06-17"), own("c8", "c20"));
+    assert_eq!(pick("2027-06-18"), own("c10", "c18"));
+    assert_eq!(pick("2027-06-19"), own("c12", "c19"));
+    // The seasons'.
+    assert_eq!(pick("2026-12-06"), own("c11", "c16")); // Advent Sunday
+    assert_eq!(pick("2026-12-10"), own("c8", "c19")); // Advent Thursday
+    assert_eq!(pick("2027-02-21"), own("c14", "c16")); // Lent Sunday
+    assert_eq!(pick("2027-02-26"), own("c14", "c18")); // Lent Friday
+    assert_eq!(pick("2027-04-04"), own("c8", "c21")); // Easter Sunday
+    // Major Feasts.
+    assert_eq!(pick("2027-03-28"), own("c16", "c21")); // Easter Day
+    assert_eq!(pick("2026-12-29"), own("c16", "c21")); // Holy Innocents
+}
+
+#[test]
+fn a_slot_brings_what_follows_it_only_when_filled() {
+    struct Lessons;
+    impl Fill for Lessons {
+        fn fill(&self, slot: &Slot) -> Vec<Block> {
+            match slot {
+                Slot::Lesson(Reading::First) => vec![Block::Rubric { text: "L1".into() }],
+                _ => Vec::new(),
+            }
+        }
+    }
+    let t = Template::parse(
+        "title \"T\"
+lesson first { text \"after 1\"; }
+lesson second { text \"after 2\"; }
+",
+    )
+    .unwrap();
+    let s = t.build(&tags("2027-01-18"), &Choices::new(), &Lessons);
+    assert_eq!(texts(&s), ["L1", "after 1"]);
+}
+
+#[test]
+fn the_book_canticles_and_psalms() {
+    let t = Template::parse(
+        "title \"T\"
+canticle 9
+psalm 95
+canticle 1
+",
+    )
+    .unwrap();
+    let s = t.build(&tags("2027-01-18"), &Choices::new(), &Marks);
+    let titles = texts(&s);
+    assert_eq!(titles[..2], ["The First Song of Isaiah", "Psalm 95"]);
+    // The Benedicite in its sections, under its title.
+    assert_eq!(titles[2], "A Song of Creation");
+    assert!(titles[3].starts_with("I "), "{titles:?}");
+    assert!(
+        error(
+            "title \"T\"
+canticle 22
+"
+        )
+        .message
+        .contains("no canticle 22")
+    );
+    assert!(
+        error(
+            "title \"T\"
+psalm 151
+"
+        )
+        .message
+        .contains("no psalm 151")
+    );
 }
 
 #[test]

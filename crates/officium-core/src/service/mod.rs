@@ -50,8 +50,10 @@ pub enum Block {
         people: bool,
         verses: Vec<Verse>,
     },
+    /// A lesson: `text` is empty when only its citation is printed.
     Lesson {
         title: String,
+        cite: String,
         announce: String,
         text: String,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,6 +67,23 @@ pub enum Block {
     Sermon {
         text: String,
     },
+}
+
+impl Block {
+    /// An officiant's prayer as prose: its lines joined, and a closing
+    /// "Amen." the people's.
+    pub fn prayer(text: &str) -> Block {
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (text, amen) = match text.strip_suffix(" Amen.") {
+            Some(t) => (t.to_owned(), true),
+            None => (text, false),
+        };
+        Block::Text {
+            lines: vec![text],
+            people: false,
+            amen,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -207,6 +226,69 @@ impl Service {
 pub type Choices = BTreeMap<String, String>;
 
 impl Template {
+    /// Every text written in the template, in order, each option's, with
+    /// where it is (the option's label or the heading): what's checked
+    /// against the book. Rubrics, citations and the smaller headings, which
+    /// the book sets in italics, slots, and the book's psalms and canticles
+    /// (checked on their own) are left out.
+    pub fn texts(&self) -> Vec<(String, String)> {
+        fn walk(
+            nodes: &[Node],
+            at: &mut String,
+            seen: &mut Vec<String>,
+            out: &mut Vec<(String, String)>,
+        ) {
+            use template::Block as T;
+            for n in nodes {
+                match n {
+                    Node::Block(b, _) => {
+                        if let T::Heading(t) | T::Subheading(t) = b
+                            && !seen.iter().any(|s| s == "option:")
+                        {
+                            *at = t.clone();
+                        }
+                        let mut put = |t: &str| out.push((at.clone(), t.to_owned()));
+                        match b {
+                            T::Heading(t) => put(t),
+                            T::Text { text, .. } => put(text),
+                            T::Sentence { text, .. } => put(text),
+                            T::Versicles(lines) => lines.iter().for_each(|(_, t)| put(t)),
+                            T::Canticle(c) => {
+                                if let Some(t) = &c.title {
+                                    put(t);
+                                }
+                                put(&c.text);
+                            }
+                            T::Subheading(_)
+                            | T::Rubric(_)
+                            | T::BookCanticle(_)
+                            | T::BookPsalm(_) => {}
+                        }
+                    }
+                    Node::Choose(c, _) => {
+                        if seen.contains(&c.name) {
+                            continue;
+                        }
+                        seen.push(c.name.clone());
+                        let outer = at.clone();
+                        for o in &c.options {
+                            *at = format!("{}: {}", c.label, o.label);
+                            seen.push("option:".into());
+                            walk(&o.body, at, seen, out);
+                            seen.pop();
+                        }
+                        *at = outer;
+                    }
+                    Node::Slot(_, _, then) => walk(then, at, seen, out),
+                }
+            }
+        }
+        let mut out = vec![(self.title.clone(), self.title.clone())];
+        let mut at = self.title.clone();
+        walk(&self.body, &mut at, &mut Vec::new(), &mut out);
+        out
+    }
+
     /// The service for a day with these tags, choices and slots.
     pub fn build(&self, day: &Tags, choices: &Choices, fill: &dyn Fill) -> Service {
         let mut b = Builder {
@@ -245,18 +327,28 @@ impl Builder<'_> {
     fn node(&mut self, node: &Node) {
         match node {
             Node::Block(b, cond) if self.holds(cond) => {
-                let block = self.block(b);
-                self.out.blocks.push(block);
-            }
-            Node::Slot(s, cond) if self.holds(cond) => {
-                let blocks = self.fill.fill(s);
+                let blocks = self.blocks(b);
                 self.out.blocks.extend(blocks);
             }
+            Node::Slot(s, cond, then) if self.holds(cond) => {
+                let blocks = self.fill.fill(s);
+                if !blocks.is_empty() {
+                    self.out.blocks.extend(blocks);
+                    self.nodes(then);
+                }
+            }
             Node::Choose(c, cond) if self.holds(cond) => {
+                // The first option the day calls for, else the first for any
+                // day, else the first.
                 let default = c
                     .options
                     .iter()
-                    .find(|o| self.holds(&o.cond))
+                    .find(|o| o.cond.when.is_some() && self.holds(&o.cond))
+                    .or_else(|| {
+                        c.options
+                            .iter()
+                            .find(|o| o.cond.when.is_none() && self.holds(&o.cond))
+                    })
                     .unwrap_or(&c.options[0]);
                 let chosen = self
                     .choices
@@ -282,9 +374,23 @@ impl Builder<'_> {
         }
     }
 
+    fn blocks(&self, b: &template::Block) -> Vec<Block> {
+        use template::Block as T;
+        match b {
+            T::BookCanticle(n) => crate::texts::canticle(*n)
+                .expect("checked when parsed")
+                .blocks(),
+            T::BookPsalm(n) => crate::texts::psalm(*n)
+                .expect("checked when parsed")
+                .blocks(),
+            _ => vec![self.block(b)],
+        }
+    }
+
     fn block(&self, b: &template::Block) -> Block {
         use template::Block as T;
         match b {
+            T::BookCanticle(_) | T::BookPsalm(_) => unreachable!("expanded in blocks()"),
             T::Heading(t) => Block::Heading { text: t.clone() },
             T::Subheading(t) => Block::Subheading { text: t.clone() },
             T::Rubric(t) => Block::Rubric { text: t.clone() },

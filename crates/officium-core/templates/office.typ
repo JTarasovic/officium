@@ -94,9 +94,12 @@
 }
 
 #let lesson(l) = {
-  block(sticky: true, above: 1.4em, text(weight: "bold", l.title))
-  rubric(l.announce)
-  block(par(justify: true, l.text))
+  block(sticky: true, above: 1.4em, {
+    text(weight: "bold", l.title)
+    if l.cite != "" { h(1em); text(style: "italic", l.cite) }
+  })
+  if l.announce != "" { block(sticky: l.text != "", l.announce) }
+  if l.text != "" { block(par(justify: true, l.text)) }
   if "acknowledgment" in l { text(0.8em, style: "italic", l.acknowledgment) }
 }
 

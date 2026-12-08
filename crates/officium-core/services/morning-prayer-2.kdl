@@ -1,66 +1,114 @@
-// Daily Morning Prayer: Rite Two, BCP 1979 pp. 75–102.
-//
-// So far the opening, pp. 75–84: the sentences, the Confession, the
-// Invitatory and the Psalter, the first lesson. It's the spike for the
-// service format (#9, docs/services.md). The text is checked in #10, and the
-// rest of the office is written in #12.
+// Daily Morning Prayer: Rite Two, BCP 1979 pp. 75–102, in the book's order.
+// The text is checked against the printed book with the Prayer Book's
+// others (`cargo xtask check`, crates/officium-core/data/bcp/README.md).
+// The format: docs/services.md.
 
 title "Daily Morning Prayer: Rite Two"
 
+hymn opening label="A hymn may be sung"
+
 choose sentence label="Opening sentence" {
-    option advent-1 label="Mark 13:35, 36" when=advent {
+    option advent-1 label="Advent: Mark 13:35, 36" when=advent {
         sentence "Watch, for you do not know when the master of the house will come, in the evening, or at midnight, or at cockcrow, or in the morning, lest he come suddenly and find you asleep." cite="Mark 13:35, 36"
     }
-    option advent-2 label="Isaiah 40:3" when=advent {
+    option advent-2 label="Advent: Isaiah 40:3" when=advent {
         sentence "In the wilderness prepare the way of the Lord, make straight in the desert a highway for our God." cite="Isaiah 40:3"
     }
-    option advent-3 label="Isaiah 40:5" when=advent {
+    option advent-3 label="Advent: Isaiah 40:5" when=advent {
         sentence "The glory of the Lord shall be revealed, and all flesh shall see it together." cite="Isaiah 40:5"
     }
-    option christmas-1 label="Luke 2:10, 11" when=christmas {
+    option christmas-1 label="Christmas: Luke 2:10, 11" when=christmas {
         sentence "Behold, I bring you good news of a great joy which will come to all the people; for to you is born this day in the city of David, a Savior, who is Christ the Lord." cite="Luke 2:10, 11"
     }
-    option christmas-2 label="Revelation 21:3" when=christmas {
+    option christmas-2 label="Christmas: Revelation 21:3" when=christmas {
         sentence "Behold, the dwelling of God is with mankind. He will dwell with them, and they shall be his people, and God himself will be with them, and be their God." cite="Revelation 21:3"
     }
-    option holy-week-1 label="Isaiah 53:6" when=holy-week {
-        sentence "All we like sheep have gone astray; we have turned every one to his own way; and the Lord has laid on him the iniquity of us all." cite="Isaiah 53:6"
+    option epiphany-1 label="Epiphany: Isaiah 60:3" when=epiphany {
+        sentence "Nations shall come to your light, and kings to the brightness of your rising." cite="Isaiah 60:3"
     }
-    option holy-week-2 label="Lamentations 1:12" when=holy-week {
-        sentence "Is it nothing to you, all you who pass by? Look and see if there is any sorrow like my sorrow which was brought upon me, whom the Lord has afflicted." cite="Lamentations 1:12"
+    option epiphany-2 label="Epiphany: Isaiah 49:6b" when=epiphany {
+        sentence "I will give you as a light to the nations, that my salvation may reach to the end of the earth." cite="Isaiah 49:6b"
     }
-    option lent-1 label="1 John 1:8, 9" when=lent {
+    option epiphany-3 label="Epiphany: Malachi 1:11" when=epiphany {
+        sentence "From the rising of the sun to its setting my Name shall be great among the nations, and in every place incense shall be offered to my Name, and a pure offering; for my Name shall be great among the nations, says the Lord of hosts." cite="Malachi 1:11"
+    }
+    option lent-1 label="Lent: 1 John 1:8, 9" when=lent unless=holy-week {
         sentence "If we say we have no sin, we deceive ourselves, and the truth is not in us, but if we confess our sins, God, who is faithful and just, will forgive our sins and cleanse us from all unrighteousness." cite="1 John 1:8, 9"
     }
-    option lent-2 label="Joel 2:13" when=lent {
+    option lent-2 label="Lent: Joel 2:13" when=lent unless=holy-week {
         sentence "Rend your hearts and not your garments. Return to the Lord your God, for he is gracious and merciful, slow to anger and abounding in steadfast love, and repents of evil." cite="Joel 2:13"
     }
-    option easter-1 label="Alleluia! Christ is risen." when=easter {
+    option lent-3 label="Lent: Luke 15:18, 19" when=lent unless=holy-week {
+        sentence "I will arise and go to my father, and I will say to him, “Father, I have sinned against heaven and before you; I am no longer worthy to be called your son.”" cite="Luke 15:18, 19"
+    }
+    option lent-4 label="Lent: Daniel 9:9, 10" when=lent unless=holy-week {
+        sentence "To the Lord our God belong mercy and forgiveness, because we have rebelled against him and have not obeyed the voice of the Lord our God by following his laws which he set before us." cite="Daniel 9:9, 10"
+    }
+    option lent-5 label="Lent: Mark 8:34" when=lent unless=holy-week {
+        sentence "Jesus said, “If anyone would come after me, let him deny himself and take up his cross and follow me.”" cite="Mark 8:34"
+    }
+    option holy-week-1 label="Holy Week: Isaiah 53:6" when=holy-week {
+        sentence "All we like sheep have gone astray; we have turned every one to his own way; and the Lord has laid on him the iniquity of us all." cite="Isaiah 53:6"
+    }
+    option holy-week-2 label="Holy Week: Lamentations 1:12" when=holy-week {
+        sentence "Is it nothing to you, all you who pass by? Look and see if there is any sorrow like my sorrow which was brought upon me, whom the Lord has afflicted." cite="Lamentations 1:12"
+    }
+    option easter-1 label="Easter: Alleluia! Christ is risen." when=easter {
         versicles {
             officiant "Alleluia! Christ is risen."
             people "The Lord is risen indeed. Alleluia!"
         }
     }
-    option easter-2 label="Psalm 118:24" when=easter {
+    option easter-2 label="Easter: Psalm 118:24" when=easter {
         sentence "On this day the Lord has acted; we will rejoice and be glad in it." cite="Psalm 118:24"
     }
-    option trinity label="Revelation 4:8" when=trinity-sunday {
+    option easter-3 label="Easter: 1 Corinthians 15:57" when=easter {
+        sentence "Thanks be to God, who gives us the victory through our Lord Jesus Christ." cite="1 Corinthians 15:57"
+    }
+    option easter-4 label="Easter: Colossians 3:1" when=easter {
+        sentence "If then you have been raised with Christ, seek the things that are above, where Christ is, seated at the right hand of God." cite="Colossians 3:1"
+    }
+    option easter-5 label="Ascension: Hebrews 9:24" when=ascensiontide {
+        sentence "Christ has entered, not into a sanctuary made with hands, a copy of the true one, but into heaven itself, now to appear in the presence of God on our behalf." cite="Hebrews 9:24"
+    }
+    option easter-6 label="Pentecost: Acts 1:8" when=pentecost {
+        sentence "You shall receive power when the Holy Spirit has come upon you; and you shall be my witnesses in Jerusalem, and in all Judea, and Samaria, and to the ends of the earth." cite="Acts 1:8"
+    }
+    option trinity label="Trinity Sunday: Revelation 4:8" when=trinity-sunday {
         sentence "Holy, holy, holy is the Lord God Almighty, who was, and is, and is to come!" cite="Revelation 4:8"
     }
-    option saints-1 label="Colossians 1:12" when=saints-day {
+    option saints-1 label="Saints’ Days: Colossians 1:12" when=saints-day {
         sentence "We give thanks to the Father, who has made us worthy to share in the inheritance of the saints in light." cite="Colossians 1:12"
     }
-    option epiphany-1 label="Isaiah 60:3" when=epiphany {
-        sentence "Nations shall come to your light, and kings to the brightness of your rising." cite="Isaiah 60:3"
+    option saints-2 label="Saints’ Days: Ephesians 2:19" when=saints-day {
+        sentence "You are no longer strangers and sojourners, but fellow citizens with the saints and members of the household of God." cite="Ephesians 2:19"
     }
-    option thanksgiving label="Psalm 105:1" when=thanksgiving {
+    option saints-3 label="Saints’ Days: Psalm 19:4" when=saints-day {
+        sentence "Their sound has gone out into all lands, and their message to the ends of the world." cite="Psalm 19:4"
+    }
+    option thanksgiving label="Thanksgiving: Psalm 105:1" when=thanksgiving {
         sentence "Give thanks to the Lord, and call upon his Name; make known his deeds among the peoples." cite="Psalm 105:1"
     }
-    option any-1 label="Philippians 1:2" {
+    option any-1 label="Any time: Philippians 1:2" {
         sentence "Grace to you and peace from God our Father and the Lord Jesus Christ." cite="Philippians 1:2"
     }
-    option any-2 label="Psalm 122:1" {
+    option any-2 label="Any time: Psalm 122:1" {
         sentence "I was glad when they said to me, “Let us go to the house of the Lord.”" cite="Psalm 122:1"
+    }
+    option any-3 label="Any time: Psalm 19:14" {
+        sentence "Let the words of my mouth and the meditation of my heart be acceptable in your sight, O Lord, my strength and my redeemer." cite="Psalm 19:14"
+    }
+    option any-4 label="Any time: Psalm 43:3" {
+        sentence "Send out your light and your truth, that they may lead me, and bring me to your holy hill and to your dwelling." cite="Psalm 43:3"
+    }
+    option any-5 label="Any time: Habakkuk 2:20" {
+        sentence "The Lord is in his holy temple; let all the earth keep silence before him." cite="Habakkuk 2:20"
+    }
+    option any-6 label="Any time: John 4:23" {
+        sentence "The hour is coming, and now is, when the true worshipers will worship the Father in spirit and truth, for such the Father seeks to worship him." cite="John 4:23"
+    }
+    option any-7 label="Any time: Isaiah 57:15" {
+        sentence "Thus says the high and lofty One who inhabits eternity, whose name is Holy, “I dwell in the high and holy place and also with the one who has a contrite and humble spirit, to revive the spirit of the humble and to revive the heart of the contrite.”" cite="Isaiah 57:15"
     }
     option none label="None: begin with “Lord, open our lips”"
 }
@@ -70,11 +118,11 @@ choose confession label="Confession of Sin" {
         heading "Confession of Sin"
         rubric "The Officiant says to the people"
         choose invitation label="Invitation to confession" {
-            option short label="Let us confess our sins" {
-                text "Let us confess our sins against God and our neighbor."
-            }
             option long label="Dearly beloved" {
                 text "Dearly beloved, we have come together in the presence of Almighty God our heavenly Father, to set forth his praise, to hear his holy Word, and to ask, for ourselves and on behalf of others, those things that are necessary for our life and our salvation. And so that we may prepare ourselves in heart and mind to worship him, let us kneel in silence, and with penitent and obedient hearts confess our sins, that we may obtain forgiveness by his infinite goodness and mercy."
+            }
+            option short label="Let us confess our sins" {
+                text "Let us confess our sins against God and our neighbor."
             }
         }
         rubric "Silence may be kept."
@@ -99,7 +147,8 @@ choose confession label="Confession of Sin" {
                 rubric "The Priest alone stands and says"
                 text "Almighty God have mercy on you, forgive you all your sins through our Lord Jesus Christ, strengthen you in all goodness, and by the power of the Holy Spirit keep you in eternal life. Amen."
             }
-            // The rubric's "us" for "you" and "our" for "your", done.
+            // The rubric's "us" for "you" and "our" for "your", done; and
+            // the officiant remains kneeling.
             option deacon lay {
                 text "Almighty God have mercy on us, forgive us all our sins through our Lord Jesus Christ, strengthen us in all goodness, and by the power of the Holy Spirit keep us in eternal life. Amen."
             }
@@ -115,11 +164,13 @@ versicles {
     people "And our mouth shall proclaim your praise."
 }
 rubric "Officiant and People"
+// "Except in Lent, add Alleluia."
 people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." when=lent
 people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen. Alleluia." unless=lent
 
 // The antiphon is said before and after the Invitatory Psalm: the two
-// `choose antiphon` share their name, so they share the choice.
+// `choose antiphon` share their name, so they share the choice. The
+// season's comes before a saint's day's.
 choose antiphon label="Antiphon" {
     option advent label="In Advent" when=advent {
         people "Our King and Savior now draws near: Come let us adore him."
@@ -133,15 +184,6 @@ choose antiphon label="Antiphon" {
     option lent label="In Lent" when=lent {
         people "The Lord is full of compassion and mercy: Come let us adore him."
     }
-    option incarnation-easter label="On Feasts of the Incarnation, in Easter Season" when=annunciation+easter {
-        people "Alleluia. The Word was made flesh and dwelt among us: Come let us adore him. Alleluia."
-    }
-    option incarnation label="On Feasts of the Incarnation" when="annunciation presentation" {
-        people "The Word was made flesh and dwelt among us: Come let us adore him."
-    }
-    option saints-easter label="On Major Saints’ Days, in Easter Season" when=saints-day+easter {
-        people "Alleluia. The Lord is glorious in his saints: Come let us adore him. Alleluia."
-    }
     option easter label="From Easter Day until the Ascension" when=easter unless="ascensiontide pentecost" {
         people "Alleluia. The Lord is risen indeed: Come let us adore him. Alleluia."
     }
@@ -154,9 +196,6 @@ choose antiphon label="Antiphon" {
     option trinity label="On Trinity Sunday" when=trinity-sunday {
         people "Father, Son, and Holy Spirit, one God: Come let us adore him."
     }
-    option saints label="On All Saints and other Major Saints’ Days" when=saints-day {
-        people "The Lord is glorious in his saints: Come let us adore him."
-    }
     option earth label="The earth is the Lord’s" {
         people "The earth is the Lord’s for he made it: Come let us adore him."
     }
@@ -166,12 +205,67 @@ choose antiphon label="Antiphon" {
     option mercy label="The mercy of the Lord is everlasting" {
         people "The mercy of the Lord is everlasting: Come let us adore him."
     }
+    // "The Alleluias in the following Antiphons are used only in Easter
+    // Season."
+    option incarnation label="On Feasts of the Incarnation" when="annunciation presentation" {
+        people "Alleluia. The Word was made flesh and dwelt among us: Come let us adore him. Alleluia." when=easter
+        people "The Word was made flesh and dwelt among us: Come let us adore him." unless=easter
+    }
+    option saints label="On All Saints and other Major Saints’ Days" when=saints-day {
+        people "Alleluia. The Lord is glorious in his saints: Come let us adore him. Alleluia." when=easter
+        people "The Lord is glorious in his saints: Come let us adore him." unless=easter
+    }
     option none label="None"
 }
 
 choose invitatory label="Invitatory Psalm" {
+    option venite label="Venite" {
+        canticle "Venite" cite="Psalm 95:1-7" """
+            Come, let us sing to the Lord; *
+                let us shout for joy to the Rock of our salvation.
+            Let us come before his presence with thanksgiving *
+                and raise a loud shout to him with psalms.
+
+            For the Lord is a great God, *
+                and a great King above all gods.
+            In his hand are the caverns of the earth, *
+                and the heights of the hills are his also.
+            The sea is his, for he made it, *
+                and his hands have molded the dry land.
+
+            Come, let us bow down, and bend the knee, *
+                and kneel before the Lord our Maker.
+            For he is our God,
+            and we are the people of his pasture and the sheep of his hand. *
+                Oh, that today you would hearken to his voice!
+            """
+    }
+    option psalm-95 label="Psalm 95, in full" {
+        psalm 95
+    }
+    option jubilate label="Jubilate" {
+        canticle "Jubilate" cite="Psalm 100" """
+            Be joyful in the Lord, all you lands; *
+                serve the Lord with gladness
+                and come before his presence with a song.
+
+            Know this: The Lord himself is God; *
+                he himself has made us, and we are his;
+                we are his people and the sheep of his pasture.
+
+            Enter his gates with thanksgiving;
+            go into his courts with praise; *
+                give thanks to him and call upon his Name.
+
+            For the Lord is good;
+            his mercy is everlasting; *
+                and his faithfulness endures from age to age.
+            """
+    }
+    // "In Easter Week, in place of an Invitatory Psalm, … It may also be
+    // used daily until the Day of Pentecost."
     option pascha-nostrum label="Christ our Passover" when=easter-week {
-        canticle "Christ our Passover" latin="Pascha nostrum" cite="1 Corinthians 5:7–8; Romans 6:9–11; 1 Corinthians 15:20–22" """
+        canticle "Christ our Passover" latin="Pascha nostrum" cite="1 Corinthians 5:7-8; Romans 6:9-11; 1 Corinthians 15:20-22" """
             Alleluia.
             Christ our Passover has been sacrificed for us; *
                 therefore let us keep the feast,
@@ -193,46 +287,6 @@ choose invitatory label="Invitatory Psalm" {
                 so also in Christ shall all be made alive. Alleluia.
             """
     }
-    option venite label="Venite" {
-        canticle "Venite" cite="Psalm 95:1–7" """
-            Come, let us sing to the Lord; *
-                let us shout for joy to the Rock of our salvation.
-            Let us come before his presence with thanksgiving *
-                and raise a loud shout to him with psalms.
-
-            For the Lord is a great God, *
-                and a great King above all gods.
-            In his hand are the caverns of the earth, *
-                and the heights of the hills are his also.
-            The sea is his, for he made it, *
-                and his hands have molded the dry land.
-
-            Come, let us bow down, and bend the knee, *
-                and kneel before the Lord our Maker.
-            For he is our God,
-            and we are the people of his pasture and the sheep of his hand. *
-                Oh, that today you would hearken to his voice!
-            """
-    }
-    option jubilate label="Jubilate" {
-        canticle "Jubilate" cite="Psalm 100" """
-            Be joyful in the Lord, all you lands; *
-                serve the Lord with gladness
-                and come before his presence with a song.
-
-            Know this: The Lord himself is God; *
-                he himself has made us, and we are his;
-                we are his people and the sheep of his pasture.
-
-            Enter his gates with thanksgiving;
-            go into his courts with praise; *
-                give thanks to him and call upon his Name.
-
-            For the Lord is good;
-            his mercy is everlasting; *
-                and his faithfulness endures from age to age.
-            """
-    }
 }
 
 choose antiphon
@@ -246,8 +300,394 @@ canticle people=#true """
     """
 
 heading "The Lessons"
-lesson first
+
+// A lesson's ending, and the silence after it, follow only a lesson that's
+// read. A Canticle follows each of the first two; "If three Lessons are
+// used, the Lesson from the Gospel is read after the second Canticle."
+lesson first {
+    choose ending label="After each Lesson" {
+        option word label="The Word of the Lord" {
+            versicles {
+                reader "The Word of the Lord."
+                people "Thanks be to God."
+            }
+        }
+        option here-ends-lesson label="Here ends the Lesson" {
+            text "Here ends the Lesson."
+        }
+        option here-ends-reading label="Here ends the Reading" {
+            text "Here ends the Reading."
+        }
+        option none label="Nothing"
+    }
+    rubric "Silence may be kept."
+    // The suggested Canticles (BCP p. 144): of each pair, the Rite Two
+    // canticle. Major Feasts first, then the seasons' and the days'.
+    choose canticle-1 label="Canticle after the first Lesson" {
+        option c8 label="8. The Song of Moses" when="easter+sunday thursday" unless=major-feast {
+            canticle 8
+        }
+        option c9 label="9. The First Song of Isaiah" when=monday unless=major-feast {
+            canticle 9
+        }
+        option c10 label="10. The Second Song of Isaiah" when=friday unless="lent major-feast" {
+            canticle 10
+        }
+        option c11 label="11. The Third Song of Isaiah" when="advent+sunday wednesday" unless="lent major-feast" {
+            canticle 11
+        }
+        option c12 label="12. A Song of Creation" when=saturday unless=major-feast {
+            canticle 12
+        }
+        option c13 label="13. A Song of Praise" when=tuesday unless=major-feast {
+            canticle 13
+        }
+        option c14 label="14. A Song of Penitence" when="lent+sunday lent+wednesday lent+friday" unless=major-feast {
+            canticle 14
+        }
+        option c15 label="15. The Song of Mary" {
+            canticle 15
+        }
+        option c16 label="16. The Song of Zechariah" when="major-feast sunday" {
+            canticle 16
+        }
+        option c17 label="17. The Song of Simeon" {
+            canticle 17
+        }
+        option c18 label="18. A Song to the Lamb" {
+            canticle 18
+        }
+        option c19 label="19. The Song of the Redeemed" {
+            canticle 19
+        }
+        option c20 label="20. Glory to God" {
+            canticle 20
+        }
+        option c21 label="21. You are God" {
+            canticle 21
+        }
+        option c1 label="1. A Song of Creation (Rite One)" {
+            canticle 1
+        }
+        option c2 label="2. A Song of Praise (Rite One)" {
+            canticle 2
+        }
+        option c3 label="3. The Song of Mary (Rite One)" {
+            canticle 3
+        }
+        option c4 label="4. The Song of Zechariah (Rite One)" {
+            canticle 4
+        }
+        option c5 label="5. The Song of Simeon (Rite One)" {
+            canticle 5
+        }
+        option c6 label="6. Glory be to God (Rite One)" {
+            canticle 6
+        }
+        option c7 label="7. We Praise Thee (Rite One)" {
+            canticle 7
+        }
+    }
+}
+
+lesson second {
+    choose ending
+    rubric "Silence may be kept."
+    choose canticle-2 label="Canticle after the second Lesson" {
+        option c8 label="8. The Song of Moses" {
+            canticle 8
+        }
+        option c9 label="9. The First Song of Isaiah" {
+            canticle 9
+        }
+        option c10 label="10. The Second Song of Isaiah" {
+            canticle 10
+        }
+        option c11 label="11. The Third Song of Isaiah" {
+            canticle 11
+        }
+        option c12 label="12. A Song of Creation" {
+            canticle 12
+        }
+        option c13 label="13. A Song of Praise" {
+            canticle 13
+        }
+        option c14 label="14. A Song of Penitence" {
+            canticle 14
+        }
+        option c15 label="15. The Song of Mary" {
+            canticle 15
+        }
+        option c16 label="16. The Song of Zechariah" when="advent+sunday lent+sunday wednesday" unless=major-feast {
+            canticle 16
+        }
+        option c17 label="17. The Song of Simeon" {
+            canticle 17
+        }
+        option c18 label="18. A Song to the Lamb" when="tuesday friday" unless=major-feast {
+            canticle 18
+        }
+        option c19 label="19. The Song of the Redeemed" when="monday saturday advent+thursday lent+thursday" unless=major-feast {
+            canticle 19
+        }
+        option c20 label="20. Glory to God" when=thursday unless="advent lent major-feast" {
+            canticle 20
+        }
+        option c21 label="21. You are God" when="major-feast sunday" {
+            canticle 21
+        }
+        option c1 label="1. A Song of Creation (Rite One)" {
+            canticle 1
+        }
+        option c2 label="2. A Song of Praise (Rite One)" {
+            canticle 2
+        }
+        option c3 label="3. The Song of Mary (Rite One)" {
+            canticle 3
+        }
+        option c4 label="4. The Song of Zechariah (Rite One)" {
+            canticle 4
+        }
+        option c5 label="5. The Song of Simeon (Rite One)" {
+            canticle 5
+        }
+        option c6 label="6. Glory be to God (Rite One)" {
+            canticle 6
+        }
+        option c7 label="7. We Praise Thee (Rite One)" {
+            canticle 7
+        }
+    }
+}
+
+lesson gospel {
+    choose ending
+    rubric "Silence may be kept."
+}
+
+// "A sermon may be preached after the Office; or, within the Office, after
+// the Readings or at the time of the hymn or anthem after the Collects"
+// (BCP p. 142).
+sermon
+
+heading "The Apostles’ Creed"
+rubric "Officiant and People together, all standing"
+canticle people=#true """
+    I believe in God, the Father almighty,
+        creator of heaven and earth.
+    I believe in Jesus Christ, his only Son, our Lord.
+        He was conceived by the power of the Holy Spirit
+        and born of the Virgin Mary.
+        He suffered under Pontius Pilate,
+        was crucified, died, and was buried.
+        He descended to the dead.
+        On the third day he rose again.
+        He ascended into heaven,
+        and is seated at the right hand of the Father.
+        He will come again to judge the living and the dead.
+    I believe in the Holy Spirit,
+        the holy catholic Church,
+        the communion of saints,
+        the forgiveness of sins,
+        the resurrection of the body,
+        and the life everlasting. Amen.
+    """
+
+heading "The Prayers"
+rubric "The People stand or kneel"
 versicles {
-    reader "The Word of the Lord."
+    officiant "The Lord be with you."
+    people "And also with you."
+    officiant "Let us pray."
+}
+rubric "Officiant and People"
+choose lords-prayer label="The Lord’s Prayer" {
+    option traditional label="Traditional" {
+        canticle people=#true """
+            Our Father, who art in heaven,
+                hallowed be thy Name,
+                thy kingdom come,
+                thy will be done,
+                on earth as it is in heaven.
+            Give us this day our daily bread.
+            And forgive us our trespasses,
+                as we forgive those
+                who trespass against us.
+            And lead us not into temptation,
+                but deliver us from evil.
+            For thine is the kingdom,
+                and the power, and the glory,
+                for ever and ever. Amen.
+            """
+    }
+    option contemporary label="Contemporary" {
+        canticle people=#true """
+            Our Father in heaven,
+                hallowed be your Name,
+                your kingdom come,
+                your will be done,
+                on earth as in heaven.
+            Give us today our daily bread.
+            Forgive us our sins
+                as we forgive those
+                who sin against us.
+            Save us from the time of trial,
+                and deliver us from evil.
+            For the kingdom, the power,
+                and the glory are yours,
+                now and for ever. Amen.
+            """
+    }
+}
+
+rubric "Then follows one of these sets of Suffrages"
+choose suffrages label="Suffrages" {
+    option a label="A" {
+        versicles {
+            v "Show us your mercy, O Lord;"
+            r "And grant us your salvation."
+            v "Clothe your ministers with righteousness;"
+            r "Let your people sing with joy."
+            v "Give peace, O Lord, in all the world;"
+            r "For only in you can we live in safety."
+            v "Lord, keep this nation under your care;"
+            r "And guide us in the way of justice and truth."
+            v "Let your way be known upon earth;"
+            r "Your saving health among all nations."
+            v "Let not the needy, O Lord, be forgotten;"
+            r "Nor the hope of the poor be taken away."
+            v "Create in us clean hearts, O God;"
+            r "And sustain us with your Holy Spirit."
+        }
+    }
+    option b label="B" {
+        versicles {
+            v "Save your people, Lord, and bless your inheritance;"
+            r "Govern and uphold them, now and always."
+            v "Day by day we bless you;"
+            r "We praise your Name for ever."
+            v "Lord, keep us from all sin today;"
+            r "Have mercy on us, Lord, have mercy."
+            v "Lord, show us your love and mercy;"
+            r "For we put our trust in you."
+            v "In you, Lord, is our hope;"
+            r "And we shall never hope in vain."
+        }
+    }
+}
+
+rubric "The Officiant then says one or more of the following Collects"
+subheading "The Collect of the Day"
+collect
+
+choose weekly-collect label="Collect for the day of the week" {
+    option sundays label="A Collect for Sundays" when=sunday {
+        subheading "A Collect for Sundays"
+        text "O God, you make us glad with the weekly remembrance of the glorious resurrection of your Son our Lord: Give us this day such blessing through our worship of you, that the week to come may be spent in your favor; through Jesus Christ our Lord. Amen."
+    }
+    option fridays label="A Collect for Fridays" when=friday {
+        subheading "A Collect for Fridays"
+        text "Almighty God, whose most dear Son went not up to joy but first he suffered pain, and entered not into glory before he was crucified: Mercifully grant that we, walking in the way of the cross, may find it none other than the way of life and peace; through Jesus Christ your Son our Lord. Amen."
+    }
+    option saturdays label="A Collect for Saturdays" when=saturday {
+        subheading "A Collect for Saturdays"
+        text "Almighty God, who after the creation of the world rested from all your works and sanctified a day of rest for all your creatures: Grant that we, putting away all earthly anxieties, may be duly prepared for the service of your sanctuary, and that our rest here upon earth may be a preparation for the eternal rest promised to your people in heaven; through Jesus Christ our Lord. Amen."
+    }
+    option renewal label="A Collect for the Renewal of Life" {
+        subheading "A Collect for the Renewal of Life"
+        text "O God, the King eternal, whose light divides the day from the night and turns the shadow of death into the morning: Drive far from us all wrong desires, incline our hearts to keep your law, and guide our feet into the way of peace; that, having done your will with cheerfulness during the day, we may, when night comes, rejoice to give you thanks; through Jesus Christ our Lord. Amen."
+    }
+    option peace label="A Collect for Peace" {
+        subheading "A Collect for Peace"
+        text "O God, the author of peace and lover of concord, to know you is eternal life and to serve you is perfect freedom: Defend us, your humble servants, in all assaults of our enemies; that we, surely trusting in your defense, may not fear the power of any adversaries; through the might of Jesus Christ our Lord. Amen."
+    }
+    option grace label="A Collect for Grace" {
+        subheading "A Collect for Grace"
+        text "Lord God, almighty and everlasting Father, you have brought us in safety to this new day: Preserve us with your mighty power, that we may not fall into sin, nor be overcome by adversity; and in all we do, direct us to the fulfilling of your purpose; through Jesus Christ our Lord. Amen."
+    }
+    option guidance label="A Collect for Guidance" {
+        subheading "A Collect for Guidance"
+        text "Heavenly Father, in you we live and move and have our being: We humbly pray you so to guide and govern us by your Holy Spirit, that in all the cares and occupations of our life we may not forget you, but may remember that we are ever walking in your sight; through Jesus Christ our Lord. Amen."
+    }
+    option none label="None"
+}
+
+rubric "Then, unless the Eucharist or a form of general intercession is to follow, one of these prayers for mission is added"
+choose mission label="Prayer for mission" {
+    option governed label="Almighty and everlasting God, by whose Spirit" {
+        text "Almighty and everlasting God, by whose Spirit the whole body of your faithful people is governed and sanctified: Receive our supplications and prayers which we offer before you for all members of your holy Church, that in their vocation and ministry they may truly and devoutly serve you; through our Lord and Savior Jesus Christ. Amen."
+    }
+    option one-blood label="O God, you have made of one blood" {
+        text "O God, you have made of one blood all the peoples of the earth, and sent your blessed Son to preach peace to those who are far off and to those who are near: Grant that people everywhere may seek after you and find you; bring the nations into your fold; pour out your Spirit upon all flesh; and hasten the coming of your kingdom; through Jesus Christ our Lord. Amen."
+    }
+    option arms-of-love label="Lord Jesus Christ, you stretched out your arms of love" {
+        text "Lord Jesus Christ, you stretched out your arms of love on the hard wood of the cross that everyone might come within the reach of your saving embrace: So clothe us in your Spirit that we, reaching forth our hands in love, may bring those who do not know you to the knowledge and love of you; for the honor of your Name. Amen."
+    }
+    option none label="None: the Eucharist or general intercession follows"
+}
+
+hymn anthem label="Here may be sung a hymn or anthem"
+
+rubric "Authorized intercessions and thanksgivings may follow."
+
+choose general-thanksgiving label="The General Thanksgiving" {
+    option said label="Said" {
+        subheading "The General Thanksgiving"
+        rubric "Officiant and People"
+        people """
+            Almighty God, Father of all mercies,
+            we your unworthy servants give you humble thanks
+            for all your goodness and loving-kindness
+            to us and to all whom you have made.
+            We bless you for our creation, preservation,
+            and all the blessings of this life;
+            but above all for your immeasurable love
+            in the redemption of the world by our Lord Jesus Christ;
+            for the means of grace, and for the hope of glory.
+            And, we pray, give us such an awareness of your mercies,
+            that with truly thankful hearts we may show forth your praise,
+            not only with our lips, but in our lives,
+            by giving up our selves to your service,
+            and by walking before you
+            in holiness and righteousness all our days;
+            through Jesus Christ our Lord,
+            to whom, with you and the Holy Spirit,
+            be honor and glory throughout all ages. Amen.
+            """
+    }
+    option omitted label="Omitted"
+}
+
+choose chrysostom label="A Prayer of St. Chrysostom" {
+    option said label="Said" {
+        subheading "A Prayer of St. Chrysostom"
+        text "Almighty God, you have given us grace at this time with one accord to make our common supplication to you; and you have promised through your well-beloved Son that when two or three are gathered together in his Name you will be in the midst of them: Fulfill now, O Lord, our desires and petitions as may be best for us; granting us in this world knowledge of your truth, and in the age to come life everlasting. Amen."
+    }
+    option omitted label="Omitted"
+}
+
+// "From Easter Day through the Day of Pentecost “Alleluia, alleluia” may be
+// added to the preceding versicle and response."
+versicles unless=easter {
+    officiant "Let us bless the Lord."
     people "Thanks be to God."
 }
+versicles when=easter {
+    officiant "Let us bless the Lord. Alleluia, alleluia."
+    people "Thanks be to God. Alleluia, alleluia."
+}
+
+choose closing label="Closing sentence" {
+    option grace label="2 Corinthians 13:14" {
+        sentence "The grace of our Lord Jesus Christ, and the love of God, and the fellowship of the Holy Spirit, be with us all evermore. Amen." cite="2 Corinthians 13:14"
+    }
+    option hope label="Romans 15:13" {
+        sentence "May the God of hope fill us with all joy and peace in believing through the power of the Holy Spirit. Amen." cite="Romans 15:13"
+    }
+    option glory label="Ephesians 3:20, 21" {
+        sentence "Glory to God whose power, working in us, can do infinitely more than we can ask or imagine: Glory to him from generation to generation in the Church, and in Christ Jesus for ever and ever. Amen." cite="Ephesians 3:20, 21"
+    }
+    option none label="None"
+}
+
+hymn closing label="A hymn may be sung"
