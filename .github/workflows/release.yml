@@ -81,7 +81,9 @@ jobs:
       # Only main saves; tags and manual runs restore main's cache.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          key: release-${{ matrix.name }}
+          # rust-cache's own key skips [profile], so a profile change would
+          # restore stale artifacts and, on a full match, never save fresh ones.
+          key: release-${{ matrix.name }}-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Version
