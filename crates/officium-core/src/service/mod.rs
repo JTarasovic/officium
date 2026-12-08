@@ -56,7 +56,9 @@ pub enum Block {
     },
     /// A lesson: `text` is empty when only its citation is printed.
     /// `acknowledgment`: what's said of its translation, among the
-    /// service's acknowledgments; `fums`: its text's FUMS tokens.
+    /// service's acknowledgments; `fums`: its text's FUMS tokens;
+    /// `passed`: the translations passed over for it, and why ("CEV: the
+    /// key isn't licensed for the CEV").
     Lesson {
         title: String,
         cite: String,
@@ -66,6 +68,8 @@ pub enum Block {
         acknowledgment: Option<String>,
         #[serde(skip)]
         fums: Vec<String>,
+        #[serde(skip)]
+        passed: Vec<String>,
     },
     Hymn {
         label: String,
@@ -212,6 +216,9 @@ pub struct Service {
     pub blocks: Vec<Block>,
     /// The choices it met, in order, each once.
     pub choices: Vec<Choice>,
+    /// The places it met where a hymn may be sung, in order: each one's
+    /// name and label.
+    pub hymns: Vec<(String, String)>,
 }
 
 impl Service {
@@ -253,6 +260,21 @@ impl Service {
         for b in &self.blocks {
             if let Block::Lesson { fums, .. } = b {
                 out.extend(fums.iter().cloned());
+            }
+        }
+        out
+    }
+
+    /// Why its lessons passed over a translation, each reason once.
+    pub fn passed(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for b in &self.blocks {
+            if let Block::Lesson { passed, .. } = b {
+                for p in passed {
+                    if !out.contains(p) {
+                        out.push(p.clone());
+                    }
+                }
             }
         }
         out
@@ -340,6 +362,7 @@ impl Template {
                 title: self.title.clone(),
                 blocks: Vec::new(),
                 choices: Vec::new(),
+                hymns: Vec::new(),
             },
         };
         b.nodes(&self.body);
@@ -372,6 +395,11 @@ impl Builder<'_> {
                 self.out.blocks.extend(blocks);
             }
             Node::Slot(s, cond, then) if self.holds(cond) => {
+                if let Slot::Hymn { name, label } = s
+                    && !self.out.hymns.iter().any(|(n, _)| n == name)
+                {
+                    self.out.hymns.push((name.clone(), label.clone()));
+                }
                 let blocks = self.fill.fill(s);
                 if !blocks.is_empty() {
                     self.out.blocks.extend(blocks);

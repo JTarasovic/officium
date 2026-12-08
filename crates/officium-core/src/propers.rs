@@ -68,10 +68,20 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
             text: Vec::new(),
             acknowledgment: None,
             fums: Vec::new(),
+            passed: Vec::new(),
         };
     };
     let announce = format!("A Reading from {}.", c.from);
     let found = c.passage.as_ref().map(|p| bibles.find(p));
+    let passed = found
+        .as_ref()
+        .map(|f| {
+            f.passed
+                .iter()
+                .map(|(b, why)| format!("{b}: {why}"))
+                .collect()
+        })
+        .unwrap_or_default();
     match found {
         Some(Found {
             text: Some((text, bible)),
@@ -90,6 +100,7 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
                 text: text.paragraphs,
                 acknowledgment: Some(text.acknowledgment),
                 fums: text.fums,
+                passed,
             }
         }
         _ => Block::Lesson {
@@ -99,6 +110,7 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
             text: Vec::new(),
             acknowledgment: None,
             fums: Vec::new(),
+            passed,
         },
     }
 }

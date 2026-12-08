@@ -319,6 +319,29 @@ impl Chain {
     }
 }
 
+/// The translations named in `ids`, in order: `cev`, read with `key` (left
+/// out with none), and `rv`; any other name is left out.
+pub fn chain(ids: &[String], key: Option<&str>) -> Chain {
+    Chain(
+        ids.iter()
+            .filter_map(|id| -> Option<Arc<dyn Bible>> {
+                match (id.as_str(), key) {
+                    ("cev", Some(key)) => Some(Arc::new(api::ApiBible::cev(key))),
+                    ("rv", _) => Some(Arc::new(Rv)),
+                    _ => None,
+                }
+            })
+            .collect(),
+    )
+}
+
+impl Chain {
+    /// The translations' labels, in order.
+    pub fn abbrevs(&self) -> Vec<String> {
+        self.0.iter().map(|b| b.abbrev().to_owned()).collect()
+    }
+}
+
 /// The Revised Version, then the citation.
 impl Default for Chain {
     fn default() -> Chain {
@@ -329,6 +352,14 @@ impl Default for Chain {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chain_by_name() {
+        let ids = ["cev", "rv", "kjv"].map(str::to_owned);
+        assert_eq!(chain(&ids, None).abbrevs(), ["RV"], "no key, no CEV");
+        assert_eq!(chain(&ids[1..2], Some("k")).abbrevs(), ["RV"]);
+        assert!(chain(&[], None).abbrevs().is_empty());
+    }
 
     #[test]
     fn citations() {

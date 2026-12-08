@@ -1,70 +1,359 @@
 // No console window behind the app on Windows, except in debug builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod worker;
+
+use std::cell::RefCell;
 use std::error::Error;
+use std::rc::Rc;
+use std::sync::mpsc::Sender;
+use std::time::Duration;
 
-use officium_core::{Typeset, sample};
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use officium_core::bible::api::Cache;
+use officium_core::calendar::Date;
+use officium_core::order::{Hymn, Order};
+use officium_core::settings::{Kept, Settings};
+use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
-slint::include_modules!();
+use worker::{Format, Job, Msg};
 
-/// The document for a paper choice: 0 for US Letter, 1 for the booklet.
-fn typeset(paper: i32) -> Result<Typeset, officium_core::Error> {
-    if paper == 1 {
-        Ok(Typeset::office(&sample::service("half-letter"))?.booklet())
-    } else {
-        Typeset::office(&sample::service("letter"))
+mod ui {
+    slint::include_modules!();
+}
+use ui::AppWindow;
+
+/// The officiants, in the order the window lists them.
+const OFFICIANTS: [&str; 3] = ["priest", "deacon", "lay"];
+
+/// The lessons' sources, in the order the window lists them: the
+/// translations each reads from, in order.
+fn sources(index: i32) -> Vec<String> {
+    let ids: &[&str] = match index {
+        0 => &["cev", "rv"],
+        1 => &["rv"],
+        _ => &[],
+    };
+    ids.iter().map(|s| (*s).to_owned()).collect()
+}
+
+fn source_index(ids: &[String]) -> i32 {
+    (0..3).find(|&i| sources(i) == ids).unwrap_or(0)
+}
+
+fn officiant_index(officiant: &str) -> i32 {
+    OFFICIANTS.iter().position(|o| *o == officiant).unwrap_or(2) as i32
+}
+
+fn today() -> Date {
+    use chrono::Datelike;
+    let now = chrono::Local::now().date_naive();
+    Date::new(now.year(), now.month() as u8, now.day() as u8).expect("today is a date")
+}
+
+/// What the window holds on the UI thread.
+struct App {
+    order: Order,
+    lessons: i32,
+    paper: i32,
+    page: usize,
+    key: Option<String>,
+    settings: Option<Settings>,
+    worker: Sender<Msg>,
+    /// Waits for typing to pause before the preview is redone.
+    pause: Timer,
+}
+
+impl App {
+    fn job(&self) -> Job {
+        Job {
+            order: self.order.clone(),
+            paper: self.paper,
+            page: self.page,
+            lessons: sources(self.lessons),
+            key: self.key.clone(),
+        }
+    }
+
+    /// Redoes the preview now, typing not yet in it included.
+    fn rebuild(&self) {
+        self.pause.stop();
+        let _ = self.worker.send(Msg::Build(self.job()));
     }
 }
 
-fn show(ui: &AppWindow, doc: &Typeset) {
-    if let Some((pixels, width, height)) = doc.render(0, 2.0) {
-        let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&pixels, width, height);
-        ui.set_preview(Image::from_rgba8_premultiplied(buffer));
+type Shared = Rc<RefCell<App>>;
+
+/// Puts a date in the window and the order, the day's choices back to its
+/// defaults.
+fn set_date(ui: &AppWindow, app: &Shared, date: Date) {
+    let mut a = app.borrow_mut();
+    let officiant = a.order.choices.get("officiant").cloned();
+    a.order.date = date;
+    a.order.choices.clear();
+    if let Some(o) = officiant {
+        a.order.choices.insert("officiant".into(), o);
+    }
+    a.page = 0;
+    ui.set_date_text(date.to_string().into());
+    ui.set_year(date.year());
+    ui.set_month(date.month().into());
+    ui.set_day(date.day().into());
+    a.rebuild();
+}
+
+fn key_status(kept: Option<Kept>, has_key: bool) -> String {
+    match kept {
+        Some(Kept::File) => "The key is kept in the settings file: no keychain was found.".into(),
+        Some(Kept::Keychain) => "The key is kept in the system's keychain.".into(),
+        None if has_key => "A key is kept.".into(),
+        None => "No key is kept: the lessons are from the RV.".into(),
     }
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let ui = AppWindow::new()?;
-    show(&ui, &typeset(0)?);
+    let settings = Settings::user();
+    let (officiant, lessons, key, device) = match &settings {
+        Some(s) => (
+            s.officiant(),
+            s.lessons(),
+            s.api_key().ok().flatten(),
+            s.device_id().ok(),
+        ),
+        None => ("lay".into(), sources(1), None, None),
+    };
+    let worker = worker::spawn(ui.as_weak(), device);
 
-    let weak = ui.as_weak();
-    ui.on_paper_changed(move |paper| {
+    let app: Shared = Rc::new(RefCell::new(App {
+        order: Order::new(today(), &officiant),
+        lessons: source_index(&lessons),
+        paper: 0,
+        page: 0,
+        key,
+        settings,
+        worker,
+        pause: Timer::default(),
+    }));
+    {
+        let a = app.borrow();
+        ui.set_officiant(officiant_index(&officiant));
+        ui.set_usual_officiant(officiant_index(&officiant));
+        ui.set_lessons(a.lessons);
+        ui.set_usual_lessons(a.lessons);
+        ui.set_has_settings(a.settings.is_some());
+        ui.set_has_key(a.key.is_some());
+        ui.set_key_status(key_status(None, a.key.is_some()).into());
+    }
+    let date = app.borrow().order.date;
+    set_date(&ui, &app, date);
+
+    // The day.
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_date_entered(move |text| {
         let Some(ui) = weak.upgrade() else { return };
-        match typeset(paper) {
-            Ok(doc) => show(&ui, &doc),
-            Err(err) => ui.set_status(format!("Couldn't typeset: {err}").into()),
+        match text.trim().parse::<Date>() {
+            Ok(date) => set_date(&ui, &a, date),
+            Err(_) => ui.set_status(format!("“{text}” isn't a date: YYYY-MM-DD").into()),
+        }
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_date_picked(move |year, month, day| {
+        let Some(ui) = weak.upgrade() else { return };
+        if let Some(date) = Date::new(year, month as u8, day as u8) {
+            set_date(&ui, &a, date);
+        }
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_date_step(move |n| {
+        let Some(ui) = weak.upgrade() else { return };
+        let date = a.borrow().order.date.add_days(n);
+        set_date(&ui, &a, date);
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_today(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        set_date(&ui, &a, today());
+    });
+
+    // The choices.
+    let a = app.clone();
+    ui.on_officiant_changed(move |i| {
+        let mut a = a.borrow_mut();
+        let officiant = OFFICIANTS[i.clamp(0, 2) as usize].to_owned();
+        a.order.choices.insert("officiant".into(), officiant);
+        a.rebuild();
+    });
+    let a = app.clone();
+    ui.on_lessons_changed(move |i| {
+        let mut a = a.borrow_mut();
+        a.lessons = i;
+        a.rebuild();
+    });
+    let a = app.clone();
+    ui.on_choice_changed(move |name, id| {
+        let mut a = a.borrow_mut();
+        a.order.choices.insert(name.into(), id.into());
+        a.rebuild();
+    });
+    let a = app.clone();
+    ui.on_hymn_edited(move |name, number, title| {
+        a.borrow_mut().order.hymns.insert(
+            name.into(),
+            Hymn {
+                number: number.into(),
+                title: title.into(),
+            },
+        );
+        after_a_pause(&a);
+    });
+    let a = app.clone();
+    ui.on_sermon_edited(move |text| {
+        a.borrow_mut().order.sermon = text.into();
+        after_a_pause(&a);
+    });
+
+    // The preview and export.
+    let a = app.clone();
+    ui.on_paper_changed(move |paper| {
+        let mut a = a.borrow_mut();
+        a.paper = paper;
+        a.page = 0;
+        a.rebuild();
+    });
+    let a = app.clone();
+    ui.on_page_changed(move |page| {
+        let mut a = a.borrow_mut();
+        a.page = page.max(0) as usize;
+        let _ = a.worker.send(Msg::Page(a.page));
+    });
+    let a = app.clone();
+    ui.on_export_pdf(move || export(&a, Format::Pdf));
+    let a = app.clone();
+    ui.on_export_docx(move || export(&a, Format::Docx));
+    let weak = ui.as_weak();
+    ui.on_open_url(move |url| {
+        if let Err(e) = open::that_detached(url.as_str())
+            && let Some(ui) = weak.upgrade()
+        {
+            ui.set_status(format!("Couldn't open {url}: {e}").into());
         }
     });
 
-    let weak = ui.as_weak();
-    ui.on_export_pdf(move || {
+    // The settings.
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_save_key(move |key| {
         let Some(ui) = weak.upgrade() else { return };
-        let name = if ui.get_paper() == 1 {
-            "morning-prayer-booklet.pdf"
-        } else {
-            "morning-prayer.pdf"
-        };
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter("PDF", &["pdf"])
-            .set_file_name(name)
-            .save_file()
-        else {
-            return;
-        };
-        let result = typeset(ui.get_paper())
-            .and_then(|doc| doc.pdf())
-            .map_err(|err| err.to_string())
-            .and_then(|pdf| std::fs::write(&path, pdf).map_err(|err| err.to_string()));
-        ui.set_status(
-            match result {
-                Ok(()) => format!("Saved {}", path.display()),
-                Err(err) => format!("Couldn't save {}: {err}", path.display()),
+        let mut a = a.borrow_mut();
+        let Some(settings) = &a.settings else { return };
+        match settings.set_api_key(&key) {
+            Ok(kept) => {
+                a.key = settings.api_key().ok().flatten();
+                ui.set_has_key(a.key.is_some());
+                ui.set_key_status(key_status(Some(kept), a.key.is_some()).into());
+                a.rebuild();
             }
-            .into(),
-        );
+            Err(e) => ui.set_key_status(format!("The key wasn't kept: {e}").into()),
+        }
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_remove_key(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut a = a.borrow_mut();
+        let Some(settings) = &a.settings else { return };
+        let removed = settings.delete_api_key().and_then(|()| {
+            Cache::user()
+                .map(|c| c.clear().map_err(|e| e.to_string()))
+                .unwrap_or(Ok(()))
+        });
+        match removed {
+            Ok(()) => {
+                a.key = None;
+                ui.set_has_key(false);
+                ui.set_key_status("The key and the passages read with it are removed.".into());
+                a.rebuild();
+            }
+            Err(e) => ui.set_key_status(format!("The key wasn't removed: {e}").into()),
+        }
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_usual_officiant_changed(move |i| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut a = a.borrow_mut();
+        let officiant = OFFICIANTS[i.clamp(0, 2) as usize];
+        if let Some(Err(e)) = a.settings.as_ref().map(|s| s.set_officiant(officiant)) {
+            ui.set_key_status(format!("The officiant wasn't kept: {e}").into());
+        }
+        a.order
+            .choices
+            .insert("officiant".into(), officiant.to_owned());
+        ui.set_officiant(i);
+        a.rebuild();
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_usual_lessons_changed(move |i| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut a = a.borrow_mut();
+        if let Some(Err(e)) = a.settings.as_ref().map(|s| s.set_lessons(&sources(i))) {
+            ui.set_key_status(format!("The lessons' source wasn't kept: {e}").into());
+        }
+        a.lessons = i;
+        ui.set_lessons(i);
+        a.rebuild();
     });
 
     ui.run()?;
     Ok(())
+}
+
+/// Redoes the preview once typing pauses, with what's there then.
+fn after_a_pause(app: &Shared) {
+    let weak = Rc::downgrade(app);
+    app.borrow().pause.start(
+        TimerMode::SingleShot,
+        Duration::from_millis(400),
+        move || {
+            if let Some(a) = weak.upgrade() {
+                a.borrow().rebuild();
+            }
+        },
+    );
+}
+
+/// Asks where to save the service, and has the worker save it there.
+fn export(app: &Shared, format: Format) {
+    // Not borrowed while the dialog is open: the event loop runs under it.
+    let (date, paper) = {
+        let a = app.borrow();
+        (a.order.date, a.paper)
+    };
+    let (filter, ext) = match format {
+        Format::Pdf => ("PDF", "pdf"),
+        Format::Docx => ("Word document", "docx"),
+    };
+    let booklet = if paper == 1 && format == Format::Pdf {
+        "-booklet"
+    } else {
+        ""
+    };
+    let Some(path) = rfd::FileDialog::new()
+        .add_filter(filter, &[ext])
+        .set_file_name(format!("morning-prayer-{date}{booklet}.{ext}"))
+        .save_file()
+    else {
+        return;
+    };
+    // Typing not yet in the preview goes into the file.
+    let a = app.borrow();
+    a.rebuild();
+    let _ = a.worker.send(Msg::Export(path, format));
+}
+
+/// Turns strings into a Slint model.
+pub(crate) fn strings(items: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from(
+        items
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
+    ))
 }
