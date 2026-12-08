@@ -21,5 +21,4 @@ typst-assets = { version = "0.15", features = ["fonts"] }
 
 [profile.release]
 lto = "thin"
-codegen-units = 1
 strip = true
