@@ -1,5 +1,5 @@
 # Builds the app for Windows, macOS and Linux. A v* tag publishes a GitHub
-# release; a pull request that changes this file only builds, so the pipeline
+# release; a pull request that changes this file, its scripts or packaging/ only builds, so the pipeline
 # is tested before a tag needs it.
 name: Release
 
@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/scripts/**
       - packaging/**
 
 permissions:
@@ -40,13 +41,15 @@ jobs:
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev
+        run: |
+          bash .github/scripts/apt-archive-mirror.sh
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1-dev
 
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
 
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          key: release
+      # No Rust cache: a tag can't restore another tag's cache, and PR runs
+      # shouldn't spend the 10 GB limit. Release builds start cold.
 
       - name: Version
         id: version
