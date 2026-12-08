@@ -1,3 +1,6 @@
 # The MSVC runtime linked into the binary: nothing to install on Windows.
 [target.'cfg(all(windows, target_env = "msvc"))']
 rustflags = ["-C", "target-feature=+crt-static"]
+
+[alias]
+xtask = "run --quiet --package xtask --"

@@ -199,18 +199,25 @@ impl Template {
 }
 
 fn at_offset(src: &str, offset: usize, message: String) -> Error {
-    // Offsets are in bytes; clamp to a character boundary.
-    let mut offset = offset.min(src.len());
-    while !src.is_char_boundary(offset) {
-        offset -= 1;
-    }
-    let before = &src[..offset];
-    let line = before.matches('\n').count() + 1;
-    let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
-    Error {
-        line,
-        column,
-        message,
+    Error::at(src, offset, message)
+}
+
+impl Error {
+    /// The mistake at a byte offset into `src`.
+    pub(crate) fn at(src: &str, offset: usize, message: String) -> Error {
+        // Offsets are in bytes; clamp to a character boundary.
+        let mut offset = offset.min(src.len());
+        while !src.is_char_boundary(offset) {
+            offset -= 1;
+        }
+        let before = &src[..offset];
+        let line = before.matches('\n').count() + 1;
+        let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+        Error {
+            line,
+            column,
+            message,
+        }
     }
 }
 
