@@ -9,12 +9,16 @@ on:
     paths:
       - "crates/officium-core/data/bcp/**"
       - "crates/officium-core/src/texts.rs"
+      - "crates/officium-core/services/**"
+      - "crates/officium-core/src/service/**"
       - "crates/xtask/**"
   push:
     branches: [main]
     paths:
       - "crates/officium-core/data/bcp/**"
       - "crates/officium-core/src/texts.rs"
+      - "crates/officium-core/services/**"
+      - "crates/officium-core/src/service/**"
       - "crates/xtask/**"
   schedule:
     - cron: "17 6 * * 1"

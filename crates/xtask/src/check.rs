@@ -19,15 +19,18 @@ struct Corpus {
     ours: Stream,
     /// Whether line breaks count: not in prose.
     breaks: bool,
+    /// Whether the witnesses name who says a line ("Officiant", "V."), which
+    /// our texts don't.
+    speakers: bool,
     /// Whether what's in italics counts: not among the collects, where it's
     /// directions and the proper prefaces.
     italics: bool,
     wikisource: std::ops::RangeInclusive<u32>,
     bcponline: &'static [&'static str],
-    /// Where in the witnesses' pages the text starts: the line with these
-    /// words. It ends with the paragraph with `end`.
-    start: String,
-    end: String,
+    /// Where in the witnesses' pages the text is: from the line with the
+    /// first words to the end of the paragraph with the second, for each
+    /// stretch of it.
+    spans: Vec<(String, String)>,
 }
 
 fn verses(s: &mut Stream, at: &dyn Fn(Option<u32>) -> String, part: &Part) {
@@ -84,14 +87,17 @@ fn psalter() -> Corpus {
         name: "psalter",
         ours: s,
         breaks: true,
+        speakers: false,
         italics: true,
         wikisource: 585..=808,
         bcponline: &["Psalter/the_psalter.html"],
-        start: texts::psalter()[0].parts[0]
-            .latin
-            .clone()
-            .unwrap_or_default(),
-        end: last.first[0].clone(),
+        spans: vec![(
+            texts::psalter()[0].parts[0]
+                .latin
+                .clone()
+                .unwrap_or_default(),
+            last.first[0].clone(),
+        )],
     }
 }
 
@@ -136,11 +142,11 @@ fn canticles(
         },
         ours: s,
         breaks: true,
+        speakers: false,
         italics: true,
         wikisource,
         bcponline,
-        start: all[0].title.clone(),
-        end: last.first[0].clone(),
+        spans: vec![(all[0].title.clone(), last.first[0].clone())],
     }
 }
 
@@ -157,11 +163,44 @@ fn collects() -> Corpus {
         name: "collects",
         ours: s,
         breaks: false,
+        speakers: false,
         italics: false,
         wikisource: 211..=246,
         bcponline: &["Collects/seasonsc.html", "Collects/holydaysc.html"],
-        start: texts::collects()[0].title.clone(),
-        end: "the relief of all who are in need".into(),
+        spans: vec![(
+            texts::collects()[0].title.clone(),
+            "the relief of all who are in need".into(),
+        )],
+    }
+}
+
+/// Morning Prayer's own text, as the service template has it: to the
+/// canticles after the lessons, and from the Creed, every option's.
+fn morning_prayer() -> Corpus {
+    use officium_core::service::{Template, services};
+    let t = Template::parse(services::MORNING_PRAYER_2).expect("the template parses");
+    let mut s = Stream::default();
+    for (at, text) in t.texts() {
+        s.push(&text, &at);
+    }
+    Corpus {
+        name: "morning prayer",
+        ours: s,
+        breaks: false,
+        speakers: true,
+        italics: false,
+        wikisource: 75..=102,
+        bcponline: &["DailyOffice/mp2.html"],
+        spans: vec![
+            (
+                "Daily Morning Prayer".into(),
+                "read after the second Canticle".into(),
+            ),
+            (
+                "The Apostles' Creed".into(),
+                "for ever and ever. Amen. Ephesians".into(),
+            ),
+        ],
     }
 }
 
@@ -174,6 +213,36 @@ fn furniture(l: &Line) -> bool {
     book.iter().any(|b| b == t)
         || t.ends_with("Day: Morning Prayer")
         || t.ends_with("Day: Evening Prayer")
+}
+
+/// The lines without the names of who says them: a line of its own
+/// ("Officiant", the suffrages' "A"), or before the words ("V.").
+fn without_speakers(lines: Vec<Line>) -> Vec<Line> {
+    const ALONE: [&str; 6] = [
+        "Officiant",
+        "People",
+        "Reader",
+        "Officiant and People",
+        "A",
+        "B",
+    ];
+    lines
+        .into_iter()
+        .filter(|l| {
+            let t = l.text.replace([ITALIC, ROMAN, markup::INDENT], "");
+            !ALONE.contains(&t.trim())
+        })
+        .map(|mut l| {
+            let t = l.text.trim_start();
+            for p in ["V.", "R."] {
+                if let Some(rest) = t.strip_prefix(p) {
+                    l.text = rest.to_owned();
+                    break;
+                }
+            }
+            l
+        })
+        .collect()
 }
 
 fn plain(l: &Line) -> Vec<String> {
@@ -193,9 +262,10 @@ fn crop(lines: Vec<Line>, start: &str, end: &str) -> Result<Vec<Line>, String> {
         .position(|l| has(l, &end))
         .ok_or_else(|| format!("no `{}`", join_owned(&end)))?
         + i;
+    // The paragraph ends at a blank line or with its page.
     let k = lines[j..]
         .iter()
-        .position(|l| l.text.is_empty())
+        .position(|l| l.text.is_empty() || l.page != lines[j].page)
         .map_or(lines.len(), |k| k + j);
     Ok(lines[i..k].to_vec())
 }
@@ -314,6 +384,7 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
         canticles(8..=21, 85..=96, &["DailyOffice/mp2.html"]),
         collects(),
+        morning_prayer(),
     ];
     let mut found: Vec<(Difference, String)> = Vec::new();
     for c in corpora
@@ -334,9 +405,18 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
             });
         }
         for (witness, lines) in [("wikisource", ws), ("bcponline", bo)] {
-            let lines = crop(lines, &c.start, &c.end)
-                .map_err(|e| format!("{} in {witness}: {e}", c.name))?;
-            let lines: Vec<Line> = lines.into_iter().filter(|l| !furniture(l)).collect();
+            let mut cropped = Vec::new();
+            for (start, end) in &c.spans {
+                cropped.extend(
+                    crop(lines.clone(), start, end)
+                        .map_err(|e| format!("{} in {witness}: {e}", c.name))?,
+                );
+            }
+            let lines = cropped;
+            let mut lines: Vec<Line> = lines.into_iter().filter(|l| !furniture(l)).collect();
+            if c.speakers {
+                lines = without_speakers(lines);
+            }
             let theirs = Stream::lines(&lines, c.breaks, c.italics);
             let mut ours = Stream::default();
             ours.toks = c
@@ -351,8 +431,7 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
             }
             let corpus = Corpus {
                 ours,
-                start: String::new(),
-                end: String::new(),
+                spans: Vec::new(),
                 bcponline: &[],
                 wikisource: 0..=0,
                 ..*c

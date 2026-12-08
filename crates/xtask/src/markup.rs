@@ -21,6 +21,7 @@ pub fn wikitext(page: u32, src: &str) -> Vec<Line> {
     s = remove_between(&s, "<ref>", "</ref>");
     s = remove_between(&s, "<!--", "-->");
     s = templates(&s);
+    s = tables(&s);
     // Bold italic, then bold, then italic, which ends with its line.
     s = s.replace("'''''", "''").replace("'''", "");
     let mut marked = String::new();
@@ -70,6 +71,25 @@ pub fn wikitext(page: u32, src: &str) -> Vec<Line> {
     lines(&strip_tags(&text), Some(page))
 }
 
+/// Wikitext's tables, as the versicles are set (a speaker's cell, then the
+/// line's): each row a paragraph, its cells run together.
+fn tables(s: &str) -> String {
+    let mut out = String::new();
+    for line in s.lines() {
+        let t = line.trim_start();
+        if t.starts_with("{|") || t.starts_with("|-") || t.starts_with("|}") {
+            out.push('\n');
+        } else if let Some(row) = t.strip_prefix('|') {
+            out.push_str(&row.replace("||", " "));
+            out.push_str("\n\n");
+        } else {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
 /// bcponline's HTML, with its page footers giving the printed pages.
 pub fn html(src: &str) -> Vec<Line> {
     // Newlines in HTML are spaces.
@@ -77,8 +97,20 @@ pub fn html(src: &str) -> Vec<Line> {
     let mut s = remove_between(&src, "<head>", "</head>");
     s = remove_between(&s, "<!--", "-->");
     s = remove_between(&s, "<p class=\"topmenu\"", "</p>");
-    // Rubrics are set in italics in the book, and in a class here.
+    // Rubrics are set in italics in the book, and in a class here, as is
+    // who says a versicle.
+    while let Some(i) = s.find("<p class=\"rubric\" ") {
+        let j = s[i..].find('>').map_or(s.len(), |j| i + j);
+        s.replace_range(i..j, "<p class=\"rubric\"");
+    }
     s = wrap_between(&s, "<p class=\"rubric\">", "</p>", "<p><em>", "</em></p>");
+    s = wrap_between(
+        &s,
+        "<td class=\"vrpeople\">",
+        "</td>",
+        "<td><em>",
+        "</em></td>",
+    );
     s = wrap_between(&s, "<span class=\"pslatin\">", "</span>", "<em>", "</em>");
     // A line break followed by a deep indent is the printed column's wrap.
     let mut t = String::new();

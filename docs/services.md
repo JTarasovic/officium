@@ -39,6 +39,8 @@ people """
 | `sentence "…" cite="…"` | A sentence of Scripture with its citation |
 | `versicles { … }` | Versicles and responses, each line `who "…"` |
 | `canticle "Title" latin="…" cite="…" """…"""` | A canticle (below) |
+| `canticle 16` | One of the Prayer Book's canticles, 1 to 21, as checked against the book (`crates/officium-core/data/bcp`) |
+| `psalm 95` | A psalm of the Prayer Book's Psalter, whole |
 
 A line of `text` or `people` is a line as printed. A long line wraps with a hanging indent, and a text of one line is a paragraph. An officiant's text that ends in "Amen." gets the people's Amen, in bold.
 
@@ -59,7 +61,7 @@ canticle "Venite" cite="Psalm 95:1–7" """
     """
 ```
 
-The title is optional. `people=#true` sets the whole canticle in bold (the Gloria Patri after the psalms).
+The title is optional. `people=#true` sets the whole canticle in bold (the Gloria Patri after the psalms). Any text set in verses and indented lines, as the Creed and the Lord's Prayer are, is written the same way.
 
 ## The day's propers and the user's parts
 
@@ -71,7 +73,17 @@ The title is optional. `people=#true` sets the whole canticle in bold (the Glori
 | `hymn <name> label="…"` | A hymn, if one is chosen at this point: number and title |
 | `sermon` | The sermon, if there is one |
 
-A slot with nothing to fill it is left out.
+A slot with nothing to fill it is left out. What's written inside a slot follows it only when it's filled: the people's response after a lesson, and the canticle after it.
+
+```kdl
+lesson first {
+    versicles {
+        reader "The Word of the Lord."
+        people "Thanks be to God."
+    }
+    canticle 9
+}
+```
 
 ## Choices
 
@@ -85,7 +97,7 @@ choose invitatory label="Invitatory Psalm" {
 }
 ```
 
-- **The default** is the first option whose `when` and `unless` hold for the day. An option with neither always holds, and if none holds, the first option is the default.
+- **The default** is the first option with a `when` that holds for the day (and no `unless` that does), so the options can be written in the book's order. Failing that, it's the first option with no `when` (and no `unless` that holds), and failing that, the first option.
 - **An option may be empty**, to leave the part out (`option none label="None"`).
 - **An option may answer to several names**: `option deacon lay { … }`.
 - **A choice used twice** is written once with its options, then again as `choose <name>` with no options. Both places use the same option: the antiphon before and after the Invitatory Psalm.
@@ -130,4 +142,6 @@ A tag officiant doesn't know is a mistake, reported with its line.
 | `holy-day` | A Holy Day (BCP pp. 16–17) kept that day, on its own date or transferred |
 | `feast-of-our-lord` | The Holy Name, the Presentation, the Annunciation, the Visitation, the Nativity of St. John the Baptist, the Transfiguration, Holy Cross Day |
 | `saints-day` | Any other Holy Day, except Independence Day and Thanksgiving Day |
+| `principal-feast` | A Principal Feast (BCP p. 15): Easter Day, Ascension Day, the Day of Pentecost, Trinity Sunday, All Saints' Day, Christmas Day, the Epiphany |
+| `major-feast` | A Principal Feast or a Holy Day: the "Feasts of our Lord and other Major Feasts" of the table of canticles (BCP p. 144) |
 | `holy-name`, `confession-of-st-peter`, `conversion-of-st-paul`, `presentation`, `st-matthias`, `st-joseph`, `annunciation`, `st-mark`, `st-philip-and-st-james`, `visitation`, `st-barnabas`, `nativity-of-st-john-the-baptist`, `st-peter-and-st-paul`, `independence-day`, `st-mary-magdalene`, `st-james`, `transfiguration`, `st-mary-the-virgin`, `st-bartholomew`, `holy-cross`, `st-matthew`, `st-michael`, `st-luke`, `st-james-of-jerusalem`, `st-simon-and-st-jude`, `all-saints`, `thanksgiving`, `st-andrew`, `st-thomas`, `st-stephen`, `st-john`, `holy-innocents` | Each Holy Day, where it is kept that year |

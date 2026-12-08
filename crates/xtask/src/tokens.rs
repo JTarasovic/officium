@@ -130,8 +130,11 @@ fn roman(s: &str) -> String {
             ITALIC => in_italic = true,
             ROMAN => {
                 in_italic = false;
-                if italic.trim() == "Amen." {
-                    out.push_str(" Amen.");
+                // Wikisource italicizes "Amen" alone, at times.
+                match italic.trim() {
+                    "Amen." => out.push_str(" Amen."),
+                    "Amen" => out.push_str(" Amen"),
+                    _ => {}
                 }
                 italic.clear();
             }

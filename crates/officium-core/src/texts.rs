@@ -70,6 +70,31 @@ impl Psalm {
     }
 }
 
+impl Canticle {
+    /// The canticle to typeset: its title, with each section under its own.
+    pub fn blocks(&self) -> Vec<Block> {
+        let head = |verses: Vec<Verse>| Block::Psalm {
+            title: Some(self.title.clone()),
+            latin: self.latin.clone(),
+            cite: self.cite.clone(),
+            people: false,
+            verses,
+        };
+        match &self.sections[..] {
+            [only] if only.title.is_none() => vec![head(only.verses.clone())],
+            sections => std::iter::once(head(Vec::new()))
+                .chain(sections.iter().map(|s| Block::Psalm {
+                    title: s.title.clone(),
+                    latin: None,
+                    cite: None,
+                    people: false,
+                    verses: s.verses.clone(),
+                }))
+                .collect(),
+        }
+    }
+}
+
 pub fn psalter() -> &'static [Psalm] {
     static P: LazyLock<Vec<Psalm>> =
         LazyLock::new(|| parse_psalter(PSALTER).unwrap_or_else(|e| panic!("psalter.kdl:{e}")));

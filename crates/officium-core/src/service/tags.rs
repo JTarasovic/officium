@@ -25,7 +25,13 @@ const TIMES: [&str; 5] = [
     "ascensiontide",
 ];
 
-const KINDS: [&str; 3] = ["holy-day", "feast-of-our-lord", "saints-day"];
+const KINDS: [&str; 5] = [
+    "holy-day",
+    "feast-of-our-lord",
+    "saints-day",
+    "principal-feast",
+    "major-feast",
+];
 
 const WEEKDAYS: [&str; 7] = [
     "sunday",
@@ -130,10 +136,18 @@ pub fn of(day: &Day) -> Tags {
     match day.observance {
         Observance::Temporal(t) => {
             add(&temporal_tag(t));
+            if t.is_principal_feast() {
+                add("principal-feast");
+                add("major-feast");
+            }
         }
         Observance::HolyDay { feast, .. } => {
             add(&holy_day_tag(feast));
             add("holy-day");
+            add("major-feast");
+            if feast == HolyDay::AllSaints {
+                add("principal-feast");
+            }
             if feast.is_feast_of_our_lord() {
                 add("feast-of-our-lord");
             } else if !matches!(feast, HolyDay::IndependenceDay | HolyDay::Thanksgiving) {
@@ -178,7 +192,12 @@ mod tests {
         has("2027-05-06", &["easter", "ascension-day", "ascensiontide"]);
         has("2027-05-15", &["ascensiontide", "saturday"]);
         has("2027-05-16", &["easter", "pentecost"]);
-        has("2027-05-23", &["after-pentecost", "trinity-sunday"]);
+        has(
+            "2027-05-23",
+            &["after-pentecost", "trinity-sunday", "principal-feast"],
+        );
+        has("2026-12-29", &["holy-innocents", "major-feast"]);
+        assert!(!tags("2026-12-30").contains("major-feast"));
         has("2026-11-26", &["thanksgiving", "holy-day"]);
         assert!(!tags("2027-05-16").contains("ascensiontide"));
         assert!(!tags("2026-11-26").contains("saints-day"));
