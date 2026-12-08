@@ -36,13 +36,12 @@ fn book(code: &str) -> Option<&'static Book> {
 /// The Revised Version.
 pub struct Rv;
 
+const ACKNOWLEDGMENT: &str =
+    "The lessons are from the Revised Version (1881–1895), in the public domain.";
+
 impl Bible for Rv {
     fn abbrev(&self) -> &str {
         "RV"
-    }
-
-    fn acknowledgment(&self) -> String {
-        "The lessons are from the Revised Version (1881–1895), in the public domain.".into()
     }
 
     fn text(&self, passage: &Passage) -> Result<Text, String> {
@@ -53,6 +52,8 @@ impl Bible for Rv {
         Ok(Text {
             paragraphs,
             reference: None,
+            acknowledgment: ACKNOWLEDGMENT.into(),
+            fums: Vec::new(),
         })
     }
 }

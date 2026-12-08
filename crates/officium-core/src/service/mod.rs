@@ -56,7 +56,7 @@ pub enum Block {
     },
     /// A lesson: `text` is empty when only its citation is printed.
     /// `acknowledgment`: what's said of its translation, among the
-    /// service's acknowledgments.
+    /// service's acknowledgments; `fums`: its text's FUMS tokens.
     Lesson {
         title: String,
         cite: String,
@@ -64,6 +64,8 @@ pub enum Block {
         text: Vec<Paragraph>,
         #[serde(skip)]
         acknowledgment: Option<String>,
+        #[serde(skip)]
+        fums: Vec<String>,
     },
     Hymn {
         label: String,
@@ -239,6 +241,18 @@ impl Service {
                 && !out.contains(a)
             {
                 out.push(a.clone());
+            }
+        }
+        out
+    }
+
+    /// The FUMS tokens of its lessons' texts: what's reported to API.bible
+    /// each time the service is shown or exported (`bible::api::Fums`).
+    pub fn fums(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for b in &self.blocks {
+            if let Block::Lesson { fums, .. } = b {
+                out.extend(fums.iter().cloned());
             }
         }
         out

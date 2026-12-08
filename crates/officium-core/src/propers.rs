@@ -67,6 +67,7 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
             announce: String::new(),
             text: Vec::new(),
             acknowledgment: None,
+            fums: Vec::new(),
         };
     };
     let announce = format!("A Reading from {}.", c.from);
@@ -87,7 +88,8 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
                 },
                 announce,
                 text: text.paragraphs,
-                acknowledgment: Some(bible.acknowledgment()),
+                acknowledgment: Some(text.acknowledgment),
+                fums: text.fums,
             }
         }
         _ => Block::Lesson {
@@ -96,6 +98,7 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
             announce,
             text: Vec::new(),
             acknowledgment: None,
+            fums: Vec::new(),
         },
     }
 }

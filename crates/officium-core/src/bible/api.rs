@@ -1,0 +1,416 @@
+//! Bibles from API.bible (`rest.api.bible`), read with the user's key: the
+//! CEV among them. A passage is kept in a cache for 30 days at most, as the
+//! terms allow, and each time a lesson is shown or exported its FUMS tokens
+//! are reported (`Fums`), as fair use requires.
+//!
+//! Passages are asked for by the standard numbering (`use-org-id`); a
+//! translation that prints some verses as one widens a passage to the whole
+//! of them, and says so in the `id` it returns, which then becomes the
+//! lesson's citation.
+
+mod content;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use serde::Deserialize;
+
+use super::{Bible, Passage, Span, Text, Verse};
+
+/// The Contemporary English Version, Second Edition, with the
+/// Deuterocanonicals/Apocrypha (CEVDCO): every book of the Apocrypha the
+/// lectionary reads.
+pub const CEV: &str = "555fef9a6cb31151-03";
+
+/// Where passages come from.
+pub const BASE: &str = "https://rest.api.bible/v1";
+
+/// Where FUMS tokens are reported.
+pub const FUMS: &str = "https://fums.api.bible/f3";
+
+/// How long a passage is kept: the terms' 30 days.
+pub const KEEP: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+/// What's asked of every passage: JSON, the text alone, by the standard
+/// numbering.
+const OPTIONS: &str = "content-type=json&include-notes=false&include-titles=false\
+    &include-chapter-numbers=false&include-verse-numbers=false\
+    &include-verse-spans=false&use-org-id=true";
+
+/// How a request reaches the network: `Http`, or a test's mock.
+pub trait Transport: Send + Sync {
+    /// GETs `url` with `headers`: the status and the body, or why there's
+    /// no answer.
+    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<(u16, String), String>;
+}
+
+/// HTTPS, with a timeout.
+pub struct Http(ureq::Agent);
+
+impl Http {
+    pub fn new() -> Http {
+        let config = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(20)))
+            .http_status_as_error(false)
+            .build();
+        Http(config.into())
+    }
+}
+
+impl Default for Http {
+    fn default() -> Http {
+        Http::new()
+    }
+}
+
+impl Transport for Http {
+    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<(u16, String), String> {
+        let mut req = self.0.get(url);
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        let mut res = req.call().map_err(|e| e.to_string())?;
+        let status = res.status().as_u16();
+        let body = res.body_mut().read_to_string().map_err(|e| e.to_string())?;
+        Ok((status, body))
+    }
+}
+
+/// A Bible on API.bible.
+pub struct ApiBible {
+    id: String,
+    abbrev: String,
+    key: String,
+    base: String,
+    transport: Arc<dyn Transport>,
+    cache: Option<Cache>,
+}
+
+impl ApiBible {
+    /// The Bible `id`, labeled `abbrev`, read with `key` over `transport`,
+    /// kept in `cache` if there is one.
+    pub fn new(
+        id: &str,
+        abbrev: &str,
+        key: &str,
+        transport: Arc<dyn Transport>,
+        cache: Option<Cache>,
+    ) -> ApiBible {
+        ApiBible {
+            id: id.into(),
+            abbrev: abbrev.into(),
+            key: key.into(),
+            base: BASE.into(),
+            transport,
+            cache,
+        }
+    }
+
+    /// The CEV, read with `key`, kept in the user's cache.
+    pub fn cev(key: &str) -> ApiBible {
+        ApiBible::new(CEV, "CEV", key, Arc::new(Http::new()), Cache::user())
+    }
+
+    /// A passage's `data`: from the cache, or from API.bible and then kept.
+    fn passage(&self, id: &str) -> Result<Data, String> {
+        if let Some(data) = self.cache.as_ref().and_then(|c| c.get(&self.id, id)) {
+            return Ok(data);
+        }
+        let url = format!("{}/bibles/{}/passages/{id}?{OPTIONS}", self.base, self.id);
+        let (status, body) = self
+            .transport
+            .get(&url, &[("api-key", &self.key)])
+            .map_err(|e| format!("API.bible can't be reached: {e}"))?;
+        match status {
+            200 => {}
+            401 => return Err("API.bible refused the key".into()),
+            403 => return Err(format!("the key isn't licensed for the {}", self.abbrev)),
+            404 => return Err(format!("the {} has no {id}", self.abbrev)),
+            429 => return Err("the key's calls for the month are spent".into()),
+            s => return Err(format!("API.bible answered {s}")),
+        }
+        let data = Data::parse(&body)?;
+        if let Some(c) = &self.cache {
+            c.put(&self.id, id, &body);
+        }
+        Ok(data)
+    }
+}
+
+impl Bible for ApiBible {
+    fn abbrev(&self) -> &str {
+        &self.abbrev
+    }
+
+    fn text(&self, passage: &Passage) -> Result<Text, String> {
+        let asked = requests(&passage.spans);
+        let mut paragraphs = Vec::new();
+        let mut given = Vec::new();
+        let mut fums = Vec::new();
+        let mut copyright = String::new();
+        for &(from, to) in &asked {
+            let data = self.passage(&id(passage.book, from, to))?;
+            paragraphs.extend(content::paragraphs(&data.content));
+            given.push(range(&data.id).unwrap_or((from, to)));
+            fums.push(data.fums);
+            copyright = data.copyright;
+        }
+        if paragraphs.is_empty() {
+            return Err(format!("no text in the {}", self.abbrev));
+        }
+        let reference = (given != asked)
+            .then(|| super::name(passage.book).map(|n| cite(n, passage.book, &given)))
+            .flatten();
+        Ok(Text {
+            paragraphs,
+            reference,
+            acknowledgment: copyright,
+            fums,
+        })
+    }
+}
+
+/// A passage response's `data`, and its FUMS token.
+struct Data {
+    id: String,
+    copyright: String,
+    content: serde_json::Value,
+    fums: String,
+}
+
+impl Data {
+    fn parse(body: &str) -> Result<Data, String> {
+        #[derive(Deserialize)]
+        struct Response {
+            data: Inner,
+            meta: Meta,
+        }
+        #[derive(Deserialize)]
+        struct Inner {
+            id: String,
+            copyright: String,
+            content: serde_json::Value,
+        }
+        #[derive(Deserialize)]
+        struct Meta {
+            #[serde(rename = "fumsToken")]
+            fums_token: String,
+        }
+        let r: Response = serde_json::from_str(body)
+            .map_err(|e| format!("API.bible's answer can't be read: {e}"))?;
+        Ok(Data {
+            id: r.data.id,
+            copyright: r.data.copyright,
+            content: r.data.content,
+            fums: r.meta.fums_token,
+        })
+    }
+}
+
+/// The ranges asked for: the spans, those that touch or overlap joined, so
+/// a verse is never asked for twice, nor a run in two calls.
+fn requests(spans: &[Span]) -> Vec<(Verse, Verse)> {
+    let mut out: Vec<(Verse, Verse)> = Vec::new();
+    for s in spans {
+        match out.last_mut() {
+            Some((_, to)) if s.from <= (to.0, to.1 + 1) && s.from >= (to.0, 0) => {
+                *to = (*to).max(s.to);
+            }
+            _ => out.push((s.from, s.to)),
+        }
+    }
+    out
+}
+
+/// A passage ID: `ISA.40.1-ISA.40.11`, or `JHN.11.35`.
+fn id(book: &str, from: Verse, to: Verse) -> String {
+    if from == to {
+        format!("{book}.{}.{}", from.0, from.1)
+    } else {
+        format!("{book}.{}.{}-{book}.{}.{}", from.0, from.1, to.0, to.1)
+    }
+}
+
+/// The verses of a passage ID, a part of a verse (`MAT.1.6b`) read as the
+/// whole verse.
+fn range(id: &str) -> Option<(Verse, Verse)> {
+    let verse = |s: &str| -> Option<Verse> {
+        let mut parts = s.split('.').skip(1);
+        let c = parts.next()?.parse().ok()?;
+        let v = parts.next()?.trim_end_matches(char::is_alphabetic);
+        Some((c, v.parse().ok()?))
+    };
+    let (a, b) = id.split_once('-').unwrap_or((id, id));
+    Some((verse(a)?, verse(b)?))
+}
+
+/// A citation of `ranges` in the lectionary's way: `"Esther 8:14–17"`,
+/// `"Isaiah 62:6–7, 10–12"`, `"Jude 17–25"`.
+fn cite(name: &str, book: &str, ranges: &[(Verse, Verse)]) -> String {
+    let one_chapter = super::ONE_CHAPTER.contains(&book);
+    let mut out = format!("{name} ");
+    let mut chapter = None;
+    for (i, &(from, to)) in ranges.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        let mut verse = |(c, v): Verse, out: &mut String| {
+            if one_chapter || chapter == Some(c) {
+                out.push_str(&v.to_string());
+            } else {
+                out.push_str(&format!("{c}:{v}"));
+            }
+            chapter = Some(c);
+        };
+        verse(from, &mut out);
+        if to != from {
+            out.push('–');
+            verse(to, &mut out);
+        }
+    }
+    out
+}
+
+/// Passages kept on disk, a file each, for 30 days at most: older ones are
+/// never read, and are deleted when the cache is opened.
+pub struct Cache {
+    dir: PathBuf,
+}
+
+impl Cache {
+    /// The cache in `dir`, its expired passages deleted.
+    pub fn open(dir: impl Into<PathBuf>) -> Cache {
+        let cache = Cache { dir: dir.into() };
+        cache.sweep();
+        cache
+    }
+
+    /// The user's cache: `officium/api.bible` in the OS's cache folder.
+    pub fn user() -> Option<Cache> {
+        Some(Cache::open(
+            dirs::cache_dir()?.join("officium").join("api.bible"),
+        ))
+    }
+
+    /// Deletes every passage: when the key is taken away, the terms want
+    /// its content gone too.
+    pub fn clear(&self) -> std::io::Result<()> {
+        match std::fs::remove_dir_all(&self.dir) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    fn path(&self, bible: &str, id: &str) -> PathBuf {
+        self.dir.join(bible).join(format!("{id}.json"))
+    }
+
+    fn get(&self, bible: &str, id: &str) -> Option<Data> {
+        let path = self.path(bible, id);
+        if expired(&path) {
+            return None;
+        }
+        Data::parse(&std::fs::read_to_string(path).ok()?).ok()
+    }
+
+    /// Keeps a passage; a cache that can't be written to is no cache.
+    fn put(&self, bible: &str, id: &str, body: &str) {
+        let path = self.path(bible, id);
+        if let Some(dir) = path.parent()
+            && std::fs::create_dir_all(dir).is_ok()
+        {
+            let _ = std::fs::write(path, body);
+        }
+    }
+
+    fn sweep(&self) {
+        let Ok(bibles) = std::fs::read_dir(&self.dir) else {
+            return;
+        };
+        for bible in bibles.flatten() {
+            let Ok(files) = std::fs::read_dir(bible.path()) else {
+                continue;
+            };
+            for f in files.flatten() {
+                if expired(&f.path()) {
+                    let _ = std::fs::remove_file(f.path());
+                }
+            }
+        }
+    }
+}
+
+/// Whether a kept passage is past 30 days, or can't be dated.
+fn expired(path: &Path) -> bool {
+    let modified = std::fs::metadata(path).and_then(|m| m.modified());
+    match modified.map(|m| SystemTime::now().duration_since(m)) {
+        Ok(Ok(age)) => age > KEEP,
+        // Written in the future: a clock moved back.
+        Ok(Err(_)) => false,
+        Err(_) => true,
+    }
+}
+
+/// API.bible's fair-use reporting: each lesson's FUMS tokens, sent every
+/// time it's shown or exported, from this device, in this session.
+pub struct Fums {
+    transport: Arc<dyn Transport>,
+    device: String,
+    session: String,
+}
+
+impl Fums {
+    /// Reporting for `device`, the ID kept for the device's lifetime
+    /// (`Settings::device_id`), in a session of its own.
+    pub fn new(device: &str, transport: Arc<dyn Transport>) -> Fums {
+        Fums {
+            transport,
+            device: device.into(),
+            session: random_id(),
+        }
+    }
+
+    /// Reports `tokens`, in one request; none, no request.
+    pub fn report(&self, tokens: &[String]) -> Result<(), String> {
+        if tokens.is_empty() {
+            return Ok(());
+        }
+        let mut url = format!("{FUMS}?");
+        for t in tokens {
+            url.push_str(&format!("t={}&", encode(t)));
+        }
+        url.push_str(&format!(
+            "dId={}&sId={}",
+            encode(&self.device),
+            encode(&self.session)
+        ));
+        match self.transport.get(&url, &[])? {
+            (200..=299, _) => Ok(()),
+            (s, _) => Err(format!("FUMS answered {s}")),
+        }
+    }
+}
+
+/// A new random ID: 32 hex digits.
+pub fn random_id() -> String {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("the OS gives random bytes");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// `s` for a URL's query.
+fn encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;
