@@ -43,9 +43,10 @@
   }
 })
 
+// The speaker's column: wide enough for "Officiant", or narrow for V. and R.
 #let speaker-col = if booklet { 4.2em } else { 5.2em }
 #let versicles(vs) = block(breakable: false, grid(
-  columns: (speaker-col, 1fr),
+  columns: (if vs.all(v => v.who.len() <= 2) { 1.6em } else { speaker-col }, 1fr),
   row-gutter: 0.55em,
   ..vs.map(v => (
     text(style: "italic", v.who),
@@ -55,6 +56,7 @@
 
 #let sentence(s) = block(sticky: false, {
   s.text
+  if s.at("amen", default: false) { [ #strong[Amen.]] }
   linebreak()
   h(1fr)
   text(style: "italic", s.cite)
@@ -81,7 +83,10 @@
       }
       for l in v.second { par(first-line-indent: (amount: 2em, all: true), l) }
     }
-    block(breakable: false, above: if v.stanza { 0.9em } else { 0.45em }, below: 0.45em,
+    // A verse keeps together; a long group of lines (the Te Deum's, the
+    // Creed's) may break.
+    let length = v.first.len() + v.second.len()
+    block(breakable: length > 4, above: if v.stanza { 0.9em } else { 0.45em }, below: 0.45em,
       if numbered {
         grid(
           columns: (1.6em, 1fr),

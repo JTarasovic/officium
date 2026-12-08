@@ -37,9 +37,11 @@ pub enum Block {
         people: bool,
         amen: bool,
     },
+    /// A sentence of Scripture and its citation. `amen`: as for `Text`.
     Sentence {
         text: String,
         cite: String,
+        amen: bool,
     },
     Versicles {
         lines: Vec<Versicle>,
@@ -225,10 +227,10 @@ impl Service {
         })
     }
 
-    /// What the service's texts are owed, each once: the translations its
-    /// lessons are read from.
+    /// What the service's texts are owed, each once: the Prayer Book, and
+    /// the translations its lessons are read from.
     pub fn acknowledgments(&self) -> Vec<String> {
-        let mut out: Vec<String> = Vec::new();
+        let mut out = vec![BCP.to_owned()];
         for b in &self.blocks {
             if let Block::Lesson {
                 acknowledgment: Some(a),
@@ -242,6 +244,9 @@ impl Service {
         out
     }
 }
+
+/// What every service owes the Prayer Book.
+pub const BCP: &str = "The service is from the Book of Common Prayer (1979) of the Episcopal Church, in the public domain.";
 
 /// The user's choices: a choice's name to an option's. `officiant` is
 /// always among them (`priest`, `deacon` or `lay`).
@@ -433,10 +438,18 @@ impl Builder<'_> {
                     amen,
                 }
             }
-            T::Sentence { text, cite } => Block::Sentence {
-                text: text.clone(),
-                cite: cite.clone(),
-            },
+            T::Sentence { text, cite } => {
+                // A closing sentence ends with the people's Amen.
+                let (text, amen) = match text.strip_suffix(" Amen.") {
+                    Some(t) => (t.to_owned(), true),
+                    None => (text.clone(), false),
+                };
+                Block::Sentence {
+                    text,
+                    cite: cite.clone(),
+                    amen,
+                }
+            }
             T::Versicles(lines) => Block::Versicles {
                 lines: lines
                     .iter()
