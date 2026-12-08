@@ -1,0 +1,39 @@
+import { Button, ScrollView, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export component AppWindow inherits Window {
+    title: "officium";
+    preferred-width: 720px;
+    preferred-height: 900px;
+
+    in property <image> preview;
+    in property <string> status;
+    callback export-pdf();
+
+    VerticalBox {
+        HorizontalBox {
+            alignment: start;
+            Button {
+                text: "Export PDF…";
+                clicked => { root.export-pdf(); }
+            }
+            Text {
+                text: root.status;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            background: #e0e0e0;
+            Image {
+                source: root.preview;
+                image-fit: contain;
+                accessible-role: image;
+                accessible-label: "Preview of the first page";
+            }
+        }
+        Text {
+            text: "Powered by API.bible: https://api.bible";
+            font-size: 11px;
+            color: #666;
+        }
+    }
+}

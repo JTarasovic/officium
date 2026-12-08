@@ -1,0 +1,25 @@
+# officium
+
+A desktop app that puts together an Episcopal service for a given day, from the Book of Common Prayer (1979), as PDF and DOCX. The plan and its decisions: #1.
+
+## Layout
+
+- `crates/officium-core`: the library: the calendar, the services, typesetting (Typst, embedded)
+- `crates/officium`: the Slint GUI, `ui/*.slint`
+- `packaging/`: what the release workflow wraps around the binary
+
+## Tools and checks
+
+- mise pins the toolchain: `mise run fmt`, `mise run lint`, `mise run test`, `mise run check` (what CI runs)
+- Linux builds need `libfontconfig1-dev`
+
+## Changes
+
+- A branch per issue (`<issue>-<slug>`), a pull request, squash-merged: the PR title becomes the commit on `main`; `Closes #n` in the body
+- Releases: push a `v*` tag; `.github/workflows/release.yml` builds Windows, macOS (universal) and Linux and publishes them
+
+## Content rules
+
+- The BCP 1979 text is public domain; nothing from Church Publishing's editions, EOW, LFF or the Book of Occasional Services without permission
+- No CEV (or other API.bible) text in the repo: test fixtures use the RV or made-up text
+- Hymns: numbers and titles only
