@@ -7,12 +7,13 @@ A desktop app that puts together an Episcopal service for a given day, from the 
 - `crates/officium-core`: the library: the calendar, the services, typesetting (Typst, embedded)
 - `crates/officium`: the Slint GUI, `ui/*.slint`
 - `crates/xtask`: the project's own tools (`cargo xtask`): importing the Prayer Book's texts, and checking them
-- `packaging/`: what the release workflow wraps around the binary
+- `packaging/`: what the release workflow wraps around the binary, and the hand-written part of `THIRD-PARTY-NOTICES.txt`
 
 ## Tools and checks
 
 - mise pins the toolchain: `mise run fmt`, `mise run lint`, `mise run test`, `mise run check` (what CI runs)
 - Linux builds need `libfontconfig1-dev`
+- `mise run notices` (in `check`): `THIRD-PARTY-NOTICES.txt` against `Cargo.lock`, and every crate's license against `about.toml`'s accepted list. After changing dependencies or `packaging/notices.txt`: `cargo xtask notices`, and commit the file
 - `mise run texts`: the Prayer Book's texts against two transcriptions of the printed book (network; `crates/officium-core/data/bcp/README.md`). After any change to them, settle every difference it reports
 
 ## Changes

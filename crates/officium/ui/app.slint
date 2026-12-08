@@ -1,5 +1,5 @@
 import {
-    Button, ComboBox, DatePickerPopup, GroupBox, HorizontalBox, LineEdit, Palette, ScrollView,
+    AboutSlint, Button, ComboBox, DatePickerPopup, GroupBox, HorizontalBox, LineEdit, Palette, ScrollView,
     TextEdit, VerticalBox,
 } from "std-widgets.slint";
 
@@ -92,6 +92,11 @@ export component AppWindow inherits Window {
     callback remove-key();
     callback usual-officiant-changed(int);
     callback usual-lessons-changed(int);
+
+    // About.
+    in property <string> version;
+    in property <string> repository;
+    in property <string> notices;
 
     property <[string]> officiants: ["Priest", "Deacon", "Lay person"];
     property <[string]> sources: ["CEV, then RV", "RV", "Citations only"];
@@ -197,6 +202,69 @@ export component AppWindow inherits Window {
                     Button {
                         text: "Close";
                         clicked => { settings-popup.close(); }
+                    }
+                }
+            }
+        }
+    }
+
+    about-popup := PopupWindow {
+        x: (root.width - 640px) / 2;
+        y: 40px;
+        width: 640px;
+        height: root.height - 80px;
+        close-policy: no-auto-close;
+
+        Rectangle {
+            background: Palette.background;
+            border-color: Palette.border;
+            border-width: 1px;
+            border-radius: 6px;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #0004;
+
+            VerticalBox {
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 4px;
+                        Text {
+                            text: "officium " + root.version;
+                            font-size: 18px;
+                            font-weight: 600;
+                            color: Palette.foreground;
+                        }
+                        Label {
+                            text: "Episcopal services from the Book of Common Prayer (1979). MIT or Apache-2.0.";
+                            wrap: word-wrap;
+                        }
+                        Link {
+                            text: root.repository;
+                            url: root.repository;
+                            open(u) => { root.open-url(u); }
+                        }
+                    }
+                    AboutSlint {
+                        width: 200px;
+                    }
+                }
+                Label {
+                    text: "Third-party notices";
+                    font-weight: 600;
+                }
+                TextEdit {
+                    vertical-stretch: 1;
+                    text: root.notices;
+                    read-only: true;
+                    font-size: 11px;
+                    accessible-label: "Third-party notices";
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    Button {
+                        text: "Close";
+                        clicked => { about-popup.close(); }
                     }
                 }
             }
@@ -336,6 +404,10 @@ export component AppWindow inherits Window {
                         open(u) => { root.open-url(u); }
                     }
                     Rectangle {}
+                    Button {
+                        text: "About…";
+                        clicked => { about-popup.show(); }
+                    }
                     Button {
                         text: "Settings…";
                         enabled: root.has-settings;

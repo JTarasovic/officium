@@ -1,4 +1,5 @@
 [tools]
+"github:EmbarkStudios/cargo-about" = "0.9.3"
 rust = { version = "1.100.1", components = "clippy,rustfmt" }
 
 [tasks.fmt]
@@ -16,9 +17,13 @@ run = [
 description = "Run the tests"
 run = "cargo test --workspace --locked"
 
+[tasks.notices]
+description = "THIRD-PARTY-NOTICES.txt against Cargo.lock; fails on a license not in about.toml"
+run = "cargo xtask notices --check"
+
 [tasks.check]
 description = "Everything CI runs"
-depends = ["lint", "test"]
+depends = ["lint", "test", "notices"]
 
 [tasks.texts]
 description = "The Prayer Book's texts against two transcriptions (network; data/bcp/README.md)"

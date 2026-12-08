@@ -7,7 +7,7 @@ The BCP 1979's office lectionary (pp. 934–1001) as citations only: psalm numbe
 - `year-one.json`, `year-two.json`, `holy-days.json`: [Vittv/bcp](https://github.com/Vittv/bcp) `src/lib/content/vendor/bcp1979/dol/` at `21d1f9e`. Vittv corrected them from [Reuben Lillie's daily-office](https://github.com/reubenlillie/daily-office), and checked them against the printed book and two other transcriptions (their `PROVENANCE.md`).
 - `civil-holy-days.json`: Independence Day and Thanksgiving Day, which neither source has. They're ours, written from BCP p. 996ff.
 
-Both projects are MIT licensed: `LICENSE-MIT-lillie` (© 2018 Reuben L. Lillie) and `LICENSE-MIT-vittv` (© 2026 Vittv). Their notices go in the app's third-party notices (#18).
+Both projects are MIT licensed: `LICENSE-MIT-lillie` (© 2018 Reuben L. Lillie) and `LICENSE-MIT-vittv` (© 2026 Vittv). Their notices are in `THIRD-PARTY-NOTICES.txt`, from `packaging/notices.txt`.
 
 ## Our corrections
 
