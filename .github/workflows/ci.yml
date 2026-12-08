@@ -31,12 +31,29 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Point apt at archive.ubuntu.com
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/apt-archive-mirror.sh
+
+      # The image is in the key: a restore only unpacks the cached packages, which
+      # can depend on libraries a newer image no longer has.
+      - name: Runner image
+        if: runner.os == 'Linux'
+        run: echo "RUNNER_IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV"
+
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev
+        uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
+        with:
+          packages: libfontconfig1-dev
+          version: ${{ env.RUNNER_IMAGE }}
 
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
 
+      # Only main saves: PRs restore main's cache, and their own copies would
+      # crowd it out of the 10 GB limit.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: mise run check
