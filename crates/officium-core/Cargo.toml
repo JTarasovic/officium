@@ -1,0 +1,15 @@
+[package]
+name = "officium-core"
+description = "The calendar, the services and their typesetting, for officium"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+typst.workspace = true
+typst-layout.workspace = true
+typst-pdf.workspace = true
+typst-render.workspace = true
+typst-assets.workspace = true

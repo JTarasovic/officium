@@ -1,0 +1,16 @@
+[package]
+name = "officium"
+description = "Episcopal services for a given day, from the Book of Common Prayer (1979), to PDF and DOCX"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+officium-core.workspace = true
+rfd = "0.18.0"
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
