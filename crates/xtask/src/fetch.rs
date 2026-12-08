@@ -22,6 +22,34 @@ fn refresh() -> bool {
     REFRESH.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether to read the cache alone, never the network: as CI checks, against
+/// the witnesses its scheduled run saved.
+pub static OFFLINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn offline(what: &str) -> Result<(), String> {
+    if OFFLINE.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err(format!(
+            "{what} isn't among the saved witnesses (target/witnesses/), and --offline doesn't \
+             fetch: `cargo xtask fetch`, or in CI the Texts workflow's scheduled run \
+             (`gh workflow run texts.yml`)"
+        ));
+    }
+    Ok(())
+}
+
+/// What curl is told: give up on connecting after 20 s rather than the
+/// system's two minutes, and try 3 more times.
+const CURL: [&str; 8] = [
+    "-sSfL",
+    "--connect-timeout",
+    "20",
+    "--retry",
+    "3",
+    "--compressed",
+    "-A",
+    AGENT,
+];
+
 /// The body at `url`, kept as `name` in the cache.
 pub fn get(url: &str, name: &str) -> Result<String, String> {
     let path = cache_dir().join(name);
@@ -36,10 +64,12 @@ pub fn get(url: &str, name: &str) -> Result<String, String> {
 
 /// Downloads `url` to `path`.
 fn get_to(url: &str, path: &Path) -> Result<(), String> {
+    offline(url)?;
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     eprintln!("fetching {url}");
     let out = Command::new("curl")
-        .args(["-sSfL", "--retry", "3", "--compressed", "-A", AGENT, "-o"])
+        .args(CURL)
+        .arg("-o")
         .arg(path)
         .arg(url)
         .status()
@@ -76,6 +106,9 @@ pub fn wikisource(pages: impl IntoIterator<Item = u32>) -> Result<BTreeMap<u32, 
             _ => missing.push(p),
         }
     }
+    if let (Some(first), Some(last)) = (missing.first(), missing.last()) {
+        offline(&format!("Wikisource pp. {first}–{last}"))?;
+    }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     for batch in missing.chunks(50) {
         let titles: Vec<String> = batch
@@ -92,7 +125,7 @@ pub fn wikisource(pages: impl IntoIterator<Item = u32>) -> Result<BTreeMap<u32, 
             batch[batch.len() - 1]
         );
         let out_json = Command::new("curl")
-            .args(["-sSfL", "--retry", "3", "--compressed", "-A", AGENT])
+            .args(CURL)
             .arg(&url)
             .output()
             .map_err(|e| format!("running curl: {e}"))?;
