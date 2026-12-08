@@ -31,17 +31,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # TEMP (#22): Linux only while testing the cache.
-          # - name: windows-x64
-          #   os: windows-2025
-          #   target: x86_64-pc-windows-msvc
-          # # Two jobs at once; the macos job joins them into a universal binary.
-          # - name: macos-arm64
-          #   os: macos-15
-          #   target: aarch64-apple-darwin
-          # - name: macos-x64
-          #   os: macos-15
-          #   target: x86_64-apple-darwin
+          - name: windows-x64
+            os: windows-2025
+            target: x86_64-pc-windows-msvc
+          # Two jobs at once; the macos job joins them into a universal binary.
+          - name: macos-arm64
+            os: macos-15
+            target: aarch64-apple-darwin
+          - name: macos-x64
+            os: macos-15
+            target: x86_64-apple-darwin
           # The oldest supported runner, for the lowest glibc floor.
           - name: linux-x64
             os: ubuntu-22.04
@@ -85,7 +84,7 @@ jobs:
           # rust-cache's own key skips [profile], so a profile change would
           # restore stale artifacts and, on a full match, never save fresh ones.
           key: release-${{ matrix.name }}-${{ hashFiles('Cargo.toml') }}
-          save-if: true # TEMP (#22)
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Version
         id: version
@@ -142,7 +141,6 @@ jobs:
           if-no-files-found: error
 
   macos:
-    if: false # TEMP (#22)
     name: build (macos-universal)
     needs: build
     runs-on: macos-15
