@@ -1,9 +1,10 @@
 //! Morning Prayer, Rite Two, for a day: the service template filled with
-//! the day's propers (`propers`), with the lessons' citations alone until
-//! the lessons' text comes (#13). The sample is Saint John's Day 2026.
+//! the day's propers (`propers`), the lessons from the Revised Version. The
+//! sample is Saint John's Day 2026.
 
 use serde_json::Value;
 
+use crate::bible::Chain;
 use crate::calendar::{Date, Day};
 use crate::propers::Propers;
 use crate::service::{Choices, Template, services, tags_of};
@@ -15,7 +16,14 @@ pub fn morning_prayer(date: Date, paper: &str) -> Value {
     let day = Day::of(date);
     let template = Template::parse(services::MORNING_PRAYER_2).expect("the template parses");
     let choices = Choices::from([("officiant".to_owned(), "lay".to_owned())]);
-    let service = template.build(&tags_of(&day), &choices, &Propers { day: day.clone() });
+    let service = template.build(
+        &tags_of(&day),
+        &choices,
+        &Propers {
+            day: day.clone(),
+            bibles: Chain::default(),
+        },
+    );
     service.data(
         &format!(
             "{}, {} {}, {}: {}",

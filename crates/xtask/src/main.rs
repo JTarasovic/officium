@@ -1,9 +1,13 @@
 //! `cargo xtask import <psalter|canticles|collects> [--force]`: the one-off
 //! import of Vittv's text into `data/bcp/`.
 //!
+//! `cargo xtask import rv [--force]`: eBible's Revised Version into
+//! `data/bible/rv/`.
+//!
 //! `cargo xtask check [psalter|canticles|collects] [--refresh]`: our texts
 //! against Wikisource and bcponline, cached under `target/witnesses/`.
 
+mod bible;
 mod check;
 mod fetch;
 mod import;
@@ -24,6 +28,7 @@ fn main() -> ExitCode {
         .filter(|a| !a.starts_with("--"))
         .collect();
     let result = match rest.as_slice() {
+        ["import", "rv"] => bible::import(flag("--force")),
         ["import", what] => import::run(what, flag("--force")),
         ["check"] => check::run(None),
         ["check", what] => check::run(Some(what)),

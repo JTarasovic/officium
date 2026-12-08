@@ -1,7 +1,7 @@
 //! A day's propers for a service's slots: the psalms and lessons the office
 //! lectionary appoints, and the collect of the day.
 
-use crate::bible;
+use crate::bible::{self, Chain, Found};
 use crate::calendar::{Day, Lesson, Lessons, Observance, Readings, Week, easter};
 use crate::service::{Block, Fill, Office, Reading, Slot, holy_day_tag};
 use crate::texts;
@@ -10,6 +10,8 @@ use crate::texts;
 /// user's, are left out.
 pub struct Propers {
     pub day: Day,
+    /// The translations the lessons are read from.
+    pub bibles: Chain,
 }
 
 impl Fill for Propers {
@@ -31,7 +33,7 @@ impl Fill for Propers {
                     Reading::Gospel => (r.gospel, "The Third Lesson"),
                 };
                 lesson
-                    .map(|l| lesson_block(&l, title))
+                    .map(|l| lesson_block(&l, title, &self.bibles))
                     .into_iter()
                     .collect()
             }
@@ -54,22 +56,45 @@ fn morning_readings(day: &Day) -> Readings {
     }
 }
 
-/// A lesson, announced, with its citation; its text comes with the lessons
-/// (#13).
-fn lesson_block(l: &Lesson, title: &str) -> Block {
-    match bible::cite(&l.citation) {
-        Some(c) => Block::Lesson {
-            title: title.into(),
-            cite: c.full,
-            announce: format!("A Reading from {}.", c.from),
-            text: String::new(),
-            acknowledgment: None,
-        },
-        None => Block::Lesson {
+/// A lesson, announced, with its citation and its text from the first
+/// translation in `bibles` that has it. A lesson that fell back is labeled
+/// with its translation: "Baruch 3:1–8 (RV)".
+fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
+    let Some(c) = bible::cite(&l.citation) else {
+        return Block::Lesson {
             title: title.into(),
             cite: l.citation.clone(),
             announce: String::new(),
-            text: String::new(),
+            text: Vec::new(),
+            acknowledgment: None,
+        };
+    };
+    let announce = format!("A Reading from {}.", c.from);
+    let found = c.passage.as_ref().map(|p| bibles.find(p));
+    match found {
+        Some(Found {
+            text: Some((text, bible)),
+            fell_back,
+            ..
+        }) => {
+            let cite = text.reference.unwrap_or(c.full);
+            Block::Lesson {
+                title: title.into(),
+                cite: if fell_back {
+                    format!("{cite} ({})", bible.abbrev())
+                } else {
+                    cite
+                },
+                announce,
+                text: text.paragraphs,
+                acknowledgment: Some(bible.acknowledgment()),
+            }
+        }
+        _ => Block::Lesson {
+            title: title.into(),
+            cite: c.full,
+            announce,
+            text: Vec::new(),
             acknowledgment: None,
         },
     }

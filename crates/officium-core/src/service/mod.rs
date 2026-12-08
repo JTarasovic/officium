@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use crate::bible::Paragraph;
+
 pub use tags::{Tags, holy_day_tag, is_known as is_known_tag, known as known_tags, of as tags_of};
 pub use template::{Error, Office, Reading, Role, Slot, Template};
 
@@ -51,12 +53,14 @@ pub enum Block {
         verses: Vec<Verse>,
     },
     /// A lesson: `text` is empty when only its citation is printed.
+    /// `acknowledgment`: what's said of its translation, among the
+    /// service's acknowledgments.
     Lesson {
         title: String,
         cite: String,
         announce: String,
-        text: String,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        text: Vec<Paragraph>,
+        #[serde(skip)]
         acknowledgment: Option<String>,
     },
     Hymn {
@@ -217,7 +221,25 @@ impl Service {
             "title": self.title,
             "day": day,
             "blocks": self.blocks,
+            "acknowledgments": self.acknowledgments(),
         })
+    }
+
+    /// What the service's texts are owed, each once: the translations its
+    /// lessons are read from.
+    pub fn acknowledgments(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for b in &self.blocks {
+            if let Block::Lesson {
+                acknowledgment: Some(a),
+                ..
+            } = b
+                && !out.contains(a)
+            {
+                out.push(a.clone());
+            }
+        }
+        out
     }
 }
 
