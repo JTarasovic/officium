@@ -173,6 +173,12 @@ impl Typeset {
         typst_pdf::pdf(&self.doc, &options).map_err(messages)
     }
 
+    /// A page's width and height, in points.
+    pub fn page_size(&self, page: usize) -> Option<(f64, f64)> {
+        let size = self.doc.pages().get(page)?.frame.size();
+        Some((size.x.to_pt(), size.y.to_pt()))
+    }
+
     /// One page as RGBA pixels (premultiplied alpha), with its width and height.
     pub fn render(&self, page: usize, pixel_per_pt: f32) -> Option<(Vec<u8>, u32, u32)> {
         let page = self.doc.pages().get(page)?;
