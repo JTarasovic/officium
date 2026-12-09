@@ -315,8 +315,42 @@ fn main() -> Result<(), Box<dyn Error>> {
         a.rebuild();
     });
 
+    #[cfg(windows)]
+    windows_icons(&ui);
     ui.run()?;
     Ok(())
+}
+
+/// The window's icons on Windows, from the `.ico` that build.rs puts in the
+/// exe: its 16 px image in the title bar and its 32 in the taskbar, at the
+/// display's scale, and again when the scale changes. Slint would give winit
+/// one 64 px image for both, which Windows shrinks to 16 itself, and coarsely.
+#[cfg(windows)]
+fn windows_icons(ui: &AppWindow) {
+    use slint::winit_030::winit::dpi::PhysicalSize;
+    use slint::winit_030::winit::platform::windows::{IconExtWindows, WindowExtWindows};
+    use slint::winit_030::winit::window::Icon;
+    use slint::winit_030::{EventResult, WinitWindowAccessor};
+
+    // winresource's ID for the app's icon.
+    const ICON: u16 = 1;
+    ui.set_icon_from_exe(true);
+    let mut scale = None;
+    ui.window().on_winit_window_event(move |window, _| {
+        window.with_winit_window(|w| {
+            let s = w.scale_factor();
+            if scale != Some(s) {
+                scale = Some(s);
+                let icon = |side: f64| {
+                    let px = (side * s).round() as u32;
+                    Icon::from_resource(ICON, Some(PhysicalSize::new(px, px))).ok()
+                };
+                w.set_window_icon(icon(16.0));
+                w.set_taskbar_icon(icon(32.0));
+            }
+        });
+        EventResult::Propagate
+    });
 }
 
 /// Redoes the preview once typing pauses, with what's there then.
