@@ -76,6 +76,8 @@ struct App {
     worker: Sender<Msg>,
     /// Waits for typing to pause before the preview is redone.
     pause: Timer,
+    /// Waits for resizing to pause before the page is drawn again.
+    resized: Timer,
 }
 
 impl App {
@@ -155,6 +157,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         settings,
         worker,
         pause: Timer::default(),
+        resized: Timer::default(),
     }));
     {
         let a = app.borrow();
@@ -259,6 +262,29 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut a = a.borrow_mut();
         a.page = page.max(0) as usize;
         let _ = a.worker.send(Msg::Page(a.page));
+    });
+    let a = app.clone();
+    let w = ui.as_weak();
+    ui.on_preview_resized(move || {
+        let worker = a.borrow().worker.clone();
+        let w = w.clone();
+        a.borrow().resized.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(100),
+            move || {
+                if let Some(ui) = w.upgrade() {
+                    send_room(&ui, &worker);
+                }
+            },
+        );
+    });
+    // The first size isn't a change.
+    let w = ui.as_weak();
+    let worker = app.borrow().worker.clone();
+    Timer::single_shot(Duration::ZERO, move || {
+        if let Some(ui) = w.upgrade() {
+            send_room(&ui, &worker);
+        }
     });
     let a = app.clone();
     ui.on_export_pdf(move || export(&a, Format::Pdf));
@@ -371,6 +397,15 @@ fn windows_icons(ui: &AppWindow) {
         });
         EventResult::Propagate
     });
+}
+
+/// Tells the worker the room the page is shown in, in pixels.
+fn send_room(ui: &AppWindow, worker: &Sender<Msg>) {
+    let scale = ui.window().scale_factor();
+    let _ = worker.send(Msg::Room(
+        ui.get_preview_width() * scale,
+        ui.get_preview_height() * scale,
+    ));
 }
 
 /// Redoes the preview once typing pauses, with what's there then.

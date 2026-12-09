@@ -16,8 +16,13 @@ use slint::{Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel, Weak};
 use crate::strings;
 use crate::ui::{AppWindow, ChoiceRow, HymnRow};
 
-/// The pixels per point a page is drawn at.
+/// The pixels per point a page is drawn at until the room it's shown in is known.
 const SCALE: f32 = 2.0;
+
+/// The room a page is shown in, in pixels: it's drawn to fit it, so the
+/// window shows it pixel for pixel rather than shrinking it, which blurs
+/// and roughens the text.
+type Room = Option<(f32, f32)>;
 
 /// What the window asks for, given in full so the latest stands alone.
 #[derive(Clone)]
@@ -40,6 +45,8 @@ pub enum Format {
 pub enum Msg {
     Build(Job),
     Page(usize),
+    /// The room the page is shown in, in pixels.
+    Room(f32, f32),
     Export(PathBuf, Format),
 }
 
@@ -67,6 +74,9 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
     let mut chain: Option<(Sources, Chain)> = None;
     let mut built: Option<Built> = None;
     let mut shown: Vec<String> = Vec::new();
+    let mut room: Room = None;
+    // The page last asked for.
+    let mut current = 0;
 
     while let Ok(first) = rx.recv() {
         // Of what's waiting, only the latest build matters; pages and
@@ -75,6 +85,7 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
         msgs.extend(rx.try_iter());
         let last_build = msgs.iter().rposition(|m| matches!(m, Msg::Build(_)));
         let mut page = None;
+        let mut redraw = false;
         for (i, msg) in msgs.into_iter().enumerate() {
             match msg {
                 Msg::Build(job) if Some(i) == last_build => {
@@ -94,8 +105,10 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
                         Ok(_) => lessons_note(&job, &service),
                         Err(e) => format!("Couldn't typeset: {e}"),
                     };
+                    current = job.page;
+                    redraw = false;
                     let rendered = result.ok().map(|b| {
-                        let image = draw(&b.doc, job.page);
+                        let image = draw(&b.doc, job.page, room);
                         let count = b.doc.page_count();
                         built = Some(b);
                         (image, count)
@@ -111,9 +124,14 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
                 }
                 Msg::Build(_) => {}
                 Msg::Page(p) => page = Some(p),
+                Msg::Room(w, h) => {
+                    room = Some((w, h)).filter(|&(w, h)| w >= 1.0 && h >= 1.0);
+                    redraw = true;
+                }
                 Msg::Export(path, format) => {
                     if let Some(p) = page.take() {
-                        draw_page(&ui, built.as_ref(), p);
+                        current = p;
+                        draw_page(&ui, built.as_ref(), p, room);
                     }
                     let status = match &built {
                         Some(b) => match save(b, &path, format) {
@@ -132,7 +150,10 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
             }
         }
         if let Some(p) = page {
-            draw_page(&ui, built.as_ref(), p);
+            current = p;
+            draw_page(&ui, built.as_ref(), p, room);
+        } else if redraw {
+            draw_page(&ui, built.as_ref(), current, room);
         }
     }
 }
@@ -190,19 +211,24 @@ fn report(fums: &Arc<Fums>, tokens: Vec<String>) {
 
 type Pixels = Option<(SharedPixelBuffer<Rgba8Pixel>, usize)>;
 
-/// A page as pixels, and the page drawn (the last, if there are fewer).
-fn draw(doc: &Typeset, page: usize) -> Pixels {
+/// A page as pixels, to fit `room`, and the page drawn (the last, if there
+/// are fewer).
+fn draw(doc: &Typeset, page: usize, room: Room) -> Pixels {
     let page = page.min(doc.page_count().saturating_sub(1));
-    let (pixels, width, height) = doc.render(page, SCALE)?;
+    let scale = room
+        .zip(doc.page_size(page))
+        .map(|((w, h), (pw, ph))| (w / pw as f32).min(h / ph as f32).clamp(0.1, 8.0))
+        .unwrap_or(SCALE);
+    let (pixels, width, height) = doc.render(page, scale)?;
     Some((
         SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&pixels, width, height),
         page,
     ))
 }
 
-fn draw_page(ui: &Weak<AppWindow>, built: Option<&Built>, page: usize) {
+fn draw_page(ui: &Weak<AppWindow>, built: Option<&Built>, page: usize, room: Room) {
     let Some(b) = built else { return };
-    let Some((pixels, page)) = draw(&b.doc, page) else {
+    let Some((pixels, page)) = draw(&b.doc, page, room) else {
         return;
     };
     let _ = ui.upgrade_in_event_loop(move |ui| {
