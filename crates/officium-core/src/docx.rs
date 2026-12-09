@@ -18,8 +18,6 @@ use crate::service::{Block, Verse, Versicle};
 #[derive(Deserialize)]
 struct Data {
     paper: String,
-    #[serde(default, rename = "red-rubrics")]
-    red_rubrics: bool,
     title: String,
     #[serde(default)]
     day: String,
@@ -53,7 +51,7 @@ pub fn docx(service: &serde_json::Value) -> Result<Vec<u8>, Error> {
         ("docProps/core.xml", core(&data.title)),
         ("word/_rels/document.xml.rels", DOCUMENT_RELS.to_owned()),
         ("word/document.xml", document(&doc.0, &page)),
-        ("word/styles.xml", styles(&page, data.red_rubrics)),
+        ("word/styles.xml", styles(&page)),
         ("word/settings.xml", SETTINGS.to_owned()),
         ("word/footer1.xml", FOOTER.to_owned()),
     ];
@@ -609,10 +607,11 @@ impl Chars {
 
 /// The styles, sized for the page: the PDF's spacing, in the space before
 /// each paragraph.
-fn styles(page: &Page, red_rubrics: bool) -> String {
+fn styles(page: &Page) -> String {
     let em = |x: f32| page.em(x);
     let size = |x: f32| (page.size as f32 * x).round() as u32;
-    let rubric = if red_rubrics { "9B1C1C" } else { "4D4D4D" };
+    // Rubrics in red, as in the PDF.
+    let rubric = "9B1C1C";
     let speaker = em(page.speaker);
     let suffrage = em(1.6);
     // A psalm's verse number sits right-aligned in a column before the

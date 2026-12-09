@@ -228,7 +228,6 @@ impl Service {
     pub fn data(&self, day: &str, paper: &str) -> serde_json::Value {
         serde_json::json!({
             "paper": paper,
-            "red-rubrics": false,
             "title": self.title,
             "day": day,
             "blocks": self.blocks,
