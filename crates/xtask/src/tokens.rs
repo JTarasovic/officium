@@ -134,6 +134,9 @@ fn roman(s: &str) -> String {
                 match italic.trim() {
                     "Amen." => out.push_str(" Amen."),
                     "Amen" => out.push_str(" Amen"),
+                    // The Eucharistic Prayers' great Amen.
+                    "AMEN." => out.push_str(" AMEN."),
+                    "AMEN" => out.push_str(" AMEN"),
                     _ => {}
                 }
                 italic.clear();
@@ -182,5 +185,6 @@ mod tests {
             roman("for ever. \u{2}Amen.\u{3} \u{2}Preface\u{3}"),
             "for ever.  Amen. "
         );
+        assert_eq!(roman("for ever. \u{2}AMEN.\u{3}"), "for ever.  AMEN.");
     }
 }

@@ -297,12 +297,13 @@ pub type Choices = BTreeMap<String, String>;
 impl Template {
     /// Every text written in the template, in order, each option's, with
     /// where it is (the option's label or the heading): what's checked
-    /// against the book. Rubrics, citations and the smaller headings, which
-    /// the book sets in italics, slots, and the book's psalms and canticles
-    /// (checked on their own) are left out.
-    pub fn texts(&self) -> Vec<(String, String)> {
+    /// against the book. Rubrics, citations, slots, and the book's psalms and
+    /// canticles (checked on their own) are left out; and the smaller headings,
+    /// which the book sets in italics in the offices, unless `subheadings`.
+    pub fn texts(&self, subheadings: bool) -> Vec<(String, String)> {
         fn walk(
             nodes: &[Node],
+            subheadings: bool,
             at: &mut String,
             seen: &mut Vec<String>,
             out: &mut Vec<(String, String)>,
@@ -319,6 +320,7 @@ impl Template {
                         let mut put = |t: &str| out.push((at.clone(), t.to_owned()));
                         match b {
                             T::Heading(t) => put(t),
+                            T::Subheading(t) if subheadings => put(t),
                             T::Text { text, .. } => put(text),
                             T::Sentence { text, .. } => put(text),
                             T::Versicles(lines) => lines.iter().for_each(|(_, t)| put(t)),
@@ -342,9 +344,12 @@ impl Template {
                         let outer = at.clone();
                         for o in &c.options {
                             *at = format!("{}: {}", c.label, o.label);
+                            // Inside an option until its end, but the choices
+                            // met in it stay met.
+                            let inside = seen.len();
                             seen.push("option:".into());
-                            walk(&o.body, at, seen, out);
-                            seen.pop();
+                            walk(&o.body, subheadings, at, seen, out);
+                            seen.remove(inside);
                         }
                         *at = outer;
                     }
@@ -355,14 +360,14 @@ impl Template {
                         {
                             out.push((at.clone(), r.clone()));
                         }
-                        walk(then, at, seen, out)
+                        walk(then, subheadings, at, seen, out)
                     }
                 }
             }
         }
         let mut out = vec![(self.title.clone(), self.title.clone())];
         let mut at = self.title.clone();
-        walk(&self.body, &mut at, &mut Vec::new(), &mut out);
+        walk(&self.body, subheadings, &mut at, &mut Vec::new(), &mut out);
         out
     }
 
@@ -551,6 +556,9 @@ pub mod services {
     pub const NOONDAY: &str = include_str!("../../services/noonday.kdl");
     /// An Order for Compline.
     pub const COMPLINE: &str = include_str!("../../services/compline.kdl");
+
+    /// The Holy Eucharist: Rite Two.
+    pub const EUCHARIST_2: &str = include_str!("../../services/eucharist-2.kdl");
 }
 
 #[cfg(test)]

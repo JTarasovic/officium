@@ -80,7 +80,12 @@ fn tables(s: &str) -> String {
         if t.starts_with("{|") || t.starts_with("|-") || t.starts_with("|}") {
             out.push('\n');
         } else if let Some(row) = t.strip_prefix('|') {
-            out.push_str(&row.replace("||", " "));
+            // A cell's attributes, if any, end at its first single |.
+            let cells: Vec<&str> = row
+                .split("||")
+                .map(|cell| cell.split_once('|').map_or(cell, |(_, text)| text))
+                .collect();
+            out.push_str(&cells.join(" "));
             out.push_str("\n\n");
         } else {
             out.push_str(line);
@@ -406,6 +411,8 @@ fn templates(s: &str) -> String {
             "sc" | "smallcaps" | "small-caps" | "small caps" => args.join(" ").to_uppercase(),
             "pline" => format!("{} ", args.first().unwrap_or(&"")),
             "em" | "gap" | "dhr" | "nop" | "hr" | "rule" | "clear" | "-" | "nbsp" => " ".to_owned(),
+            // A table cell's style.
+            "ts" => String::new(),
             n if n.starts_with('#') => String::new(),
             _ => args.last().map(|a| a.to_string()).unwrap_or_default(),
         };
@@ -433,6 +440,20 @@ mod tests {
                 "7 Let me announce the decree of the LORD: *",
                 "he said to me,",
                 "this day\u{2011}have I.",
+            ]
+        );
+    }
+
+    #[test]
+    fn table_cells_without_their_styles() {
+        let src = "{|\n|-\n|{{ts|vtp}}|{{font-size-x|10.0pt|''People''}}{{em}}||And also with you.\n|-\n|width=50%|Kyrie eleison.\n|}";
+        assert_eq!(
+            texts(wikitext(357, src)),
+            [
+                "\u{2}People\u{3} And also with you.",
+                "",
+                "Kyrie eleison.",
+                ""
             ]
         );
     }

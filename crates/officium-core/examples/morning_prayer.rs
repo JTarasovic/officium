@@ -4,7 +4,8 @@
 //!
 //! With `--rite-one`, Morning Prayer, Rite One; with `--evening`, Evening
 //! Prayer (Rite One with `--rite-one` too); with `--noonday`, Noonday; with
-//! `--compline`, Compline.
+//! `--compline`, Compline; with `--eucharist`, the Holy Eucharist, Rite Two,
+//! a priest celebrating, with readings typed in.
 //!
 //! With an API.bible key kept (`--example api-key`), the lessons are the
 //! CEV's, and their FUMS tokens are reported for each PDF written.
@@ -31,13 +32,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Kind::Noonday
     } else if flag("--compline") {
         Kind::Compline
+    } else if flag("--eucharist") {
+        Kind::EucharistRiteTwo
     } else {
         Kind::MorningPrayer
     };
     let args: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
     let [from, to, out] = &args[..] else {
         return Err(
-            "usage: morning_prayer FROM TO OUT-DIR [--rite-one] [--evening | --noonday | --compline]".into(),
+            "usage: morning_prayer FROM TO OUT-DIR [--rite-one] [--evening | --noonday | --compline | --eucharist]".into(),
         );
     };
     let (from, to): (Date, Date) = (from.parse()?, to.parse()?);

@@ -760,3 +760,204 @@ fn compline() {
         .collect();
     assert_eq!(psalms, [("Psalm 31", Some("31:1–6"), 6)]);
 }
+
+fn eucharist() -> Template {
+    Template::parse(services::EUCHARIST_2).expect("parses")
+}
+
+#[test]
+fn the_eucharist_rite_two_on_a_sunday() {
+    let t = eucharist();
+    assert_eq!(t.title, "The Holy Eucharist: Rite Two");
+    // A Sunday after Pentecost, a priest celebrating.
+    let s = t.build(
+        &tags("2027-06-13"),
+        &choices(&[("officiant", "priest")]),
+        &Marks,
+    );
+    assert_eq!(chosen(&s, "acclamation"), "blessed");
+    assert_eq!(chosen(&s, "song"), "gloria");
+    assert_eq!(chosen(&s, "creed"), "said");
+    assert_eq!(chosen(&s, "confession"), "said");
+    assert_eq!(chosen(&s, "prayer"), "a");
+    assert_eq!(chosen(&s, "preface"), "lords-day-1");
+    assert_eq!(chosen(&s, "fraction"), "alleluia");
+    assert_eq!(chosen(&s, "dismissal"), "forth");
+    let said = texts(&s);
+    for heading in [
+        "The Word of God",
+        "The Holy Communion",
+        "The Great Thanksgiving",
+    ] {
+        assert!(said.iter().any(|l| l == heading), "{heading}");
+    }
+    assert!(
+        said.iter()
+            .any(|l| l.starts_with("For you are the source of light"))
+    );
+    let slots: Vec<&str> = said
+        .iter()
+        .filter(|l| l.starts_with('['))
+        .map(|l| l.split([' ', ']']).next().unwrap())
+        .collect();
+    assert_eq!(
+        slots,
+        [
+            "[Hymn",
+            "[Collect(Contemporary)",
+            "[Reading",
+            "[Reading",
+            "[Reading",
+            "[Hymn",
+            "[Reading",
+            "[Sermon",
+            "[Hymn",
+            "[Hymn",
+            "[Hymn"
+        ]
+    );
+    let readings: Vec<Lection> = s.readings.clone();
+    assert_eq!(readings, Lection::ALL);
+    // Prayer C has no preface; a weekday no Creed and the Kyrie.
+    let s = t.build(
+        &tags("2027-06-15"),
+        &choices(&[("officiant", "priest"), ("prayer", "c")]),
+        &Marks,
+    );
+    assert!(!s.choices.iter().any(|c| c.name == "preface"));
+    assert_eq!(chosen(&s, "creed"), "omitted");
+    assert_eq!(chosen(&s, "song"), "kyrie");
+}
+
+#[test]
+fn the_proper_preface_and_the_song_of_praise_by_the_day() {
+    let t = eucharist();
+    let pick = |date: &str| {
+        let s = t.build(&tags(date), &choices(&[("officiant", "priest")]), &Marks);
+        (chosen(&s, "preface"), chosen(&s, "song"))
+    };
+    let own = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    for (date, preface, song) in [
+        ("2026-11-29", "advent", "kyrie"),       // Advent Sunday
+        ("2026-11-30", "apostles", "gloria"),    // Saint Andrew, in Advent
+        ("2026-12-21", "apostles", "gloria"),    // Saint Thomas
+        ("2026-12-25", "incarnation", "gloria"), // Christmas Day
+        ("2026-12-28", "incarnation", "gloria"), // Saint John
+        ("2027-01-01", "incarnation", "gloria"), // the Holy Name
+        ("2027-01-06", "epiphany", "gloria"),    // the Epiphany
+        ("2027-01-12", "epiphany", "kyrie"),     // a weekday after it
+        ("2027-01-18", "apostles", "gloria"),    // the Confession of Saint Peter
+        ("2027-02-02", "epiphany", "gloria"),    // the Presentation
+        ("2027-02-10", "lent-1", "kyrie"),       // Ash Wednesday
+        ("2027-02-24", "apostles", "gloria"),    // Saint Matthias, in Lent
+        ("2027-03-19", "epiphany", "gloria"),    // Saint Joseph, in Lent
+        ("2027-03-21", "holy-week", "kyrie"),    // Palm Sunday
+        ("2027-03-28", "easter", "gloria"),      // Easter Day
+        ("2027-04-13", "easter", "kyrie"),       // a weekday of Easter
+        ("2027-05-06", "ascension", "gloria"),   // Ascension Day
+        ("2027-05-16", "pentecost", "gloria"),   // the Day of Pentecost
+        ("2027-05-23", "trinity", "gloria"),     // Trinity Sunday
+        ("2027-06-13", "lords-day-1", "gloria"), // a Sunday after Pentecost
+        ("2027-06-15", "none", "kyrie"),         // a weekday after Pentecost
+        ("2027-08-06", "epiphany", "gloria"),    // the Transfiguration
+        ("2027-09-14", "holy-week", "gloria"),   // Holy Cross Day
+        ("2027-10-18", "all-saints", "gloria"),  // Saint Luke
+        ("2026-11-01", "all-saints", "gloria"),  // All Saints' Day
+        ("2026-11-26", "trinity", "gloria"),     // Thanksgiving Day
+    ] {
+        assert_eq!(pick(date), own(preface, song), "{date}");
+    }
+}
+
+#[test]
+fn the_eucharist_rite_two_by_season() {
+    let t = eucharist();
+    let pick = |date: &str| {
+        let s = t.build(&tags(date), &choices(&[("officiant", "priest")]), &Marks);
+        let said = texts(&s);
+        let dismissal = said
+            .iter()
+            .find(|l| l.starts_with("Let us go forth"))
+            .cloned()
+            .unwrap();
+        (chosen(&s, "acclamation"), chosen(&s, "fraction"), dismissal)
+    };
+    let (acclamation, fraction, dismissal) = pick("2027-03-07");
+    assert_eq!(
+        (acclamation.as_str(), fraction.as_str()),
+        ("lent", "passover")
+    );
+    assert_eq!(dismissal, "Let us go forth in the name of Christ.");
+    let (acclamation, fraction, dismissal) = pick("2027-04-11");
+    assert_eq!(
+        (acclamation.as_str(), fraction.as_str()),
+        ("easter", "alleluia")
+    );
+    assert!(dismissal.ends_with("Alleluia, alleluia."));
+}
+
+#[test]
+fn a_deacon_or_lay_person_leads_the_word_alone() {
+    let t = eucharist();
+    for officiant in ["deacon", "lay"] {
+        let s = t.build(
+            &tags("2027-06-13"),
+            &choices(&[("officiant", officiant)]),
+            &Marks,
+        );
+        let said = texts(&s);
+        assert!(
+            !said.iter().any(|l| l == "The Holy Communion"),
+            "{officiant}"
+        );
+        assert!(
+            !said.iter().any(|l| l == "Confession of Sin"),
+            "{officiant}"
+        );
+        assert_eq!(chosen(&s, "conclusion"), "lords-prayer");
+        assert_eq!(said.last().unwrap(), "2 Corinthians 13:14");
+        let s = t.build(
+            &tags("2027-06-13"),
+            &choices(&[("officiant", officiant), ("conclusion", "end")]),
+            &Marks,
+        );
+        assert!(texts(&s).last().unwrap().starts_with("The departed"));
+    }
+}
+#[test]
+fn the_texts_checked_meet_a_repeated_choice_once() {
+    let t = Template::parse(
+        r#"title "T"
+heading "One"
+choose outer label="Outer" {
+    option a label="A" {
+        choose inner label="Inner" {
+            option x label="X" {
+                text "Inside."
+            }
+        }
+    }
+    option b label="B" {
+        choose inner
+    }
+}
+heading "Two"
+subheading "Small"
+text "After."
+"#,
+    )
+    .expect("parses");
+    let texts = |subheadings| -> Vec<(String, String)> { t.texts(subheadings) };
+    let own = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    assert_eq!(
+        texts(false),
+        [
+            own("T", "T"),
+            own("One", "One"),
+            own("Inner: X", "Inside."),
+            own("Two", "Two"),
+            own("Small", "After."),
+        ]
+    );
+    assert!(texts(true).contains(&own("Small", "Small")));
+}

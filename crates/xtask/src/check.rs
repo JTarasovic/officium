@@ -196,11 +196,34 @@ fn service(
     bcponline: &'static [&'static str],
     spans: &[(&str, &str)],
 ) -> Corpus {
+    service_as_printed(name, template, wikisource, bcponline, spans, false, &[])
+}
+
+/// A service's own text, its smaller headings too if `subheadings`, and in
+/// the book's order: the texts at `last` (where `texts` has them: an
+/// option's "Label: Option", each beginning so), which the book prints after
+/// the service, follow the rest in that order.
+fn service_as_printed(
+    name: &'static str,
+    template: &str,
+    wikisource: std::ops::RangeInclusive<u32>,
+    bcponline: &'static [&'static str],
+    spans: &[(&str, &str)],
+    subheadings: bool,
+    last: &[&str],
+) -> Corpus {
     use officium_core::service::Template;
     let t = Template::parse(template).expect("the template parses");
+    let texts = t.texts(subheadings);
+    let group = |at: &str| last.iter().position(|l| at.starts_with(l));
     let mut s = Stream::default();
-    for (at, text) in t.texts() {
-        s.push(&text, &at);
+    for (at, text) in texts.iter().filter(|(at, _)| group(at).is_none()) {
+        s.push(text, at);
+    }
+    for i in 0..last.len() {
+        for (at, text) in texts.iter().filter(|(at, _)| group(at) == Some(i)) {
+            s.push(text, at);
+        }
     }
     Corpus {
         name,
@@ -317,6 +340,39 @@ fn compline() -> Corpus {
             ("An Order for Compline", "selections may be substituted"),
             ("At the end of the Psalms", "In Easter Season, add"),
             ("All repeat the Antiphon", "bless us and keep us"),
+        ],
+    )
+}
+
+/// The Holy Eucharist, Rite Two: to the dismissal; Eucharistic Prayers B, C
+/// and D, without the bidding to the Lord's Prayer the book prints again
+/// after each; the Offertory Sentences and the Proper Prefaces.
+fn eucharist_2() -> Corpus {
+    service_as_printed(
+        "eucharist, rite two",
+        officium_core::service::services::EUCHARIST_2,
+        355..=382,
+        &[
+            "HE/he2.html",
+            "HE/he2-altgt.html",
+            "HE/offsenthe2.html",
+            "HE/pphe2.html",
+        ],
+        &[
+            ("The Holy Eucharist", "The People respond"),
+            ("Eucharistic Prayer B", "for ever. AMEN"),
+            ("Eucharistic Prayer C", "from generation to generation"),
+            ("Eucharistic Prayer D", "Holy Spirit, for ever and ever"),
+            ("Offer to God a sacrifice", "a dwelling place eternal"),
+        ],
+        true,
+        &[
+            "Eucharistic Prayer: B",
+            "Eucharistic Prayer: C",
+            "Eucharistic Prayer: D",
+            "Offertory sentence:",
+            "Proper Preface:",
+            "After the Prayers of the People:",
         ],
     )
 }
@@ -495,7 +551,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 11] {
+fn corpora() -> [Corpus; 12] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -508,6 +564,7 @@ fn corpora() -> [Corpus; 11] {
         evening_prayer_1(),
         evening_prayer(),
         compline(),
+        eucharist_2(),
     ]
 }
 
