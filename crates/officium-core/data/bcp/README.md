@@ -5,6 +5,7 @@ The BCP 1979's Psalter, canticles and collects, in KDL: the format of the servic
 - `psalter.kdl`: the 150 psalms (pp. 585–808), with their Latin titles and their parts (Psalm 119's twenty-two, the two of Psalms 18, 37, 78, 89, 105, 106 and 107)
 - `canticles.kdl`: the canticles of Morning and Evening Prayer, 1–7 in Rite One (pp. 47–53) and 8–21 in Rite Two (pp. 85–96)
 - `collects.kdl`: the contemporary collects of the church year and the Holy Days (pp. 211–246), each under its day's name (`advent-1`, `st-john`), with the alternatives printed "or this"
+- `collects-traditional.kdl`: the traditional collects (pp. 159–210), the same way and under the same names
 
 A psalm or canticle is written as the book prints it: a line ending in `*` ends a verse's first half, indented lines are its second half, a psalm's verses begin with their numbers, and a blank line starts a new stanza.
 
@@ -16,7 +17,7 @@ The E-text keeps the words but not the printed lines, so the layout (the asteris
 
 ## How it's checked
 
-`cargo xtask check` compares every text, word by word and line by line (and Morning Prayer's own text, in `services/morning-prayer-2.kdl`, word by word), with two transcriptions of the printed book: Wikisource's (*Book of common prayer (TEC, 1979).pdf*, page by page) and bcponline's. It fetches them into `target/witnesses/` (they're never committed) and fails on any difference that isn't settled in `differences.kdl`, which lists where a witness is wrong and why. `--refresh` fetches them again; `--offline` never fetches.
+`cargo xtask check` compares every text, word by word and line by line (and each service's own text, in `services/`, word by word), with two transcriptions of the printed book: Wikisource's (*Book of common prayer (TEC, 1979).pdf*, page by page) and bcponline's. It fetches them into `target/witnesses/` (they're never committed) and fails on any difference that isn't settled in `differences.kdl`, which lists where a witness is wrong and why. `--refresh` fetches them again; `--offline` never fetches.
 
 In CI the pages are fetched only by the Texts workflow's scheduled run, twice a week (`cargo xtask fetch`), and saved to the Actions cache; pull requests and pushes check offline against the latest saved. To check against fresh pages now: `gh workflow run texts.yml`.
 
@@ -30,3 +31,5 @@ Every one agreed by both witnesses or settled against the scans. Where the scans
 - **Psalter, against the scans:** 9:6 "ploughed"; 9:17 "peoples"; 22:26 "shall bow"; 35:13 "fasting;"; 38:13 "mute and do not open"; 42:4 "these things:"; 55:16 "alive into the grave"; 60:9 "into Edom"; 72:1 "the King's Son"; 78:58 "and provoked"; 86:9 "All nations"; 89:18 "the Holy One"; 106:48 "from everlasting and to everlasting"; 115:6 "ears, but"; 118:10 "the name of the LORD"; 118:25 "Hosannah, LORD, hosannah!"; 135:1 "servants of the LORD,". The Latin titles of Psalms 22, "Deus, Deus meus", and 109, "Deus, laudem". Line breaks in 7:9 and 88:16, and none in 48:2 and 56:12, where the book turns a long line over.
 - **Canticles:** 1, three lines missing from section III; 2, "Blessed art thou" five times ("are") and "the Name of thy Majesty"; 6, "good will towards men" ("mean") and "Gloria in excelsis"; 9, "Sing the praises"; 12, "flakes of snow." and "Winter and summer"; 13, "your holy Name", "your temple" ("you"); 14, "Prayer of Manasseh, 1-2…"; 17, "Nunc dimittis"; 18, "Revelation 4:11; 5:9-10, 13"; 20, "the sin of the world;" and "the right hand of the Father;"; 21, "You are the Lord: we acclaim you;".
 - **Collects:** the alternatives for Christmas Day, Easter Day, Ascension Day and Pentecost, missing from the E-text; Proper 2, "for ever. Amen."; Saint Andrew, "your holy Word"; the Holy Innocents, a doubled comma; "All Saints' Day".
+- **Collects, traditional:** the same four days' alternatives, missing from the E-text; "All Saints' Day". bcponline's traditional collects are wrong in eighteen places the scans settle (`differences.kdl`).
+- **Morning Prayer, Rite One** (`services/morning-prayer-1.kdl`), against the scans where both witnesses are wrong: "seek those things" (Colossians 3:1), "in spirit and in truth; for" (John 4:23), "sacrificed for us, *" (Christ our Passover).

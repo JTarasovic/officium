@@ -21,10 +21,11 @@ pub fn run(what: &str, force: bool) -> Result<(), String> {
     let (name, text) = match what {
         "psalter" => ("psalter.kdl", psalter()?),
         "canticles" => ("canticles.kdl", canticles()?),
-        "collects" => ("collects.kdl", collects()?),
+        "collects" => ("collects.kdl", collects(false)?),
+        "collects-traditional" => ("collects-traditional.kdl", collects(true)?),
         _ => {
             return Err(format!(
-                "import what? psalter, canticles or collects, not `{what}`"
+                "import what? psalter, canticles, collects or collects-traditional, not `{what}`"
             ));
         }
     };
@@ -667,14 +668,21 @@ fn wrap(text: &str, indent: usize) -> Vec<String> {
     out
 }
 
-fn collects() -> Result<String, String> {
+/// The collects of the church year and the Holy Days: the contemporary
+/// (pp. 211–246), or the traditional (pp. 159–210).
+fn collects(traditional: bool) -> Result<String, String> {
     let v = vittv("collects.min.json")?;
-    let mut out = String::from(
-        "// The collects of the church year and the Holy Days, contemporary\n// (BCP pp. 211–246). Their source and corrections: README.md.\n",
+    let (language, pages) = if traditional {
+        ("traditional", "159–210")
+    } else {
+        ("contemporary", "211–246")
+    };
+    let mut out = format!(
+        "// The collects of the church year and the Holy Days, {language}\n// (BCP pp. {pages}). Their source and corrections: README.md.\n",
     );
     let mut problems = Vec::new();
     for section in ["church-year", "holy-days"] {
-        for c in v["contemporary"][section].as_array().into_iter().flatten() {
+        for c in v[language][section].as_array().into_iter().flatten() {
             let title = c["title"].as_str().unwrap_or("");
             let Some(id) = collect_id(title) else {
                 problems.push(format!("no name for the collect `{title}`"));

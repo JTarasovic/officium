@@ -4,7 +4,7 @@
 
 Episcopal services for a given day, from the Book of Common Prayer (1979), to PDF and DOCX.
 
-Work in progress: Morning and Evening Prayer, Rite II, Noonday and Compline, so far. The plan: [#1](https://github.com/JTarasovic/officium/issues/1).
+Work in progress: Morning Prayer, Rite I and II, Evening Prayer, Rite II, Noonday and Compline, so far. The plan: [#1](https://github.com/JTarasovic/officium/issues/1).
 
 ## Installing
 

@@ -1,6 +1,6 @@
 # Writing a service
 
-A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl) Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl) and Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) beside it.
+A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl) Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl) and Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) beside it.
 
 A parish can write its own service the same way, from text it has the rights to.
 
@@ -70,7 +70,7 @@ The title is optional. `people=#true` sets the whole canticle in bold (the Glori
 |---|---|
 | `psalms morning` / `psalms evening` | The psalms appointed for the office |
 | `lesson first` / `lesson second` / `lesson third` | The lessons read at the office, in order (below) |
-| `collect` | The collect of the day |
+| `collect` / `collect traditional` | The collect of the day, contemporary (BCP pp. 211–246) or traditional (pp. 159–210) |
 | `hymn <name> label="…"` | A hymn, if one is chosen at this point: number and title |
 | `sermon` | The sermon, if there is one |
 

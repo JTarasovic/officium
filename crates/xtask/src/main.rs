@@ -1,4 +1,4 @@
-//! `cargo xtask import <psalter|canticles|collects> [--force]`: the one-off
+//! `cargo xtask import <psalter|canticles|collects|collects-traditional> [--force]`: the one-off
 //! import of Vittv's text into `data/bcp/`.
 //!
 //! `cargo xtask import <rv|asv> [--force]`: eBible's Revised Version or
@@ -50,7 +50,7 @@ fn main() -> ExitCode {
         ["icons"] => icons::run(),
         ["check"] => check::run(None),
         ["check", what] => check::run(Some(what)),
-        _ => Err("usage: cargo xtask import <psalter|canticles|collects|rv|asv> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh|--offline]
+        _ => Err("usage: cargo xtask import <psalter|canticles|collects|collects-traditional|rv|asv> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh|--offline]
        cargo xtask fetch
        cargo xtask notices [--check]
        cargo xtask icons".into()),

@@ -11,6 +11,15 @@ use crate::service::{Block, Error, Verse};
 pub const PSALTER: &str = include_str!("../data/bcp/psalter.kdl");
 pub const CANTICLES: &str = include_str!("../data/bcp/canticles.kdl");
 pub const COLLECTS: &str = include_str!("../data/bcp/collects.kdl");
+pub const COLLECTS_TRADITIONAL: &str = include_str!("../data/bcp/collects-traditional.kdl");
+
+/// The language of a service and its collects: Rite Two's, or Rite One's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Language {
+    #[default]
+    Contemporary,
+    Traditional,
+}
 
 /// A psalm, whole or in its printed parts (Psalm 119's twenty-two, Psalm
 /// 18's two).
@@ -108,10 +117,24 @@ pub fn canticles() -> &'static [Canticle] {
     &C
 }
 
+/// The contemporary collects (pp. 211–246).
 pub fn collects() -> &'static [Collect] {
     static C: LazyLock<Vec<Collect>> =
         LazyLock::new(|| parse_collects(COLLECTS).unwrap_or_else(|e| panic!("collects.kdl:{e}")));
     &C
+}
+
+/// The collects in a language: the traditional are pp. 159–210, under the
+/// same names as the contemporary.
+pub fn collects_in(language: Language) -> &'static [Collect] {
+    static T: LazyLock<Vec<Collect>> = LazyLock::new(|| {
+        parse_collects(COLLECTS_TRADITIONAL)
+            .unwrap_or_else(|e| panic!("collects-traditional.kdl:{e}"))
+    });
+    match language {
+        Language::Contemporary => collects(),
+        Language::Traditional => &T,
+    }
 }
 
 pub fn psalm(n: u32) -> Option<&'static Psalm> {
@@ -123,7 +146,11 @@ pub fn canticle(n: u32) -> Option<&'static Canticle> {
 }
 
 pub fn collect(id: &str) -> Option<&'static Collect> {
-    collects().iter().find(|c| c.id == id)
+    collect_in(id, Language::Contemporary)
+}
+
+pub fn collect_in(id: &str, language: Language) -> Option<&'static Collect> {
+    collects_in(language).iter().find(|c| c.id == id)
 }
 
 /// `psalm <n> [latin=] """text"""`, or `psalm <n> { part [title] [latin=] """text""" }`.
@@ -507,10 +534,23 @@ mod tests {
             ]
             .map(String::from),
         );
-        let missing: Vec<&String> = ids.iter().filter(|id| collect(id).is_none()).collect();
-        assert!(missing.is_empty(), "no collect for {missing:?}");
-        assert_eq!(collects().len(), ids.len(), "a collect for no day");
-        assert_eq!(collect("christmas-day").unwrap().alternatives.len(), 2);
+        for language in [Language::Contemporary, Language::Traditional] {
+            let missing: Vec<&String> = ids
+                .iter()
+                .filter(|id| collect_in(id, language).is_none())
+                .collect();
+            assert!(
+                missing.is_empty(),
+                "{language:?}: no collect for {missing:?}"
+            );
+            assert_eq!(
+                collects_in(language).len(),
+                ids.len(),
+                "{language:?}: a collect for no day"
+            );
+            let christmas = collect_in("christmas-day", language).unwrap();
+            assert_eq!(christmas.alternatives.len(), 2, "{language:?}");
+        }
     }
 
     #[test]

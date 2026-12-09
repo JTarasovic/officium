@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use kdl::{KdlDocument, KdlNode, KdlValue};
 
 use super::tags;
+use crate::texts::Language;
 
 /// A parsed template: the service's title and its parts, in order.
 #[derive(Clone, Debug)]
@@ -155,8 +156,8 @@ pub enum Slot {
     Psalms(Office),
     /// A lesson appointed for the day, by its place at the office.
     Lesson(Reading),
-    /// The collect of the day.
-    Collect,
+    /// The collect of the day, in the language of the service.
+    Collect(Language),
     /// A hymn, if one is chosen at this point: its name is the point's.
     Hymn { name: String, label: String },
     /// The sermon, if there is one.
@@ -492,10 +493,17 @@ impl Parser<'_> {
                 "third" => Slot::Lesson(Reading::Third),
                 _ => return Err(self.err(node, "`lesson` is `first`, `second` or `third`")),
             },
-            "collect" => {
-                self.no_args(node)?;
-                Slot::Collect
-            }
+            "collect" => match self.string_args(node)?.as_slice() {
+                [] => Slot::Collect(Language::Contemporary),
+                [l] if l == "contemporary" => Slot::Collect(Language::Contemporary),
+                [l] if l == "traditional" => Slot::Collect(Language::Traditional),
+                _ => {
+                    return Err(self.err(
+                        node,
+                        "`collect` is `contemporary` (the default) or `traditional`",
+                    ));
+                }
+            },
             "sermon" => {
                 self.no_args(node)?;
                 Slot::Sermon

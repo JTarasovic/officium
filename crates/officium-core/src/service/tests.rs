@@ -93,7 +93,7 @@ fn morning_prayer_for_st_john_2026() {
             "[Lesson(Second)]",
             "[Lesson(Third)]",
             "[Sermon]",
-            "[Collect]",
+            "[Collect(Contemporary)]",
             "[Hymn { name: \"anthem\", label: \"Here may be sung a hymn or anthem\" }]",
             "[Hymn { name: \"closing\", label: \"A hymn may be sung\" }]",
         ]
@@ -247,6 +247,62 @@ fn the_canticles_suggested_for_the_day() {
     // Major Feasts.
     assert_eq!(pick("2027-03-28"), own("c16", "c21")); // Easter Day
     assert_eq!(pick("2026-12-29"), own("c16", "c21")); // Holy Innocents
+}
+
+fn morning_prayer_rite_one() -> Template {
+    Template::parse(services::MORNING_PRAYER_1).expect("parses")
+}
+
+#[test]
+fn morning_prayer_rite_one_for_st_john_2026() {
+    let t = morning_prayer_rite_one();
+    assert_eq!(t.title, "Daily Morning Prayer: Rite One");
+    let s = t.build(
+        &tags("2026-12-28"),
+        &choices(&[("officiant", "priest")]),
+        &Marks,
+    );
+    assert_eq!(chosen(&s, "sentence"), "christmas-1");
+    assert_eq!(chosen(&s, "antiphon"), "christmas");
+    assert_eq!(chosen(&s, "creed"), "traditional");
+    let t = texts(&s);
+    assert!(
+        t.iter()
+            .any(|l| l.starts_with("The Almighty and merciful Lord grant you absolution"))
+    );
+    let antiphon = "Alleluia. Unto us a child is born: O come, let us adore him. Alleluia.";
+    assert_eq!(t.iter().filter(|l| *l == antiphon).count(), 2);
+    // The traditional collect of the day.
+    assert!(t.iter().any(|l| l == "[Collect(Traditional)]"));
+}
+
+#[test]
+fn the_canticles_suggested_for_the_day_in_rite_one() {
+    let t = morning_prayer_rite_one();
+    let pick = |date: &str| {
+        let s = t.build(&tags(date), &Choices::new(), &Marks);
+        (chosen(&s, "canticle-1"), chosen(&s, "canticle-2"))
+    };
+    let own = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    // BCP p. 144, of each pair the Rite One canticle: a week after
+    // Pentecost with no Holy Day in it.
+    assert_eq!(pick("2027-06-13"), own("c4", "c7")); // Sunday
+    assert_eq!(pick("2027-06-14"), own("c9", "c19"));
+    assert_eq!(pick("2027-06-15"), own("c2", "c18"));
+    assert_eq!(pick("2027-06-16"), own("c11", "c4"));
+    assert_eq!(pick("2027-06-17"), own("c8", "c6"));
+    assert_eq!(pick("2027-06-18"), own("c10", "c18"));
+    assert_eq!(pick("2027-06-19"), own("c1", "c19"));
+    // The seasons'.
+    assert_eq!(pick("2026-12-06"), own("c11", "c4")); // Advent Sunday
+    assert_eq!(pick("2026-12-10"), own("c8", "c19")); // Advent Thursday
+    assert_eq!(pick("2027-02-21"), own("c14", "c4")); // Lent Sunday
+    assert_eq!(pick("2027-02-26"), own("c14", "c18")); // Lent Friday
+    assert_eq!(pick("2027-04-04"), own("c8", "c7")); // Easter Sunday
+    assert_eq!(pick("2027-01-03"), own("c4", "c7")); // Christmas Sunday
+    // Major Feasts.
+    assert_eq!(pick("2027-03-28"), own("c4", "c7")); // Easter Day
+    assert_eq!(pick("2026-12-29"), own("c4", "c7")); // Holy Innocents
 }
 
 #[test]
@@ -496,7 +552,7 @@ fn evening_prayer_for_st_john_2026() {
             "[Lesson(Second)]",
             "[Lesson(Third)]",
             "[Sermon]",
-            "[Collect]",
+            "[Collect(Contemporary)]",
             "[Hymn { name: \"anthem\", label: \"Here may be sung a hymn or anthem\" }]",
             "[Hymn { name: \"closing\", label: \"A hymn may be sung\" }]",
         ]
@@ -577,7 +633,7 @@ fn noonday() {
     assert_eq!(psalms, [("Psalm 119: Nun", Some("119:105–112"), 8)]);
     let t = texts(&s);
     assert!(!t.iter().any(|l| l.ends_with("Alleluia.")), "not in Lent");
-    assert!(t.iter().any(|l| l == "[Collect]"));
+    assert!(t.iter().any(|l| l == "[Collect(Contemporary)]"));
 }
 
 #[test]
