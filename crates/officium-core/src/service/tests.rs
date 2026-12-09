@@ -974,7 +974,13 @@ fn without_communion_the_service_ends_after_the_prayers() {
         );
         chosen_.push(("conclusion", "end"));
         let s = t.build(&tags("2027-06-13"), &choices(&chosen_), &Marks);
-        assert!(texts(&s).last().unwrap().starts_with("The departed"));
+        // The Prayers' concluding collect.
+        assert!(
+            texts(&s)
+                .last()
+                .unwrap()
+                .starts_with("Lord, hear the prayers")
+        );
     }
 }
 
@@ -1014,4 +1020,120 @@ text "After."
         ]
     );
     assert!(texts(true).contains(&own("Small", "Small")));
+}
+
+#[test]
+fn the_prayers_of_the_people_are_form_i_and_its_collect_by_default() {
+    let s = eucharist().build(
+        &tags("2027-06-13"),
+        &choices(&[("officiant", "priest")]),
+        &Marks,
+    );
+    assert_eq!(chosen(&s, "prayers"), "form-1");
+    assert_eq!(chosen(&s, "concluding-collect"), "1");
+    let said = texts(&s);
+    let at = |l: &str| said.iter().position(|s| s.starts_with(l)).unwrap();
+    // Between the book's intercessions and the Confession.
+    assert!(at("The departed (with commemoration") < at("Form I"));
+    assert!(at("With all our heart") < at("Lord, hear the prayers of thy people"));
+    assert!(at("Lord, hear the prayers of thy people") < at("Confession of Sin"));
+    assert!(!said.iter().any(|l| l == "Form II"));
+}
+
+#[test]
+fn every_form_ends_with_the_collect_chosen_once() {
+    let t = eucharist();
+    let build = |pairs: &[(&str, &str)]| {
+        let mut all = vec![("officiant", "priest")];
+        all.extend_from_slice(pairs);
+        t.build(&tags("2027-06-13"), &choices(&all), &Marks)
+    };
+    for form in ["form-1", "form-2", "form-3", "form-4"] {
+        let s = build(&[("prayers", form), ("concluding-collect", "8")]);
+        let said = texts(&s);
+        assert!(
+            said.iter()
+                .any(|l| l.starts_with("Almighty God, by your Holy Spirit")),
+            "{form}"
+        );
+        // The collect is one choice, listed once, whichever form uses it.
+        let listed = s.choices.iter().filter(|c| c.name == "concluding-collect");
+        assert_eq!(listed.count(), 1, "{form}");
+    }
+    // The celebrant's own collect is left for the celebrant to say.
+    let s = build(&[("prayers", "form-3"), ("concluding-collect", "own")]);
+    assert_eq!(
+        texts(&s)
+            .iter()
+            .skip_while(|l| !l.starts_with("Let us pray for our own needs"))
+            .nth(4)
+            .map(String::as_str),
+        Some("Confession of Sin")
+    );
+}
+
+#[test]
+fn forms_v_and_vi_end_with_their_own() {
+    let t = eucharist();
+    let build = |officiant: &str, pairs: &[(&str, &str)]| {
+        let mut all = vec![("officiant", officiant)];
+        all.extend_from_slice(pairs);
+        texts(&t.build(&tags("2027-06-13"), &choices(&all), &Marks))
+    };
+    let has = |said: &[String], l: &str| said.iter().any(|s| s.starts_with(l));
+    // Form V: its Doxology, or a collect.
+    let said = build("priest", &[("prayers", "form-5")]);
+    assert!(has(&said, "For yours is the majesty"));
+    assert!(!has(&said, "Lord, hear the prayers"));
+    let said = build(
+        "priest",
+        &[("prayers", "form-5"), ("form-5-end", "collect")],
+    );
+    assert!(!has(&said, "For yours is the majesty"));
+    assert!(has(&said, "Lord, hear the prayers"));
+    // Form VI: an absolution, in a deacon's words without a priest.
+    let said = build("priest", &[("prayers", "form-6")]);
+    assert!(has(&said, "Have mercy upon us, most merciful Father;"));
+    assert!(has(&said, "Almighty God have mercy on you"));
+    let said = build("deacon", &[("prayers", "form-6")]);
+    let form = said.iter().position(|l| l == "Form VI").unwrap();
+    assert!(
+        said[form..]
+            .iter()
+            .take_while(|l| *l != "Confession of Sin")
+            .any(|l| l.starts_with("Almighty God have mercy on us"))
+    );
+}
+
+#[test]
+fn a_shared_part_is_read_where_it_is_included() {
+    let t = Template::parse(
+        "title \"T\"\nchoose p label=\"P\" {\n    option own label=\"Own\" { text \"Ours.\" }\n    include \"prayers-of-the-people\"\n}\n",
+    )
+    .expect("parses");
+    let s = t.build(
+        &tags("2027-06-13"),
+        &choices(&[("prayers", "form-1")]),
+        &Marks,
+    );
+    let p = s.choices.iter().find(|c| c.name == "p").unwrap();
+    // The service's own option first, then the part's.
+    let ids: Vec<&str> = p.options.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids[..3], ["own", "form-1", "form-2"]);
+    assert_eq!(texts(&s), ["Ours."]);
+    // A service's texts leave a part out: it's checked on its own.
+    assert_eq!(t.texts(false).len(), 2);
+    let part = Template::part_texts("prayers-of-the-people").unwrap();
+    assert!(part.iter().any(|(_, t)| t == "Deacon or other leader"));
+    assert!(part.iter().any(|(_, t)| t == "Form VI"));
+
+    let e = error("title \"T\"\ninclude \"nothing\"\n");
+    assert!(e.message.contains("no such part `nothing`"), "{e}");
+    let e = error("title \"T\"\ninclude \"prayers-of-the-people\"\n");
+    assert!(
+        e.message.contains("in the part `prayers-of-the-people`"),
+        "{e}"
+    );
+    let e = error("title \"T\"\nchoose p {\n    include \"prayers-of-the-people\" when=lent\n}\n");
+    assert!(e.message.contains("no property `when`"), "{e}");
 }

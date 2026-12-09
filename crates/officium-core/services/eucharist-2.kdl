@@ -207,6 +207,10 @@ rubric "The welfare of the world"
 rubric "The concerns of the local community"
 rubric "Those who suffer and those in any trouble"
 rubric "The departed (with commemoration of a saint when appropriate)"
+// "See the forms beginning on page 383."
+choose prayers label="The Prayers of the People" {
+    include "prayers-of-the-people"
+}
 
 // "If there is no celebration of the Communion, or if a priest is not
 // available, the service is concluded as directed on page 406": a priest

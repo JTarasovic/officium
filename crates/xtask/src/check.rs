@@ -25,6 +25,9 @@ struct Corpus {
     /// Whether what's in italics counts: not among the collects, where it's
     /// directions and the proper prefaces.
     italics: bool,
+    /// Whether the witnesses number the texts, on lines of their own, as
+    /// ours don't: the collects at the Prayers of the People.
+    numbered: bool,
     wikisource: std::ops::RangeInclusive<u32>,
     bcponline: &'static [&'static str],
     /// Where in the witnesses' pages the text is: from the line with the
@@ -89,6 +92,7 @@ fn psalter() -> Corpus {
         breaks: true,
         speakers: false,
         italics: true,
+        numbered: false,
         wikisource: 585..=808,
         bcponline: &["Psalter/the_psalter.html"],
         spans: vec![(
@@ -144,6 +148,7 @@ fn canticles(
         breaks: true,
         speakers: false,
         italics: true,
+        numbered: false,
         wikisource,
         bcponline,
         spans: vec![(all[0].title.clone(), last.first[0].clone())],
@@ -179,6 +184,7 @@ fn collects(language: Language) -> Corpus {
         breaks: false,
         speakers: false,
         italics: false,
+        numbered: false,
         wikisource,
         bcponline,
         spans: vec![(
@@ -214,7 +220,25 @@ fn service_as_printed(
 ) -> Corpus {
     use officium_core::service::Template;
     let t = Template::parse(template).expect("the template parses");
-    let texts = t.texts(subheadings);
+    Corpus {
+        name,
+        ours: in_order(&t.texts(subheadings), last),
+        breaks: false,
+        speakers: true,
+        italics: false,
+        numbered: false,
+        wikisource,
+        bcponline,
+        spans: spans
+            .iter()
+            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .collect(),
+    }
+}
+
+/// Texts in the book's order: those at `last` (each "Label: Option", as
+/// `texts` has them, beginning so) follow the rest, in that order.
+fn in_order(texts: &[(String, String)], last: &[&str]) -> Stream {
     let group = |at: &str| last.iter().position(|l| at.starts_with(l));
     let mut s = Stream::default();
     for (at, text) in texts.iter().filter(|(at, _)| group(at).is_none()) {
@@ -225,18 +249,37 @@ fn service_as_printed(
             s.push(text, at);
         }
     }
+    s
+}
+
+/// The Prayers of the People, Forms I–VI, and the Collect at the Prayers
+/// (`services/parts/`), their rubrics with them: the people's responses are
+/// in italics, as the rubrics are.
+fn prayers_of_the_people() -> Corpus {
+    let texts = officium_core::service::Template::part_texts("prayers-of-the-people")
+        .expect("the part parses");
     Corpus {
-        name,
-        ours: s,
+        name: "prayers of the people",
+        ours: in_order(
+            &texts,
+            // Form VI's absolution, which the book prints with the
+            // Confession (p. 360), last.
+            &["The concluding Collect:", "officiant:"],
+        ),
         breaks: false,
-        speakers: true,
-        italics: false,
-        wikisource,
-        bcponline,
-        spans: spans
-            .iter()
-            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
-            .collect(),
+        speakers: false,
+        italics: true,
+        numbered: true,
+        wikisource: 383..=395,
+        bcponline: &["HE/pop.html"],
+        // Without the directions for the collect, which the choice gives.
+        spans: vec![
+            ("Form I".into(), "a suitable Collect.".into()),
+            (
+                "Lord, hear the prayers".into(),
+                "and reigns for ever and ever".into(),
+            ),
+        ],
     }
 }
 
@@ -389,6 +432,13 @@ fn furniture(l: &Line) -> bool {
     book.iter().any(|b| b == t)
         || t.ends_with("Day: Morning Prayer")
         || t.ends_with("Day: Evening Prayer")
+}
+
+/// A number alone on its line: a text's number in a list of them.
+fn numbering(l: &Line) -> bool {
+    let t = l.text.replace([ITALIC, ROMAN], "");
+    let t = t.trim();
+    !t.is_empty() && t.chars().all(|c| c.is_ascii_digit())
 }
 
 /// The lines without the names of who says them: a line of its own
@@ -554,7 +604,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 12] {
+fn corpora() -> [Corpus; 13] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -568,6 +618,7 @@ fn corpora() -> [Corpus; 12] {
         evening_prayer(),
         compline(),
         eucharist_2(),
+        prayers_of_the_people(),
     ]
 }
 
@@ -645,7 +696,10 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
                 from += next;
             }
             let lines = cropped;
-            let mut lines: Vec<Line> = lines.into_iter().filter(|l| !furniture(l)).collect();
+            let mut lines: Vec<Line> = lines
+                .into_iter()
+                .filter(|l| !furniture(l) && !(c.numbered && numbering(l)))
+                .collect();
             if c.speakers {
                 lines = without_speakers(lines);
             }
