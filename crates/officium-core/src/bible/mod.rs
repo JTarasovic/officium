@@ -238,16 +238,84 @@ pub fn cite(lectionary: &str) -> Option<Citation> {
             if !rest.starts_with([' ', '(']) {
                 return None;
             }
-            Some(Citation {
-                full: format!("{}{rest}", b.name),
-                from: b.from.to_owned(),
-                passage: passage::spans(rest, ONE_CHAPTER.contains(&b.code)).map(|spans| Passage {
-                    book: b.code,
-                    spans,
-                }),
-            })
+            Some(citation(b, rest))
         })
     })
+}
+
+/// Other names a user may give a book, beside its own and the
+/// lectionary's abbreviations.
+const ALSO: &[(&str, &str)] = &[
+    ("SNG", "Song of Solomon"),
+    ("WIS", "Wisdom of Solomon"),
+    ("SIR", "Sirach"),
+    ("REV", "Revelations"),
+];
+
+/// Reads a citation as a user types it: the book by its name or the
+/// lectionary's abbreviation, in any case, with or without a full stop,
+/// a numbered book's number in figures, Roman or words ("isaiah 40:1-11",
+/// "1 Cor. 13:1–13", "Second Kings 2:1-12"); or `None` for a book it
+/// doesn't know.
+pub fn cite_typed(typed: &str) -> Option<Citation> {
+    let s = typed.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut s = s.to_lowercase();
+    for (word, n) in [
+        ("first ", "1 "),
+        ("second ", "2 "),
+        ("third ", "3 "),
+        ("1st ", "1 "),
+        ("2nd ", "2 "),
+        ("3rd ", "3 "),
+        ("iii ", "3 "),
+        ("ii ", "2 "),
+        ("i ", "1 "),
+    ] {
+        if let Some(rest) = s.strip_prefix(word) {
+            s = format!("{n}{rest}");
+            break;
+        }
+    }
+    let names = |b: &'static Book| {
+        let also = ALSO
+            .iter()
+            .filter(move |(c, _)| *c == b.code)
+            .map(|(_, n)| *n);
+        b.abbrevs.iter().copied().chain([b.name]).chain(also)
+    };
+    let (book, rest) = BOOKS
+        .iter()
+        .flat_map(|b| names(b).map(move |n| (b, n)))
+        .filter_map(|(b, n)| {
+            let rest = s.strip_prefix(&n.to_lowercase())?;
+            let rest = rest.strip_prefix('.').unwrap_or(rest);
+            // The name is the whole of the first words: "John" isn't "Jonah".
+            (rest.is_empty() || rest.starts_with([' ', '(']) || rest.starts_with(char::is_numeric))
+                .then_some((b, rest))
+        })
+        // The longest: "Song of Solomon", not "Song".
+        .min_by_key(|(_, rest)| rest.len())?;
+    let rest = format!(" {}", rest.trim().replace('-', "–"));
+    Some(citation(book, &rest))
+}
+
+/// A citation of `b`, `rest` its chapters and verses as cited.
+fn citation(b: &Book, rest: &str) -> Citation {
+    Citation {
+        full: format!("{}{rest}", b.name),
+        from: b.from.to_owned(),
+        passage: passage::spans(rest, ONE_CHAPTER.contains(&b.code)).map(|spans| Passage {
+            book: b.code,
+            spans,
+        }),
+    }
+}
+
+impl Citation {
+    /// The evangelist a Gospel is according to: `"Luke"`.
+    pub fn evangelist(&self) -> Option<&str> {
+        self.from.strip_prefix("the Gospel according to ")
+    }
 }
 
 /// A translation a lesson's text can come from.
@@ -374,6 +442,51 @@ mod tests {
         );
         assert_eq!(cite("Jonah 3:1–4:11").unwrap().full, "Jonah 3:1–4:11");
         assert!(cite("Tobit 1:1").is_none());
+    }
+
+    #[test]
+    fn citations_as_typed() {
+        let full = |s| cite_typed(s).map(|c| c.full);
+        assert_eq!(full("isaiah 40:1-11").as_deref(), Some("Isaiah 40:1–11"));
+        assert_eq!(full("  Isa.  40:1–11 ").as_deref(), Some("Isaiah 40:1–11"));
+        assert_eq!(
+            full("1 Cor. 13:1-13").as_deref(),
+            Some("1 Corinthians 13:1–13")
+        );
+        assert_eq!(
+            full("Second Kings 2:1-12").as_deref(),
+            Some("2 Kings 2:1–12")
+        );
+        assert_eq!(full("II Kings 2:1-12").as_deref(), Some("2 Kings 2:1–12"));
+        assert_eq!(full("1 John 4:7-21").as_deref(), Some("1 John 4:7–21"));
+        assert_eq!(full("Jonah 3:1-5").as_deref(), Some("Jonah 3:1–5"));
+        assert_eq!(
+            full("Song of Solomon 2:8-13").as_deref(),
+            Some("Song of Songs 2:8–13")
+        );
+        assert_eq!(
+            full("Sirach 10:12-18").as_deref(),
+            Some("Ecclesiasticus 10:12–18")
+        );
+        assert_eq!(
+            full("Luke (1:1-4); 3:1-14").as_deref(),
+            Some("Luke (1:1–4); 3:1–14")
+        );
+        assert_eq!(
+            full("Philippians 2:5-11").as_deref(),
+            Some("Philippians 2:5–11")
+        );
+        assert_eq!(full("Philemon 1-21").as_deref(), Some("Philemon 1–21"));
+        assert!(cite_typed("Hezekiah 1:1").is_none());
+        assert!(cite_typed("Johnny 1:1").is_none());
+        let p = cite_typed("john 3:16-21").unwrap();
+        assert_eq!(p.evangelist(), Some("John"));
+        assert_eq!(p.passage.unwrap().book, "JHN");
+        assert_eq!(cite_typed("1 John 1:1").unwrap().evangelist(), None);
+        assert_eq!(
+            cite_typed("Phlm 1-21").unwrap().passage.unwrap().book,
+            "PHM"
+        );
     }
 
     #[test]

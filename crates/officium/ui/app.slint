@@ -13,6 +13,13 @@ export struct ChoiceRow {
     index: int,
 }
 
+/// A reading the user types in, and its citation as typed.
+export struct ReadingRow {
+    name: string,
+    label: string,
+    citation: string,
+}
+
 /// A place where a hymn may be sung, and the hymn chosen for it.
 export struct HymnRow {
     name: string,
@@ -66,12 +73,14 @@ export component AppWindow inherits Window {
     in-out property <int> officiant;
     in-out property <int> lessons;
     in property <[ChoiceRow]> choices;
+    in property <[ReadingRow]> readings;
     in property <[HymnRow]> hymns;
     in-out property <string> sermon;
     callback service-changed(int);
     callback officiant-changed(int);
     callback lessons-changed(int);
     callback choice-changed(string, string);
+    callback reading-edited(string, string);
     callback hymn-edited(string, string, string);
     callback sermon-edited(string);
 
@@ -373,6 +382,22 @@ export component AppWindow inherits Window {
                                         current-index: c.index;
                                         selected => { root.choice-changed(c.name, c.ids[self.current-index]); }
                                         accessible-label: c.label;
+                                    }
+                                }
+                            }
+                        }
+                        if root.readings.length > 0: GroupBox {
+                            title: "Readings";
+                            VerticalBox {
+                                padding: 0;
+                                for r in root.readings: VerticalLayout {
+                                    spacing: 2px;
+                                    Label { text: r.label; }
+                                    LineEdit {
+                                        text: r.citation;
+                                        placeholder-text: r.name == "psalm" ? "Psalm 23, or 119:1–8" : "Isaiah 40:1–11";
+                                        accessible-label: r.label;
+                                        edited(t) => { root.reading-edited(r.name, t); }
                                     }
                                 }
                             }

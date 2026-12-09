@@ -188,6 +188,40 @@ fn text_is_escaped() {
     );
 }
 
+/// A Gospel, announced, with the people's response.
+fn a_gospel() -> serde_json::Value {
+    let mut service = sample::service("letter");
+    service["blocks"] = serde_json::json!([{
+        "kind": "lesson",
+        "title": "The Gospel",
+        "cite": "John 11:35",
+        "announce": "The Holy Gospel of our Lord Jesus Christ according to John.",
+        "response": "Glory to you, Lord Christ.",
+        "text": [{ "poetry": false, "lines": ["Jesus wept."] }]
+    }]);
+    service
+}
+
+#[test]
+fn the_peoples_response_after_an_announcement_is_theirs() {
+    let parts = parts(&docx(&a_gospel()).unwrap());
+    let doc = roxmltree::Document::parse(part(&parts, "word/document.xml")).unwrap();
+    let run = doc
+        .descendants()
+        .filter(|n| n.has_tag_name((W_NS, "r")))
+        .find(|r| {
+            r.descendants()
+                .any(|n| n.text() == Some("Glory to you, Lord Christ."))
+        })
+        .expect("the response");
+    let style = run
+        .descendants()
+        .find(|n| n.has_tag_name((W_NS, "rStyle")))
+        .map(|n| attr(n, "val"));
+    assert_eq!(style.as_deref(), Some(PEOPLE));
+    crate::Typeset::office(&a_gospel()).expect("and it typesets");
+}
+
 #[test]
 fn an_unknown_paper_is_an_error() {
     let mut service = sample::service("letter");

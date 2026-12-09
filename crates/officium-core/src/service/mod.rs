@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::bible::Paragraph;
 
 pub use tags::{Tags, holy_day_tag, is_known as is_known_tag, known as known_tags, of as tags_of};
-pub use template::{Error, Office, Reading, Role, Slot, Template};
+pub use template::{Error, Lection, Office, Reading, Role, Slot, Template};
 
 use template::{Cond, Node};
 
@@ -55,6 +55,7 @@ pub enum Block {
         verses: Vec<Verse>,
     },
     /// A lesson: `text` is empty when only its citation is printed.
+    /// `response`: what the people say after `announce`, in bold.
     /// `acknowledgment`: what's said of its translation, among the
     /// service's acknowledgments; `fums`: its text's FUMS tokens;
     /// `passed`: the translations passed over for it, and why ("CEV: the
@@ -63,6 +64,8 @@ pub enum Block {
         title: String,
         cite: String,
         announce: String,
+        #[serde(skip_serializing_if = "Option::is_none", default)]
+        response: Option<String>,
         text: Vec<Paragraph>,
         #[serde(skip)]
         acknowledgment: Option<String>,
@@ -221,6 +224,8 @@ pub struct Service {
     /// The places it met where a hymn may be sung, in order: each one's
     /// name and label.
     pub hymns: Vec<(String, String)>,
+    /// The readings it met that the user types in, in order.
+    pub readings: Vec<Lection>,
 }
 
 impl Service {
@@ -343,7 +348,15 @@ impl Template {
                         }
                         *at = outer;
                     }
-                    Node::Slot(_, _, then) => walk(then, at, seen, out),
+                    Node::Slot(slot, _, then) => {
+                        if let Slot::Reading {
+                            response: Some(r), ..
+                        } = slot
+                        {
+                            out.push((at.clone(), r.clone()));
+                        }
+                        walk(then, at, seen, out)
+                    }
                 }
             }
         }
@@ -364,6 +377,7 @@ impl Template {
                 blocks: Vec::new(),
                 choices: Vec::new(),
                 hymns: Vec::new(),
+                readings: Vec::new(),
             },
         };
         b.nodes(&self.body);
@@ -400,6 +414,11 @@ impl Builder<'_> {
                     && !self.out.hymns.iter().any(|(n, _)| n == name)
                 {
                     self.out.hymns.push((name.clone(), label.clone()));
+                }
+                if let Slot::Reading { which, .. } = s
+                    && !self.out.readings.contains(which)
+                {
+                    self.out.readings.push(*which);
                 }
                 let chosen: Choices = self
                     .out

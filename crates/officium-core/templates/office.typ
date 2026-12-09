@@ -103,7 +103,9 @@
     text(weight: "bold", l.title)
     if l.cite != "" { h(1em); text(style: "italic", l.cite) }
   })
-  if l.announce != "" { block(sticky: l.text.len() > 0, l.announce) }
+  let response = l.at("response", default: none)
+  if l.announce != "" { block(sticky: l.text.len() > 0 or response != none, l.announce) }
+  if response != none { block(sticky: l.text.len() > 0, text(weight: "bold", response)) }
   for p in l.text {
     if p.poetry {
       block(above: 0.6em, below: 0.6em, {

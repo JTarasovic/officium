@@ -251,6 +251,7 @@ impl Body {
                 title,
                 cite,
                 announce,
+                response,
                 text,
                 ..
             } => {
@@ -262,7 +263,11 @@ impl Body {
                     }
                 });
                 if !announce.is_empty() {
-                    self.p(ANNOUNCEMENT, !text.is_empty(), |o| run(o, announce, None));
+                    let keep = !text.is_empty() || response.is_some();
+                    self.p(ANNOUNCEMENT, keep, |o| run(o, announce, None));
+                }
+                if let Some(r) = response {
+                    self.p(ANNOUNCEMENT, !text.is_empty(), |o| run(o, r, Some(PEOPLE)));
                 }
                 self.lesson(text);
             }

@@ -73,6 +73,7 @@ The title is optional. `people=#true` sets the whole canticle in bold (the Glori
 | `collect` / `collect traditional` | The collect of the day, contemporary (BCP pp. 211–246) or traditional (pp. 159–210) |
 | `hymn <name> label="…"` | A hymn, if one is chosen at this point: number and title |
 | `sermon` | The sermon, if there is one |
+| `reading first` / `reading psalm` / `reading second` / `reading gospel` | A reading of the Eucharist's, as the user cited it (below) |
 
 A slot with nothing to fill it is left out. What's written inside a slot follows it only when it's filled: the people's response after a lesson, and the canticle after it.
 
@@ -83,6 +84,17 @@ lesson first {
         people "Thanks be to God."
     }
     canticle 9
+}
+```
+
+**The Eucharist's readings** are typed in by the user, a citation each, as a parish has them from its lectionary: the book by its name or abbreviation ("Isaiah 40:1-11", "1 Cor. 13:1–13"), the psalm from the Prayer Book's Psalter ("Psalm 23", "119:1–8", "42; 43"). A reading is read from the user's translations, like the office's lessons. The Gospel is announced as the rite has it, "The Holy Gospel of our Lord Jesus Christ according to John.", and `response` is what the people say then. A citation officium can't read is printed as typed, without its text.
+
+```kdl
+reading gospel response="Glory to you, Lord Christ." {
+    versicles {
+        deacon "The Gospel of the Lord."
+        people "Praise to you, Lord Christ."
+    }
 }
 ```
 

@@ -424,13 +424,50 @@ pub fn cited_psalm(cited: &str) -> Vec<Block> {
 
 /// `"1–7(8–14)31–38"`: every range, those in parentheses too.
 fn verse_ranges(s: &str) -> Vec<std::ops::RangeInclusive<u32>> {
+    // A half verse ("37b") is the whole verse: the Psalter's are whole.
+    let n = |s: &str| s.trim().trim_end_matches(['a', 'b']).parse().ok();
     s.split(['(', ')', ','])
         .filter_map(|r| {
             let r = r.trim();
             let (a, b) = r.split_once(['–', '-']).unwrap_or((r, r));
-            Some(a.trim().parse().ok()?..=b.trim().parse().ok()?)
+            Some(n(a)?..=n(b)?)
         })
         .collect()
+}
+
+/// The psalms a user typed, each as `cited_psalm` takes it: "Psalm 23",
+/// "Ps. 119:1-8", "Psalms 42; 43", "42 and 43", "Psalm 22:1-11 (12-21)";
+/// or `None` if any of them can't be read.
+pub fn typed_psalms(typed: &str) -> Option<Vec<String>> {
+    let lower = typed.trim().to_lowercase();
+    let rest = ["psalms", "psalm", "pss", "ps"]
+        .iter()
+        .find_map(|p| lower.strip_prefix(p))
+        .unwrap_or(&lower);
+    let rest = rest.strip_prefix('.').unwrap_or(rest);
+    let mut out = Vec::new();
+    for part in rest.split(';').flat_map(|p| p.split(" and ")) {
+        let part: String = part.split_whitespace().collect();
+        // With no verses, a comma lists psalms: "42, 43".
+        let psalms: Vec<&str> = if part.contains(':') {
+            vec![part.as_str()]
+        } else {
+            part.split(',').collect()
+        };
+        for p in psalms {
+            let p = p.replace('-', "–");
+            let (n, verses) = match p.split_once(':') {
+                Some((n, v)) => (n, Some(v)),
+                None => (p.as_str(), None),
+            };
+            n.parse().ok().and_then(psalm)?;
+            if verses.is_some_and(|v| verse_ranges(v).is_empty()) {
+                return None;
+            }
+            out.push(p.clone());
+        }
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 #[cfg(test)]
@@ -448,6 +485,36 @@ mod tests {
         // Psalm 119:1–24: three of its parts.
         assert_eq!(cited_psalm("119:1–24").len(), 3);
         assert_eq!(cited_psalm("[100]").len(), 1);
+        // A half verse is the whole verse.
+        let Block::Psalm { verses, .. } = &cited_psalm("104:25–35,37b")[0] else {
+            panic!()
+        };
+        assert_eq!(verses.len(), 12);
+    }
+
+    #[test]
+    fn psalms_as_typed() {
+        let typed = |s| typed_psalms(s);
+        assert_eq!(typed("Psalm 23"), Some(vec!["23".into()]));
+        assert_eq!(typed(" ps. 119:1-8 "), Some(vec!["119:1–8".into()]));
+        assert_eq!(typed("Psalms 42; 43"), Some(vec!["42".into(), "43".into()]));
+        assert_eq!(typed("42, 43"), Some(vec!["42".into(), "43".into()]));
+        assert_eq!(
+            typed("Psalm 42 and 43"),
+            Some(vec!["42".into(), "43".into()])
+        );
+        assert_eq!(
+            typed("Psalm 22:1-11 (12-21)"),
+            Some(vec!["22:1–11(12–21)".into()])
+        );
+        assert_eq!(
+            typed("Psalm 104:25-35, 37b"),
+            Some(vec!["104:25–35,37b".into()])
+        );
+        assert_eq!(typed("Psalm 151"), None);
+        assert_eq!(typed("Psalm twenty-three"), None);
+        assert_eq!(typed("Psalm 23:x"), None);
+        assert_eq!(typed(""), None);
     }
 
     #[test]

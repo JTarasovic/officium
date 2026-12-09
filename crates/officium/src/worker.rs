@@ -9,12 +9,12 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use officium_core::bible::api::{Fums, Http};
 use officium_core::bible::{self, Chain};
 use officium_core::order::Order;
-use officium_core::service::Service;
+use officium_core::service::{Lection, Service};
 use officium_core::{Typeset, docx};
 use slint::{Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel, Weak};
 
 use crate::strings;
-use crate::ui::{AppWindow, ChoiceRow, HymnRow};
+use crate::ui::{AppWindow, ChoiceRow, HymnRow, ReadingRow};
 
 /// The pixels per point a page is drawn at until the room it's shown in is known.
 const SCALE: f32 = 2.0;
@@ -185,6 +185,20 @@ fn lessons_note(job: &Job, service: &Service) -> String {
     if !passed.is_empty() {
         notes.push(format!("Some lessons fell back: {}.", passed.join("; ")));
     }
+    let unread: Vec<String> = job
+        .order
+        .unread()
+        .into_iter()
+        .filter(|(l, _)| service.readings.contains(l))
+        .map(|(_, typed)| format!("“{typed}”"))
+        .collect();
+    if !unread.is_empty() {
+        notes.push(format!(
+            "Only the citation is printed for {}: officium can't read {}.",
+            unread.join(", "),
+            if unread.len() == 1 { "it" } else { "them" }
+        ));
+    }
     notes.join(" ")
 }
 
@@ -288,6 +302,7 @@ fn show(
         .iter()
         .map(|(name, label)| (name.clone(), hymn_place(name, label)))
         .collect();
+    let readings: Vec<Lection> = service.readings.clone();
     let order = job.order.clone();
     let _ = ui.upgrade_in_event_loop(move |ui| {
         ui.set_busy(false);
@@ -320,6 +335,24 @@ fn show(
                 })
                 .collect();
             ui.set_choices(ModelRc::new(VecModel::from(rows)));
+        }
+
+        let current = ui.get_readings();
+        let same = current.row_count() == readings.len()
+            && current
+                .iter()
+                .zip(&readings)
+                .all(|(r, l)| r.name == l.name());
+        if !same {
+            let rows: Vec<ReadingRow> = readings
+                .iter()
+                .map(|l| ReadingRow {
+                    name: l.name().into(),
+                    label: l.title().into(),
+                    citation: order.readings.get(l).cloned().unwrap_or_default().into(),
+                })
+                .collect();
+            ui.set_readings(ModelRc::new(VecModel::from(rows)));
         }
 
         let current = ui.get_hymns();
