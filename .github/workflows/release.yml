@@ -126,7 +126,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist/officium
-          cp "$BIN" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/officium/
+          cp "$BIN" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt packaging/linux/officium.desktop dist/officium/
+          for s in 256 512; do
+            mkdir -p "dist/officium/icons/hicolor/${s}x${s}/apps"
+            cp "packaging/icons/officium-$s.png" "dist/officium/icons/hicolor/${s}x${s}/apps/officium.png"
+          done
           echo "--- NEEDED"; objdump -p "$BIN" | grep NEEDED
           echo "--- glibc floor"; objdump -T "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
           cd dist && tar -czf "officium-${{ steps.version.outputs.version }}-linux-x64.tar.gz" officium
@@ -168,11 +172,12 @@ jobs:
       - name: Package
         run: |
           app=dist/officium.app/Contents
-          mkdir -p "$app/MacOS"
+          mkdir -p "$app/MacOS" "$app/Resources"
           lipo -create -output "$app/MacOS/officium" \
             parts/officium-aarch64-apple-darwin \
             parts/officium-x86_64-apple-darwin
           chmod +x "$app/MacOS/officium"
+          cp packaging/icons/officium.icns "$app/Resources/"
           sed "s/@VERSION@/${{ steps.version.outputs.version }}/g" packaging/macos/Info.plist > "$app/Info.plist"
           # Ad-hoc signature: required for arm64; not a Developer ID.
           codesign --force --sign - dist/officium.app

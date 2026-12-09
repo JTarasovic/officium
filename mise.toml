@@ -1,5 +1,6 @@
 [tools]
 "github:EmbarkStudios/cargo-about" = "0.9.3"
+"github:linebender/resvg" = "0.51.0"
 rust = { version = "1.100.1", components = "clippy,rustfmt" }
 
 [tasks.fmt]
@@ -25,6 +26,10 @@ run = "cargo test --workspace --locked"
 [tasks.notices]
 description = "THIRD-PARTY-NOTICES.txt against Cargo.lock; fails on a license not in about.toml"
 run = "cargo xtask notices --check"
+
+[tasks.icons]
+description = "The app's icons in packaging/icons/, from its SVGs"
+run = "cargo xtask icons"
 
 [tasks.check]
 description = "Everything CI runs"

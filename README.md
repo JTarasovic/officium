@@ -10,7 +10,7 @@ Download the archive for your system from [Releases](https://github.com/JTarasov
 
 - **Windows:** SmartScreen says "Windows protected your PC": choose **More info**, then **Run anyway**.
 - **macOS:** move `officium.app` to Applications and open it. macOS says it can't verify the app: choose **Done**, then in **System Settings › Privacy & Security** choose **Open Anyway** by the message about officium, and confirm.
-- **Linux:** run `officium` from the unpacked folder. It needs fontconfig, which desktop systems have.
+- **Linux:** run `officium` from the unpacked folder. It needs fontconfig, which desktop systems have. To add it to the app menu, from that folder: `cp officium ~/.local/bin/ && cp -r icons ~/.local/share/ && cp officium.desktop ~/.local/share/applications/`.
 
 ## License
 

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- officium: an open book with a ribbon marker. The tile is macOS's
+       824-unit rounded square, 100 in from each edge; the drawing keeps to a
+       32-unit grid, so its edges fall on whole pixels at 32 px. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2a2a"/>
+      <stop offset="1" stop-color="#1a1a1a"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+  <!-- a lighter edge, so the tile holds its shape on a dark background -->
+  <rect x="112" y="112" width="800" height="800" rx="173" fill="none" stroke="#4a4a4a" stroke-width="24"/>
+  <!-- the page block, under the open pages -->
+  <path d="M192 320Q352 304 512 384Q672 304 832 320L832 736Q672 720 512 800Q352 720 192 736Z" fill="#cfc5b0"/>
+  <!-- the left page, the right page -->
+  <path d="M192 288Q352 272 512 352L512 768Q352 688 192 704Z" fill="#f7f3ea"/>
+  <path d="M832 288Q672 272 512 352L512 768Q672 688 832 704Z" fill="#e9e2d3"/>
+  <!-- the ribbon, in the rubric red -->
+  <path d="M576 324L640 303L640 864L608 832L576 864Z" fill="#9b1c1c"/>
+</svg>

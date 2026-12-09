@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=officium
+Comment=Episcopal services for a given day, from the Book of Common Prayer (1979)
+Exec=officium
+Icon=officium
+Terminal=false
+Categories=Office;
+StartupWMClass=officium
