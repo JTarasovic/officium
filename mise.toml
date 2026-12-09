@@ -3,6 +3,15 @@
 "github:linebender/resvg" = "0.51.0"
 rust = { version = "1.100.1", components = "clippy,rustfmt" }
 
+# `mise run` alone runs `default`.
+[tasks.default]
+description = "Run the app (mise run app)"
+depends = ["app"]
+
+[tasks.app]
+description = "Run the app"
+run = "cargo run -p officium"
+
 [tasks.fmt]
 description = "Format the code"
 run = "cargo fmt --all"
