@@ -1,0 +1,56 @@
+// The Decalogue: Traditional, BCP 1979 pp. 317–318: said in the Holy
+// Eucharist, Rite One, after the Collect for Purity, and in its Penitential
+// Order. The text is checked against the printed book (`cargo xtask check`,
+// crates/officium-core/data/bcp/README.md). The format: docs/services.md.
+
+text "God spake these words, and said:"
+text "I am the Lord thy God who brought thee out of the land of Egypt, out of the house of bondage. Thou shalt have none other gods but me."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Thou shalt not make to thyself any graven image, nor the likeness of any thing that is in heaven above, or in the earth beneath, or in the water under the earth; thou shalt not bow down to them, nor worship them."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Thou shalt not take the Name of the Lord thy God in vain."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Remember that thou keep holy the Sabbath day."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Honor thy father and thy mother."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Thou shalt do no murder."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Thou shalt not commit adultery."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Thou shalt not steal."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Thou shalt not bear false witness against thy neighbor."
+people """
+    Lord, have mercy upon us,
+    and incline our hearts to keep this law.
+    """
+text "Thou shalt not covet."
+people """
+    Lord, have mercy upon us,
+    and write all these thy laws in our hearts, we beseech thee.
+    """

@@ -1,0 +1,833 @@
+// The Holy Eucharist: Rite One, BCP 1979 pp. 323–349, in the book's order:
+// the Offertory Sentences (pp. 343–344) at the Offertory and the Proper
+// Prefaces (pp. 344–349) in Prayers I and II. The text is checked against the
+// printed book with the Prayer Book's others (`cargo xtask check`,
+// crates/officium-core/data/bcp/README.md). The format: docs/services.md.
+
+title "The Holy Eucharist: Rite One"
+
+// A Penitential Order (pp. 319–321), "for use at the beginning of the
+// Liturgy": in Lent by a common custom, not a rubric.
+choose beginning label="The service begins with" {
+    option word label="The Word of God" {
+        heading "The Word of God"
+    }
+    option penitential label="A Penitential Order" when=lent {
+        heading "A Penitential Order"
+    }
+}
+hymn opening label="A hymn, psalm, or anthem may be sung"
+
+rubric "The people standing, the Celebrant may say"
+choose acclamation label="Opening acclamation" {
+    option blessed label="Blessed be God: Father, Son, and Holy Spirit" {
+        versicles {
+            celebrant "Blessed be God: Father, Son, and Holy Spirit."
+            people "And blessed be his kingdom, now and for ever. Amen."
+        }
+    }
+    // "In place of the above, from Easter Day through the Day of Pentecost".
+    option easter label="Alleluia. Christ is risen." when=easter {
+        versicles {
+            celebrant "Alleluia. Christ is risen."
+            people "The Lord is risen indeed. Alleluia."
+        }
+    }
+    // "In Lent and on other penitential occasions".
+    option lent label="Bless the Lord who forgiveth all our sins" when=lent {
+        versicles {
+            celebrant "Bless the Lord who forgiveth all our sins."
+            people "His mercy endureth for ever."
+        }
+    }
+}
+
+include "penitential-order-1" when="beginning=penitential"
+
+rubric "The Celebrant says" unless="beginning=penitential"
+text "Almighty God, unto whom all hearts are open, all desires known, and from whom no secrets are hid: Cleanse the thoughts of our hearts by the inspiration of thy Holy Spirit, that we may perfectly love thee, and worthily magnify thy holy Name; through Christ our Lord. Amen." unless="beginning=penitential"
+
+// "Then the Ten Commandments (page 317) may be said, or the following".
+choose law label="The Law" unless="beginning=penitential" {
+    option summary label="The Summary of the Law" {
+        text "Hear what our Lord Jesus Christ saith:"
+        text "Thou shalt love the Lord thy God with all thy heart, and with all thy soul, and with all thy mind. This is the first and great commandment. And the second is like unto it: Thou shalt love thy neighbor as thyself. On these two commandments hang all the Law and the Prophets."
+    }
+    option decalogue label="The Ten Commandments" {
+        include "decalogue-1"
+    }
+    option none label="Neither"
+}
+
+// "When this Order is used at the beginning of the Liturgy, the service
+// continues with the Kyrie eleison, the Trisagion, or the Gloria in
+// excelsis" (p. 321).
+heading "The Word of God" when="beginning=penitential"
+
+// "Here is sung or said": the Kyrie, or the Trisagion. The book sets the
+// people's lines in italics.
+choose kyrie label="Kyrie" {
+    option lord label="Lord, have mercy upon us" {
+        versicles {
+            celebrant "Lord, have mercy upon us."
+            people "Christ, have mercy upon us."
+            celebrant "Lord, have mercy upon us."
+        }
+    }
+    option kyrie-eleison label="Kyrie eleison" {
+        versicles {
+            celebrant "Kyrie eleison."
+            people "Christe eleison."
+            celebrant "Kyrie eleison."
+        }
+    }
+    option trisagion label="Holy God (the Trisagion)" {
+        text """
+            Holy God,
+            Holy and Mighty,
+            Holy Immortal One,
+            """
+        people "Have mercy upon us."
+    }
+    // The Gloria "in place of, the preceding".
+    option none label="None: the song of praise in its place"
+}
+
+// "When appointed, the following hymn or some other song of praise is sung
+// or said, in addition to, or in place of, the preceding, all standing". As
+// in Rite Two (p. 406): the Gloria from Christmas Day through the Epiphany,
+// on the Sundays of Easter, all the days of Easter Week, Ascension Day, the
+// other Sundays and the Major Feasts, but not the Sundays of Advent or Lent;
+// none on other days, so it comes first.
+choose song label="Song of praise" {
+    option none label="None"
+    option gloria label="Glory be to God on high (Gloria in excelsis)" when="christmas the-epiphany easter-week ascension-day sunday major-feast" unless="advent+sunday lent+sunday" {
+        rubric "All standing"
+        canticle people=#true """
+            Glory be to God on high,
+                and on earth peace, good will towards men.
+
+            We praise thee, we bless thee,
+                we worship thee,
+                we glorify thee,
+                we give thanks to thee for thy great glory,
+            O Lord God, heavenly King, God the Father Almighty.
+
+            O Lord, the only-begotten Son, Jesus Christ;
+            O Lord God, Lamb of God, Son of the Father,
+                that takest away the sins of the world,
+                have mercy upon us.
+            Thou that takest away the sins of the world,
+                receive our prayer.
+            Thou that sittest at the right hand of God the Father,
+                have mercy upon us.
+
+            For thou only art holy;
+            thou only art the Lord;
+            thou only, O Christ,
+                with the Holy Ghost,
+                art most high in the glory of God the Father. Amen.
+            """
+    }
+    option hymn label="Some other song of praise" {
+        hymn song label="A song of praise is sung"
+    }
+}
+
+subheading "The Collect of the Day"
+rubric "The Celebrant says to the people"
+versicles {
+    celebrant "The Lord be with you."
+    people "And with thy spirit."
+    celebrant "Let us pray."
+}
+collect traditional
+
+subheading "The Lessons"
+rubric "The people sit. One or two Lessons, as appointed, are read."
+
+// The ending after each Reading, and the silence; the Psalm, hymn, or
+// anthem that "may follow each Reading".
+reading first {
+    choose ending label="After each Reading" {
+        option word label="The Word of the Lord" {
+            versicles {
+                reader "The Word of the Lord."
+                people "Thanks be to God."
+            }
+        }
+        option here-endeth label="Here endeth the Reading" {
+            text "Here endeth the Reading."
+        }
+        option epistle label="Here endeth the Epistle" {
+            text "Here endeth the Epistle."
+        }
+        option none label="Nothing"
+    }
+    rubric "Silence may follow."
+}
+reading psalm
+reading second {
+    choose ending
+    rubric "Silence may follow."
+}
+hymn sequence label="A hymn or anthem may follow the Reading"
+
+reading gospel response="Glory be to thee, O Lord." {
+    rubric "After the Gospel, the Reader says"
+    versicles {
+        reader "The Gospel of the Lord."
+        people "Praise be to thee, O Christ."
+    }
+}
+
+subheading "The Sermon"
+sermon
+
+// "On Sundays and other Major Feasts there follows, all standing": the
+// Creed as the book prints it in this rite, the contemporary text first. On
+// other days, none: the weekdays' default.
+choose creed label="The Nicene Creed" {
+    option contemporary label="We believe in one God (contemporary)" {
+        subheading "The Nicene Creed"
+        rubric "All standing"
+        canticle people=#true """
+            We believe in one God,
+                the Father, the Almighty,
+                maker of heaven and earth,
+                of all that is, seen and unseen.
+
+            We believe in one Lord, Jesus Christ,
+                the only Son of God,
+                eternally begotten of the Father,
+                God from God, Light from Light,
+                true God from true God,
+                begotten, not made,
+                of one Being with the Father.
+                Through him all things were made.
+                For us and for our salvation
+                he came down from heaven:
+                by the power of the Holy Spirit
+                he became incarnate from the Virgin Mary,
+                and was made man.
+                For our sake he was crucified under Pontius Pilate;
+                he suffered death and was buried.
+                On the third day he rose again
+                in accordance with the Scriptures;
+                he ascended into heaven
+                and is seated at the right hand of the Father.
+                He will come again in glory to judge the living and the dead,
+                and his kingdom will have no end.
+
+            We believe in the Holy Spirit, the Lord, the giver of life,
+                who proceeds from the Father and the Son.
+                With the Father and the Son he is worshiped and glorified.
+                He has spoken through the Prophets.
+                We believe in one holy catholic and apostolic Church.
+                We acknowledge one baptism for the forgiveness of sins.
+                We look for the resurrection of the dead,
+                and the life of the world to come. Amen.
+            """
+    }
+    option traditional label="I believe in one God (traditional)" when="sunday major-feast" {
+        subheading "The Nicene Creed"
+        rubric "All standing"
+        canticle people=#true """
+            I believe in one God,
+                the Father Almighty,
+                maker of heaven and earth,
+                and of all things visible and invisible;
+
+            And in one Lord Jesus Christ,
+                the only-begotten Son of God,
+                begotten of his Father before all worlds,
+                God of God, Light of Light,
+                very God of very God,
+                begotten, not made,
+                being of one substance with the Father;
+                by whom all things were made;
+                who for us men and for our salvation
+                came down from heaven,
+                and was incarnate by the Holy Ghost of the Virgin Mary,
+                and was made man;
+                and was crucified also for us under Pontius Pilate;
+                he suffered and was buried;
+                and the third day he rose again according to the Scriptures,
+                and ascended into heaven,
+                and sitteth on the right hand of the Father;
+                and he shall come again, with glory,
+                to judge both the quick and the dead;
+                whose kingdom shall have no end.
+
+            And I believe in the Holy Ghost the Lord, and Giver of Life,
+                who proceedeth from the Father and the Son;
+                who with the Father and the Son together is worshiped
+                and glorified;
+                who spake by the Prophets.
+                And I believe one holy Catholic and Apostolic Church;
+                I acknowledge one Baptism for the remission of sins;
+                and I look for the resurrection of the dead,
+                and the life of the world to come. Amen.
+            """
+    }
+    option omitted label="Omitted" when="monday tuesday wednesday thursday friday saturday"
+}
+
+subheading "The Prayers of the People"
+// "Intercession is offered according to the following form, or in
+// accordance with the directions on page 383."
+choose prayers label="The Prayers of the People" {
+    option rite-one label="For the whole state of Christ’s Church and the world" {
+        rubric "The Deacon or other person appointed says"
+        text "Let us pray for the whole state of Christ’s Church and the world."
+        rubric "After each paragraph of this prayer, the People may make an appropriate response, as directed."
+        text "Almighty and everliving God, who in thy holy Word hast taught us to make prayers, and supplications, and to give thanks for all men: Receive these our prayers which we offer unto thy divine Majesty, beseeching thee to inspire continually the Universal Church with the spirit of truth, unity, and concord; and grant that all those who do confess thy holy Name may agree in the truth of thy holy Word, and live in unity and godly love."
+        text "Give grace, O heavenly Father, to all bishops and other ministers [especially ______], that they may, both by their life and doctrine, set forth thy true and lively Word, and rightly and duly administer thy holy Sacraments."
+        text "And to all thy people give thy heavenly grace, and especially to this congregation here present; that, with meek heart and due reverence, they may hear and receive thy holy Word, truly serving thee in holiness and righteousness all the days of their life."
+        text "We beseech thee also so to rule the hearts of those who bear the authority of government in this and every land [especially ______], that they may be led to wise decisions and right actions for the welfare and peace of the world."
+        text "Open, O Lord, the eyes of all people to behold thy gracious hand in all thy works, that, rejoicing in thy whole creation, they may honor thee with their substance, and be faithful stewards of thy bounty."
+        text "And we most humbly beseech thee, of thy goodness, O Lord, to comfort and succor [______ and] all those who, in this transitory life, are in trouble, sorrow, need, sickness, or any other adversity."
+        rubric "Additional petitions and thanksgivings may be included here."
+        text "And we also bless thy holy Name for all thy servants departed this life in thy faith and fear [especially ______], beseeching thee to grant them continual growth in thy love and service; and to grant us grace so to follow the good examples of [______ and of] all thy saints, that with them we may be partakers of thy heavenly kingdom."
+        text "Grant these our prayers, O Father, for Jesus Christ’s sake, our only Mediator and Advocate. Amen."
+    }
+    include "prayers-of-the-people"
+}
+
+// "If there is no celebration of the Communion, or if a priest is not
+// available, the service is concluded as directed on page 406": a priest
+// celebrates; a deacon, as the bishop authorizes, may give Communion from the
+// reserved Sacrament (p. 408); else, a deacon or lay reader, the service
+// ends as on p. 407.
+choose officiant {
+    option priest {
+        choose confession label="Confession of Sin" {
+            // "A Confession of Sin is said here if it has not been said
+            // earlier": in the Penitential Order, or with Form VI of the
+            // Prayers of the People.
+            option said label="Said" unless="beginning=penitential prayers=form-6" {
+                subheading "Confession of Sin"
+                // "The Deacon or Celebrant says the following, or else the
+                // Exhortation on page 316."
+                rubric "The Deacon or Celebrant says"
+                choose invitation label="The bidding to confession" {
+                    option ye label="Ye who do truly and earnestly repent you" {
+                        text "Ye who do truly and earnestly repent you of your sins, and are in love and charity with your neighbors, and intend to lead a new life, following the commandments of God, and walking from henceforth in his holy ways: Draw near with faith, and make your humble confession to Almighty God, devoutly kneeling."
+                    }
+                    option humbly label="Let us humbly confess our sins" {
+                        text "Let us humbly confess our sins unto Almighty God."
+                    }
+                }
+                rubric "Silence may be kept."
+                rubric "Minister and People"
+                choose confession-form label="The Confession" {
+                    option almighty label="Almighty God, Father of our Lord Jesus Christ" {
+                        people """
+                            Almighty God,
+                            Father of our Lord Jesus Christ,
+                            maker of all things, judge of all men:
+                            We acknowledge and bewail our manifold sins and wickedness,
+                            which we from time to time most grievously have committed,
+                            by thought, word, and deed, against thy divine Majesty,
+                            provoking most justly thy wrath and indignation against us.
+                            We do earnestly repent,
+                            and are heartily sorry for these our misdoings;
+                            the remembrance of them is grievous unto us,
+                            the burden of them is intolerable.
+                            Have mercy upon us,
+                            have mercy upon us, most merciful Father;
+                            for thy Son our Lord Jesus Christ’s sake,
+                            forgive us all that is past;
+                            and grant that we may ever hereafter
+                            serve and please thee in newness of life,
+                            to the honor and glory of thy Name;
+                            through Jesus Christ our Lord. Amen.
+                            """
+                    }
+                    option merciful label="Most merciful God" {
+                        people """
+                            Most merciful God,
+                            we confess that we have sinned against thee
+                            in thought, word, and deed,
+                            by what we have done,
+                            and by what we have left undone.
+                            We have not loved thee with our whole heart;
+                            we have not loved our neighbors as ourselves.
+                            We are truly sorry and we humbly repent.
+                            For the sake of thy Son Jesus Christ,
+                            have mercy on us and forgive us;
+                            that we may delight in thy will,
+                            and walk in thy ways,
+                            to the glory of thy Name. Amen.
+                            """
+                    }
+                }
+                choose officiant {
+                    option priest {
+                        rubric "The Bishop when present, or the Priest, stands and says"
+                        text "Almighty God, our heavenly Father, who of his great mercy hath promised forgiveness of sins to all those who with hearty repentance and true faith turn unto him, have mercy upon you, pardon and deliver you from all your sins, confirm and strengthen you in all goodness, and bring you to everlasting life; through Jesus Christ our Lord. Amen."
+                    }
+                    // "A deacon or lay person using the preceding form
+                    // substitutes “us” for “you” and “our” for “your”" (the
+                    // Penitential Order, p. 321).
+                    option deacon lay {
+                        text "Almighty God, our heavenly Father, who of his great mercy hath promised forgiveness of sins to all those who with hearty repentance and true faith turn unto him, have mercy upon us, pardon and deliver us from all our sins, confirm and strengthen us in all goodness, and bring us to everlasting life; through Jesus Christ our Lord. Amen."
+                    }
+                }
+                // "A Minister may then say one or more of the following
+                // sentences, first saying": the Comfortable Words.
+                choose comfortable-words label="The Comfortable Words" {
+                    option none label="None"
+                    option all label="All four" {
+                        text "Hear the Word of God to all who truly turn to him."
+                        sentence "Come unto me, all ye that travail and are heavy laden, and I will refresh you." cite="Matthew 11:28"
+                        sentence "God so loved the world, that he gave his only-begotten Son, to the end that all that believe in him should not perish, but have everlasting life." cite="John 3:16"
+                        sentence "This is a true saying, and worthy of all men to be received, that Christ Jesus came into the world to save sinners." cite="1 Timothy 1:15"
+                        sentence "If any man sin, we have an Advocate with the Father, Jesus Christ the righteous; and he is the perfect offering for our sins, and not for ours only, but for the sins of the whole world." cite="1 John 2:1–2"
+                    }
+                }
+            }
+            // "On occasion, the Confession may be omitted."
+            option omitted label="Omitted"
+        }
+
+        subheading "The Peace"
+        rubric "All stand. The Celebrant says to the people"
+        versicles {
+            celebrant "The peace of the Lord be always with you."
+            people "And with thy spirit."
+        }
+        rubric "Then the Ministers and People may greet one another in the name of the Lord."
+
+        heading "The Holy Communion"
+        // "The Celebrant may begin the Offertory with one of the sentences on
+        // pages 343–344, or with some other sentence of Scripture."
+        choose offertory label="Offertory sentence" {
+            option psalm-50 label="Psalm 50:14" {
+                sentence "Offer to God a sacrifice of thanksgiving, and make good thy vows unto the Most High." cite="Psalm 50:14"
+            }
+            option psalm-96 label="Psalm 96:8" {
+                sentence "Ascribe to the Lord the honor due his Name; bring offerings and come into his courts." cite="Psalm 96:8"
+            }
+            option ephesians label="Ephesians 5:2" {
+                sentence "Walk in love, as Christ loved us and gave himself for us, an offering and sacrifice to God." cite="Ephesians 5:2"
+            }
+            option romans label="Romans 12:1" {
+                sentence "I beseech you, brethren, by the mercies of God, to present yourselves as a living sacrifice, holy and acceptable to God, which is your spiritual worship." cite="Romans 12:1"
+            }
+            option matthew label="Matthew 5:23, 24" {
+                sentence "If thou bring thy gift to the altar, and there rememberest that thy brother hath aught against thee, leave there thy gift before the altar, and go thy way; first be reconciled to thy brother, and then come and offer thy gift." cite="Matthew 5:23, 24"
+            }
+            option hebrews label="Hebrews 13:15, 16" {
+                sentence "Through Christ let us continually offer to God the sacrifice of praise, that is, the fruit of lips that acknowledge his Name. But to do good and to distribute, forget not; for with such sacrifices God is well pleased." cite="Hebrews 13:15, 16"
+            }
+            option revelation label="Revelation 4:11" {
+                sentence "Worthy art thou, O Lord our God, to receive glory and honor and power; for thou hast created all things, and by thy will they were created and have their being." cite="Revelation 4:11"
+            }
+            option chronicles label="1 Chronicles 29:11" {
+                sentence "Thine, O Lord, is the greatness, and the power, and the glory, and the victory, and the majesty. For all that is in the heaven and in the earth is thine. Thine is the kingdom, O Lord, and thou art exalted as head above all." cite="1 Chronicles 29:11"
+            }
+            option bidding label="Let us with gladness present the offerings" {
+                text "Let us with gladness present the offerings and oblations of our life and labor to the Lord."
+            }
+            option none label="None"
+        }
+        hymn offertory label="During the Offertory, a hymn, psalm, or anthem may be sung"
+        rubric "Representatives of the congregation bring the people’s offerings of bread and wine, and money or other gifts, to the deacon or celebrant. The people stand while the offerings are presented and placed on the Altar."
+
+        subheading "The Great Thanksgiving"
+        choose prayer label="Eucharistic Prayer" {
+            option i label="I" {
+                subheading "Eucharistic Prayer I"
+                rubric "The people remain standing. The Celebrant, whether bishop or priest, faces them and sings or says"
+                versicles {
+                    celebrant "The Lord be with you."
+                    people "And with thy spirit."
+                    celebrant "Lift up your hearts."
+                    people "We lift them up unto the Lord."
+                    celebrant "Let us give thanks unto our Lord God."
+                    people "It is meet and right so to do."
+                }
+                rubric "Then, facing the Holy Table, the Celebrant proceeds"
+                text "It is very meet, right, and our bounden duty, that we should at all times, and in all places, give thanks unto thee, O Lord, holy Father, almighty, everlasting God."
+                // "Here a Proper Preface is sung or said on all Sundays, and on
+                // other occasions as appointed": as in Rite Two.
+                choose preface label="Proper Preface" {
+                    option none label="None"
+                    option lords-day-1 label="The Lord’s Day: Of God the Father" when=after-pentecost+sunday unless="holy-day trinity-sunday" {
+                        text "Creator of the light and source of life, who hast made us in thine image, and called us to new life in Jesus Christ our Lord."
+                    }
+                    option lords-day-2 label="The Lord’s Day: Of God the Son" {
+                        text "Through Jesus Christ our Lord; who on the first day of the week overcame death and the grave, and by his glorious resurrection opened to us the way of everlasting life."
+                    }
+                    option lords-day-3 label="The Lord’s Day: Of God the Holy Spirit" {
+                        text "Who by water and the Holy Spirit hast made us a new people in Jesus Christ our Lord, to show forth thy glory in all the world."
+                    }
+                    option advent label="Advent" when="advent nativity-of-st-john-the-baptist" unless=advent+holy-day {
+                        text "Because thou didst send thy beloved Son to redeem us from sin and death, and to make us heirs in him of everlasting life; that when he shall come again in power and great triumph to judge the world, we may without shame or fear rejoice to behold his appearing."
+                    }
+                    option incarnation label="Incarnation" when="christmas st-mary-the-virgin" {
+                        text "Because thou didst give Jesus Christ, thine only Son, to be born for us; who, by the mighty power of the Holy Ghost, was made very Man of the substance of the Virgin Mary his mother; that we might be delivered from the bondage of sin, and receive power to become thy children."
+                    }
+                    option epiphany label="Epiphany" when="epiphany presentation st-joseph annunciation visitation transfiguration" unless=epiphany+saints-day {
+                        text "Because in the mystery of the Word made flesh, thou hast caused a new light to shine in our hearts, to give the knowledge of thy glory in the face of thy Son Jesus Christ our Lord."
+                    }
+                    option lent-1 label="Lent: Through Jesus Christ our Lord, who was in every way tempted" when=lent unless="holy-week holy-day" {
+                        text "Through Jesus Christ our Lord, who was in every way tempted as we are, yet did not sin; by whose grace we are able to triumph over every evil, and to live no longer unto ourselves, but unto him who died for us and rose again."
+                    }
+                    option lent-2 label="Lent: Who dost bid thy faithful people cleanse their hearts" {
+                        text "Who dost bid thy faithful people cleanse their hearts, and prepare with joy for the Paschal feast; that, fervent in prayer and in works of mercy, and renewed by thy Word and Sacraments, they may come to the fullness of grace which thou hast prepared for those who love thee."
+                    }
+                    option holy-week label="Holy Week" when="holy-week holy-cross" {
+                        text "Through Jesus Christ our Lord; who for our sins was lifted high upon the cross, that he might draw the whole world to himself; who by his suffering and death became the author of eternal salvation for all who put their trust in him."
+                    }
+                    option easter label="Easter" when=easter unless="ascensiontide pentecost holy-day" {
+                        text "But chiefly are we bound to praise thee for the glorious resurrection of thy Son Jesus Christ our Lord; for he is the very Paschal Lamb, who was sacrificed for us, and hath taken away the sin of the world; who by his death hath destroyed death, and by his rising to life again hath won for us everlasting life."
+                    }
+                    option ascension label="Ascension" when=ascensiontide unless=holy-day {
+                        text "Through thy dearly beloved Son Jesus Christ our Lord; who after his glorious resurrection manifestly appeared to his disciples; and in their sight ascended into heaven, to prepare a place for us; that where he is, there we might also be, and reign with him in glory."
+                    }
+                    option pentecost label="Pentecost" when=pentecost {
+                        text "Through Jesus Christ our Lord; according to whose true promise the Holy Ghost came down [on this day] from heaven, lighting upon the disciples, to teach them and to lead them into all truth; uniting peoples of many tongues in the confession of one faith, and giving to thy Church the power to serve thee as a royal priesthood, and to preach the Gospel to all nations."
+                    }
+                    option trinity label="Trinity Sunday" when="trinity-sunday independence-day st-michael thanksgiving" {
+                        text "For with thy co-eternal Son and Holy Spirit, thou art one God, one Lord, in Trinity of Persons and in Unity of Substance; and we celebrate the one and equal glory of thee, O Father, and of the Son, and of the Holy Spirit."
+                    }
+                    option all-saints label="All Saints" when="all-saints st-mark st-mary-magdalene st-luke st-james-of-jerusalem" {
+                        text "Who, in the multitude of thy saints, hast compassed us about with so great a cloud of witnesses, that we, rejoicing in their fellowship, may run with patience the race that is set before us; and, together with them, may receive the crown of glory that fadeth not away."
+                    }
+                    option saint-1 label="A Saint: For the wonderful grace and virtue" {
+                        text "For the wonderful grace and virtue declared in all thy saints, who have been the chosen vessels of thy grace, and the lights of the world in their generations."
+                    }
+                    option saint-2 label="A Saint: Who in the obedience of thy saints" {
+                        text "Who in the obedience of thy saints hast given us an example of righteousness, and in their eternal joy a glorious pledge of the hope of our calling."
+                    }
+                    option saint-3 label="A Saint: Because thou art greatly glorified" {
+                        text "Because thou art greatly glorified in the assembly of thy saints. All thy creatures praise thee, and thy faithful servants bless thee, confessing before the rulers of this world the great Name of thine only Son."
+                    }
+                    option apostles label="Apostles and Ordinations" when="st-andrew st-thomas confession-of-st-peter conversion-of-st-paul st-matthias st-philip-and-st-james st-barnabas st-peter-and-st-paul st-james st-bartholomew st-matthew st-simon-and-st-jude" {
+                        text "Through the great shepherd of thy flock, Jesus Christ our Lord; who after his resurrection sent forth his apostles to preach the Gospel and to teach all nations; and promised to be with them always, even unto the end of the ages."
+                    }
+                    option dedication label="Dedication of a Church" {
+                        text "Through Jesus Christ our great High Priest, in whom we are built up as living stones of a holy temple, that we might offer before thee a sacrifice of praise and prayer which is holy and pleasing in thy sight."
+                    }
+                    option baptism label="Baptism" {
+                        text "Because in Jesus Christ our Lord thou hast received us as thy sons and daughters, made us citizens of thy kingdom, and given us the Holy Spirit to guide us into all truth."
+                    }
+                    option marriage label="Marriage" {
+                        text "Because in the love of wife and husband, thou hast given us an image of the heavenly Jerusalem, adorned as a bride for her bridegroom, thy Son Jesus Christ our Lord; who loveth her and gave himself for her, that he might make the whole creation new."
+                    }
+                    option dead label="Commemoration of the Dead" {
+                        text "Through Jesus Christ our Lord; who rose victorious from the dead, and doth comfort us with the blessed hope of everlasting life; for to thy faithful people, O Lord, life is changed, not ended; and when our mortal body doth lie in death, there is prepared for us a dwelling place eternal in the heavens."
+                    }
+                }
+                text "Therefore with Angels and Archangels, and with all the company of heaven, we laud and magnify thy glorious Name; evermore praising thee, and saying,"
+                rubric "Celebrant and People"
+                people """
+                    Holy, holy, holy, Lord God of Hosts:
+                    Heaven and earth are full of thy glory.
+                    Glory be to thee, O Lord Most High.
+                    """
+                choose benedictus label="Blessed is he that cometh" {
+                    option added label="Added" {
+                        rubric "Here may be added"
+                        people """
+                            Blessed is he that cometh in the name of the Lord.
+                            Hosanna in the highest.
+                            """
+                    }
+                    option omitted label="Omitted"
+                }
+                rubric "The people kneel or stand."
+                rubric "Then the Celebrant continues"
+                text "All glory be to thee, Almighty God, our heavenly Father, for that thou, of thy tender mercy, didst give thine only Son Jesus Christ to suffer death upon the cross for our redemption; who made there, by his one oblation of himself once offered, a full, perfect, and sufficient sacrifice, oblation, and satisfaction, for the sins of the whole world; and did institute, and in his holy Gospel command us to continue, a perpetual memory of that his precious death and sacrifice, until his coming again."
+                rubric "At the following words concerning the bread, the Celebrant is to hold it, or lay a hand upon it; and at the words concerning the cup, to hold or place a hand upon the cup and any other vessel containing wine to be consecrated."
+                text "For in the night in which he was betrayed, he took bread; and when he had given thanks, he brake it, and gave it to his disciples, saying, “Take, eat, this is my Body, which is given for you. Do this in remembrance of me.”"
+                text "Likewise, after supper, he took the cup; and when he had given thanks, he gave it to them, saying, “Drink ye all of this; for this is my Blood of the New Testament, which is shed for you, and for many, for the remission of sins. Do this, as oft as ye shall drink it, in remembrance of me.”"
+                text "Wherefore, O Lord and heavenly Father, according to the institution of thy dearly beloved Son our Savior Jesus Christ, we, thy humble servants, do celebrate and make here before thy divine Majesty, with these thy holy gifts, which we now offer unto thee, the memorial thy Son hath commanded us to make; having in remembrance his blessed passion and precious death, his mighty resurrection and glorious ascension; rendering unto thee most hearty thanks for the innumerable benefits procured unto us by the same."
+                text "And we most humbly beseech thee, O merciful Father, to hear us; and, of thy almighty goodness, vouchsafe to bless and sanctify, with thy Word and Holy Spirit, these thy gifts and creatures of bread and wine; that we, receiving them according to thy Son our Savior Jesus Christ’s holy institution, in remembrance of his death and passion, may be partakers of his most blessed Body and Blood."
+                text "And we earnestly desire thy fatherly goodness mercifully to accept this our sacrifice of praise and thanksgiving; most humbly beseeching thee to grant that, by the merits and death of thy Son Jesus Christ, and through faith in his blood, we, and all thy whole Church, may obtain remission of our sins, and all other benefits of his passion."
+                text "And here we offer and present unto thee, O Lord, our selves, our souls and bodies, to be a reasonable, holy, and living sacrifice unto thee; humbly beseeching thee that we, and all others who shall be partakers of this Holy Communion, may worthily receive the most precious Body and Blood of thy Son Jesus Christ, be filled with thy grace and heavenly benediction, and made one body with him, that he may dwell in us, and we in him."
+                text "And although we are unworthy, through our manifold sins, to offer unto thee any sacrifice, yet we beseech thee to accept this our bounden duty and service, not weighing our merits, but pardoning our offenses, through Jesus Christ our Lord;"
+                text "By whom, and with whom, in the unity of the Holy Ghost, all honor and glory be unto thee, O Father Almighty, world without end."
+                people "AMEN."
+            }
+            // "An alternative form will be found on page 340."
+            option ii label="II" {
+                subheading "Eucharistic Prayer II"
+                rubric "The people remain standing. The Celebrant, whether bishop or priest, faces them and sings or says"
+                versicles {
+                    celebrant "The Lord be with you."
+                    people "And with thy spirit."
+                    celebrant "Lift up your hearts."
+                    people "We lift them up unto the Lord."
+                    celebrant "Let us give thanks unto our Lord God."
+                    people "It is meet and right so to do."
+                }
+                rubric "Then, facing the Holy Table, the Celebrant proceeds"
+                text "It is very meet, right, and our bounden duty, that we should at all times, and in all places, give thanks unto thee, O Lord, holy Father, almighty, everlasting God."
+                choose preface
+                text "Therefore with Angels and Archangels, and with all the company of heaven, we laud and magnify thy glorious Name; evermore praising thee, and saying,"
+                rubric "Celebrant and People"
+                people """
+                    Holy, holy, holy, Lord God of Hosts:
+                    Heaven and earth are full of thy glory.
+                    Glory be to thee, O Lord Most High.
+                    """
+                choose benedictus
+                rubric "The people kneel or stand."
+                rubric "Then the Celebrant continues"
+                text "All glory be to thee, O Lord our God, for that thou didst create heaven and earth, and didst make us in thine own image; and, of thy tender mercy, didst give thine only Son Jesus Christ to take our nature upon him, and to suffer death upon the cross for our redemption. He made there a full and perfect sacrifice for the whole world; and did institute, and in his holy Gospel command us to continue, a perpetual memory of that his precious death and sacrifice, until his coming again."
+                rubric "At the following words concerning the bread, the Celebrant is to hold it, or lay a hand upon it; and at the words concerning the cup, to hold or place a hand upon the cup and any other vessel containing wine to be consecrated."
+                text "For in the night in which he was betrayed, he took bread; and when he had given thanks to thee, he broke it, and gave it to his disciples, saying, “Take, eat, this is my Body, which is given for you. Do this in remembrance of me.”"
+                text "Likewise, after supper, he took the cup; and when he had given thanks, he gave it to them, saying, “Drink this, all of you; for this is my Blood of the New Covenant, which is shed for you, and for many, for the remission of sins. Do this, as oft as ye shall drink it, in remembrance of me.”"
+                text "Wherefore, O Lord and heavenly Father, we thy people do celebrate and make, with these thy holy gifts which we now offer unto thee, the memorial thy Son hath commanded us to make; having in remembrance his blessed passion and precious death, his mighty resurrection and glorious ascension; and looking for his coming again with power and great glory."
+                text "And we most humbly beseech thee, O merciful Father, to hear us, and, with thy Word and Holy Spirit, to bless and sanctify these gifts of bread and wine, that they may be unto us the Body and Blood of thy dearly-beloved Son Jesus Christ."
+                text "And we earnestly desire thy fatherly goodness to accept this our sacrifice of praise and thanksgiving, whereby we offer and present unto thee, O Lord, our selves, our souls and bodies. Grant, we beseech thee, that all who partake of this Holy Communion may worthily receive the most precious Body and Blood of thy Son Jesus Christ, and be filled with thy grace and heavenly benediction; and also that we and all thy whole Church may be made one body with him, that he may dwell in us, and we in him; through the same Jesus Christ our Lord;"
+                text "By whom, and with whom, and in whom, in the unity of the Holy Ghost all honor and glory be unto thee, O Father Almighty, world without end."
+                people "AMEN."
+            }
+        }
+
+        text "And now, as our Savior Christ hath taught us, we are bold to say,"
+        rubric "People and Celebrant"
+        canticle people=#true """
+            Our Father, who art in heaven,
+                hallowed be thy Name,
+                thy kingdom come,
+                thy will be done,
+                on earth as it is in heaven.
+            Give us this day our daily bread.
+            And forgive us our trespasses,
+                as we forgive those who trespass against us.
+            And lead us not into temptation,
+                but deliver us from evil.
+            For thine is the kingdom, and the power, and the glory,
+                for ever and ever. Amen.
+            """
+
+        subheading "The Breaking of the Bread"
+        rubric "The Celebrant breaks the consecrated Bread."
+        rubric "A period of silence is kept."
+        // "In Lent, Alleluia is omitted, and may be omitted at other times
+        // except during Easter Season." The book sets the people's line in
+        // italics.
+        choose fraction label="At the Breaking of the Bread" {
+            option alleluia label="Alleluia. Christ our Passover" unless=lent {
+                rubric "Then may be sung or said"
+                versicles {
+                    celebrant "Alleluia. Christ our Passover is sacrificed for us;"
+                    people "Therefore let us keep the feast. Alleluia."
+                }
+            }
+            option passover label="Christ our Passover, without Alleluia" {
+                rubric "Then may be sung or said"
+                versicles {
+                    celebrant "Christ our Passover is sacrificed for us;"
+                    people "Therefore let us keep the feast."
+                }
+            }
+            option none label="None"
+        }
+        // "The following or some other suitable anthem may be sung or said
+        // here".
+        choose agnus-dei label="O Lamb of God" {
+            option said label="O Lamb of God, that takest away the sins of the world" {
+                people """
+                    O Lamb of God, that takest away the sins of the world,
+                    have mercy upon us.
+                    O Lamb of God, that takest away the sins of the world,
+                    have mercy upon us.
+                    O Lamb of God, that takest away the sins of the world,
+                    grant us thy peace.
+                    """
+            }
+            option anthem label="Some other suitable anthem" {
+                hymn fraction label="An anthem is sung"
+            }
+            option none label="None"
+        }
+        // "The following prayer may be said. The People may join in saying
+        // this prayer": the Prayer of Humble Access.
+        choose humble-access label="We do not presume" {
+            option said label="Said" {
+                people "We do not presume to come to this thy Table, O merciful Lord, trusting in our own righteousness, but in thy manifold and great mercies. We are not worthy so much as to gather up the crumbs under thy Table. But thou art the same Lord whose property is always to have mercy. Grant us therefore, gracious Lord, so to eat the flesh of thy dear Son Jesus Christ, and to drink his blood, that we may evermore dwell in him, and he in us. Amen."
+            }
+            option omitted label="Omitted"
+        }
+
+        rubric "Facing the people, the Celebrant may say the following Invitation"
+        text "The Gifts of God for the People of God."
+        choose remembrance label="Take them in remembrance" {
+            option added label="Added" {
+                rubric "and may add"
+                text "Take them in remembrance that Christ died for you, and feed on him in your hearts by faith, with thanksgiving."
+            }
+            option omitted label="Omitted"
+        }
+        rubric "The ministers receive the Sacrament in both kinds, and then immediately deliver it to the people."
+        hymn communion label="During the ministration of Communion, hymns, psalms, or anthems may be sung"
+
+        rubric "After Communion, the Celebrant says"
+        text "Let us pray."
+        rubric "The People may join in saying this prayer"
+        people "Almighty and everliving God, we most heartily thank thee for that thou dost feed us, in these holy mysteries, with the spiritual food of the most precious Body and Blood of thy Son our Savior Jesus Christ; and dost assure us thereby of thy favor and goodness towards us; and that we are very members incorporate in the mystical body of thy Son, the blessed company of all faithful people; and are also heirs, through hope, of thy everlasting kingdom. And we humbly beseech thee, O heavenly Father, so to assist us with thy grace, that we may continue in that holy fellowship, and do all such good works as thou hast prepared for us to walk in; through Jesus Christ our Lord, to whom, with thee and the Holy Ghost, be all honor and glory, world without end. Amen."
+
+        rubric "The Bishop when present, or the Priest, gives the blessing"
+        choose blessing label="The blessing" {
+            option peace label="The peace of God, which passeth all understanding" {
+                text "The peace of God, which passeth all understanding, keep your hearts and minds in the knowledge and love of God, and of his Son Jesus Christ our Lord; and the blessing of God Almighty, the Father, the Son, and the Holy Ghost, be amongst you, and remain with you always. Amen."
+            }
+            option blessing label="The blessing of God Almighty" {
+                text "The blessing of God Almighty, the Father, the Son, and the Holy Spirit, be upon you and remain with you for ever. Amen."
+            }
+        }
+        hymn closing label="A hymn may be sung"
+
+        // "From the Easter Vigil through the Day of Pentecost “Alleluia,
+        // alleluia” may be added to any of the dismissals."
+        rubric "The Deacon, or the Celebrant, may dismiss the people with these words"
+        choose dismissal label="Dismissal" {
+            option forth label="Let us go forth in the name of Christ" {
+                versicles unless=easter {
+                    deacon "Let us go forth in the name of Christ."
+                    people "Thanks be to God."
+                }
+                versicles when=easter {
+                    deacon "Let us go forth in the name of Christ. Alleluia, alleluia."
+                    people "Thanks be to God. Alleluia, alleluia."
+                }
+            }
+            option peace label="Go in peace to love and serve the Lord" {
+                versicles unless=easter {
+                    deacon "Go in peace to love and serve the Lord."
+                    people "Thanks be to God."
+                }
+                versicles when=easter {
+                    deacon "Go in peace to love and serve the Lord. Alleluia, alleluia."
+                    people "Thanks be to God. Alleluia, alleluia."
+                }
+            }
+            option world label="Let us go forth into the world, rejoicing in the power of the Spirit" {
+                versicles unless=easter {
+                    deacon "Let us go forth into the world, rejoicing in the power of the Spirit."
+                    people "Thanks be to God."
+                }
+                versicles when=easter {
+                    deacon "Let us go forth into the world, rejoicing in the power of the Spirit. Alleluia, alleluia."
+                    people "Thanks be to God. Alleluia, alleluia."
+                }
+            }
+            option bless label="Let us bless the Lord" {
+                versicles unless=easter {
+                    deacon "Let us bless the Lord."
+                    people "Thanks be to God."
+                }
+                versicles when=easter {
+                    deacon "Let us bless the Lord. Alleluia, alleluia."
+                    people "Thanks be to God. Alleluia, alleluia."
+                }
+            }
+        }
+    }
+    // "When the services of a priest cannot be obtained, the bishop may, at
+    // discretion, authorize a deacon to distribute Holy Communion to the
+    // congregation from the reserved Sacrament in the following manner" (p.
+    // 408): the Confession and the Peace, as a priest's; the offerings; then
+    // the Lord's Prayer and, without the breaking of the Bread, the rest
+    // through the postcommunion prayer, and the dismissal.
+    option deacon {
+        choose communion label="Holy Communion" {
+            option reserved label="From the reserved Sacrament, as the bishop authorizes" {
+                choose confession
+                subheading "The Peace"
+                rubric "All stand. The Deacon says to the people"
+                versicles {
+                    deacon "The peace of the Lord be always with you."
+                    people "And with thy spirit."
+                }
+                rubric "Then the Ministers and People may greet one another in the name of the Lord."
+
+                heading "The Holy Communion"
+                choose offertory
+                hymn offertory label="During the Offertory, a hymn, psalm, or anthem may be sung"
+                rubric "The offerings of the people are received."
+                rubric "The deacon reverently places the consecrated Sacrament on the Altar, during which time a communion hymn may be sung."
+                hymn placing label="A communion hymn may be sung"
+                rubric "The Lord’s Prayer is then said, the deacon first saying"
+                text "Let us pray in the words our Savior Christ has taught us."
+                rubric "People and Deacon"
+                canticle people=#true """
+                    Our Father, who art in heaven,
+                        hallowed be thy Name,
+                        thy kingdom come,
+                        thy will be done,
+                        on earth as it is in heaven.
+                    Give us this day our daily bread.
+                    And forgive us our trespasses,
+                        as we forgive those who trespass against us.
+                    And lead us not into temptation,
+                        but deliver us from evil.
+                    For thine is the kingdom, and the power, and the glory,
+                        for ever and ever. Amen.
+                    """
+                rubric "The breaking of the Bread is omitted. Facing the people, the Deacon says the Invitation"
+                text "The Gifts of God for the People of God."
+                choose remembrance
+                rubric "The ministers receive the Sacrament, and then immediately deliver it to the people."
+                hymn communion label="During the ministration of Communion, hymns, psalms, or anthems may be sung"
+                rubric "After Communion, the Deacon says"
+                text "Let us pray."
+                rubric "The People may join in saying this prayer"
+                people "Almighty and everliving God, we most heartily thank thee for that thou dost feed us, in these holy mysteries, with the spiritual food of the most precious Body and Blood of thy Son our Savior Jesus Christ; and dost assure us thereby of thy favor and goodness towards us; and that we are very members incorporate in the mystical body of thy Son, the blessed company of all faithful people; and are also heirs, through hope, of thy everlasting kingdom. And we humbly beseech thee, O heavenly Father, so to assist us with thy grace, that we may continue in that holy fellowship, and do all such good works as thou hast prepared for us to walk in; through Jesus Christ our Lord, to whom, with thee and the Holy Ghost, be all honor and glory, world without end. Amen."
+                hymn closing label="A hymn may be sung"
+                rubric "The Deacon dismisses them"
+                choose dismissal
+            }
+            // As a lay reader's.
+            option none label="None: the Lord’s Prayer, and the Grace or the Peace" {
+                choose conclusion label="After the Prayers of the People" {
+                    option lords-prayer label="The Lord’s Prayer" {
+                        hymn offertory label="A hymn or anthem may be sung, and the offerings of the people received"
+                        text "And now, as our Savior Christ hath taught us, we are bold to say,"
+                        rubric "People and Officiant"
+                        canticle people=#true """
+                            Our Father, who art in heaven,
+                                hallowed be thy Name,
+                                thy kingdom come,
+                                thy will be done,
+                                on earth as it is in heaven.
+                            Give us this day our daily bread.
+                            And forgive us our trespasses,
+                                as we forgive those who trespass against us.
+                            And lead us not into temptation,
+                                but deliver us from evil.
+                            For thine is the kingdom, and the power, and the glory,
+                                for ever and ever. Amen.
+                            """
+                        choose close label="To end" {
+                            // The Grace in the Daily Office's words (p. 59).
+                            option grace label="The Grace" {
+                                sentence "The grace of our Lord Jesus Christ, and the love of God, and the fellowship of the Holy Ghost, be with us all evermore. Amen." cite="2 Corinthians 13:14"
+                            }
+                            option peace label="The Peace" {
+                                versicles {
+                                    officiant "The peace of the Lord be always with you."
+                                    people "And with thy spirit."
+                                }
+                            }
+                        }
+                    }
+                    option end label="Nothing: the service ends with the Prayers"
+                }
+            }
+        }
+    }
+    // "In the absence of a priest, all that is described above, except for
+    // the blessing, may be said by a deacon, or, if there is no deacon, by a
+    // lay reader" (p. 407). A Confession of Sin is then the Penitential
+    // Order's, at the beginning.
+    option lay {
+        choose conclusion
+    }
+}
