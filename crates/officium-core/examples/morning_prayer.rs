@@ -3,7 +3,8 @@
 //! `cargo run --release -p officium-core --example morning_prayer -- 2026-12-28 2027-01-01 <out-dir>`
 //!
 //! With `--rite-one`, Morning Prayer, Rite One; with `--evening`, Evening
-//! Prayer; with `--noonday`, Noonday; with `--compline`, Compline.
+//! Prayer (Rite One with `--rite-one` too); with `--noonday`, Noonday; with
+//! `--compline`, Compline.
 //!
 //! With an API.bible key kept (`--example api-key`), the lessons are the
 //! CEV's, and their FUMS tokens are reported for each PDF written.
@@ -19,13 +20,16 @@ use officium_core::{Typeset, sample};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let kind = if args.iter().any(|a| a == "--rite-one") {
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    let kind = if flag("--evening") && flag("--rite-one") {
+        Kind::EveningPrayerRiteOne
+    } else if flag("--rite-one") {
         Kind::MorningPrayerRiteOne
-    } else if args.iter().any(|a| a == "--evening") {
+    } else if flag("--evening") {
         Kind::EveningPrayer
-    } else if args.iter().any(|a| a == "--noonday") {
+    } else if flag("--noonday") {
         Kind::Noonday
-    } else if args.iter().any(|a| a == "--compline") {
+    } else if flag("--compline") {
         Kind::Compline
     } else {
         Kind::MorningPrayer
@@ -33,7 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
     let [from, to, out] = &args[..] else {
         return Err(
-            "usage: morning_prayer FROM TO OUT-DIR [--rite-one | --evening | --noonday | --compline]".into(),
+            "usage: morning_prayer FROM TO OUT-DIR [--rite-one] [--evening | --noonday | --compline]".into(),
         );
     };
     let (from, to): (Date, Date) = (from.parse()?, to.parse()?);

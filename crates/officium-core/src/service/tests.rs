@@ -586,6 +586,70 @@ fn the_canticles_suggested_for_the_evening() {
     assert_eq!(pick("2026-12-29"), own("c15", "c17")); // Holy Innocents
 }
 
+fn evening_prayer_rite_one() -> Template {
+    Template::parse(services::EVENING_PRAYER_1).expect("parses")
+}
+
+#[test]
+fn evening_prayer_rite_one_for_st_john_2026() {
+    let t = evening_prayer_rite_one();
+    assert_eq!(t.title, "Daily Evening Prayer: Rite One");
+    let s = t.build(
+        &tags("2026-12-28"),
+        &choices(&[("officiant", "lay")]),
+        &Marks,
+    );
+    // Christmastide's sentence from Morning Prayer's; O Gracious Light; a
+    // Major Feast's canticles, the Rite One Magnificat and Nunc dimittis.
+    assert_eq!(chosen(&s, "sentence"), "christmas-1");
+    assert_eq!(chosen(&s, "light"), "phos-hilaron");
+    assert_eq!(chosen(&s, "canticle-1"), "c3");
+    assert_eq!(chosen(&s, "canticle-2"), "c5");
+    assert_eq!(chosen(&s, "creed"), "traditional");
+    let t = texts(&s);
+    assert!(t.iter().any(|l| l == "O God, make speed to save us."));
+    assert!(
+        t.iter()
+            .any(|l| l.starts_with("The Almighty and merciful Lord grant us absolution"))
+    );
+    assert!(s.blocks.iter().any(|b| matches!(
+        b,
+        Block::Versicles { lines } if lines.iter().any(|l| l.text == "And with thy spirit.")
+    )));
+    // The traditional collect of the day.
+    assert!(t.iter().any(|l| l == "[Collect(Traditional)]"));
+    // Its own sentences after Pentecost.
+    let s = defaults_on(&evening_prayer_rite_one(), "2027-07-20");
+    assert_eq!(chosen(&s, "sentence"), "evening-1");
+}
+
+/// The service on a day, every choice its default.
+fn defaults_on(t: &Template, date: &str) -> Service {
+    t.build(&tags(date), &Choices::new(), &Marks)
+}
+
+#[test]
+fn the_canticles_suggested_for_the_evening_in_rite_one() {
+    let t = evening_prayer_rite_one();
+    let pick = |date: &str| {
+        let s = defaults_on(&t, date);
+        (chosen(&s, "canticle-1"), chosen(&s, "canticle-2"))
+    };
+    let own = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    // BCP p. 145, of each pair the Rite One canticle: a week after
+    // Pentecost with no Holy Day in it.
+    assert_eq!(pick("2027-06-13"), own("c3", "c5")); // Sunday
+    assert_eq!(pick("2027-06-14"), own("c8", "c5"));
+    assert_eq!(pick("2027-06-15"), own("c10", "c3"));
+    assert_eq!(pick("2027-06-16"), own("c1", "c5"));
+    assert_eq!(pick("2027-06-17"), own("c11", "c3"));
+    assert_eq!(pick("2027-06-18"), own("c2", "c5"));
+    assert_eq!(pick("2027-06-19"), own("c9", "c3"));
+    // A Monday in Lent; a Major Feast.
+    assert_eq!(pick("2027-02-22"), own("c14", "c5"));
+    assert_eq!(pick("2026-12-29"), own("c3", "c5")); // Holy Innocents
+}
+
 #[test]
 fn noonday() {
     let t = Template::parse(services::NOONDAY).expect("parses");

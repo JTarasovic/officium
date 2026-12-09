@@ -33,3 +33,4 @@ Every one agreed by both witnesses or settled against the scans. Where the scans
 - **Collects:** the alternatives for Christmas Day, Easter Day, Ascension Day and Pentecost, missing from the E-text; Proper 2, "for ever. Amen."; Saint Andrew, "your holy Word"; the Holy Innocents, a doubled comma; "All Saints' Day".
 - **Collects, traditional:** the same four days' alternatives, missing from the E-text; "All Saints' Day". bcponline's traditional collects are wrong in eighteen places the scans settle (`differences.kdl`).
 - **Morning Prayer, Rite One** (`services/morning-prayer-1.kdl`), against the scans where both witnesses are wrong: "seek those things" (Colossians 3:1), "in spirit and in truth; for" (John 4:23), "sacrificed for us, *" (Christ our Passover).
+- **Evening Prayer, Rite One** (`services/evening-prayer-1.kdl`), against the scans where both witnesses are wrong: "unto thee, and hast promised" (A Prayer of St. Chrysostom).

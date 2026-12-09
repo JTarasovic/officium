@@ -264,6 +264,24 @@ fn evening_prayer() -> Corpus {
     )
 }
 
+/// Evening Prayer, Rite One: Morning Prayer's sentences for the seasons and
+/// days, which it may begin with; then its own text to the canticles after
+/// the lessons, and from the Creed.
+fn evening_prayer_1() -> Corpus {
+    service(
+        "evening prayer, rite one",
+        officium_core::service::services::EVENING_PRAYER_1,
+        37..=73,
+        &["DailyOffice/mp1.html", "DailyOffice/ep1.html"],
+        &[
+            ("Watch ye, for ye know", "what things he hath done"),
+            ("Daily Evening Prayer", "after the second Canticle"),
+            // Wikisource's heading curls its apostrophe; its anchor doesn't.
+            ("Creed", "for ever and ever. Amen. Ephesians"),
+        ],
+    )
+}
+
 /// Noonday: to its psalms, which are the Psalter's (checked there), and
 /// from the Gloria after them.
 fn noonday() -> Corpus {
@@ -477,7 +495,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 10] {
+fn corpora() -> [Corpus; 11] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -487,6 +505,7 @@ fn corpora() -> [Corpus; 10] {
         morning_prayer_1(),
         morning_prayer(),
         noonday(),
+        evening_prayer_1(),
         evening_prayer(),
         compline(),
     ]

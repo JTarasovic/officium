@@ -524,6 +524,8 @@ pub mod services {
     pub const MORNING_PRAYER_1: &str = include_str!("../../services/morning-prayer-1.kdl");
     /// Daily Morning Prayer: Rite Two.
     pub const MORNING_PRAYER_2: &str = include_str!("../../services/morning-prayer-2.kdl");
+    /// Daily Evening Prayer: Rite One.
+    pub const EVENING_PRAYER_1: &str = include_str!("../../services/evening-prayer-1.kdl");
     /// Daily Evening Prayer: Rite Two.
     pub const EVENING_PRAYER_2: &str = include_str!("../../services/evening-prayer-2.kdl");
     /// An Order of Service for Noonday.
