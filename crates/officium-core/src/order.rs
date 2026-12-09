@@ -21,17 +21,19 @@ pub enum Kind {
     EveningPrayerRiteOne,
     Noonday,
     Compline,
+    EucharistRiteTwo,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 6] = [
+    pub const ALL: [Kind; 7] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
         Kind::EveningPrayer,
         Kind::EveningPrayerRiteOne,
         Kind::Compline,
+        Kind::EucharistRiteTwo,
     ];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
@@ -43,6 +45,7 @@ impl Kind {
             Kind::EveningPrayerRiteOne => "Evening Prayer, Rite One",
             Kind::Noonday => "Noonday",
             Kind::Compline => "Compline",
+            Kind::EucharistRiteTwo => "Holy Eucharist, Rite Two",
         }
     }
 
@@ -55,6 +58,7 @@ impl Kind {
             Kind::EveningPrayerRiteOne => "evening-prayer-rite-one",
             Kind::Noonday => "noonday",
             Kind::Compline => "compline",
+            Kind::EucharistRiteTwo => "eucharist",
         }
     }
 
@@ -66,16 +70,19 @@ impl Kind {
             Kind::EveningPrayerRiteOne => services::EVENING_PRAYER_1,
             Kind::Noonday => services::NOONDAY,
             Kind::Compline => services::COMPLINE,
+            Kind::EucharistRiteTwo => services::EUCHARIST_2,
         }
     }
 
-    /// The office whose lessons it reads. Noonday and Compline read none
-    /// of the lectionary's.
+    /// The office whose lessons it reads. Noonday, Compline and the
+    /// Eucharist read none of the office lectionary's.
     fn office(self) -> Office {
         match self {
-            Kind::MorningPrayer | Kind::MorningPrayerRiteOne | Kind::Noonday | Kind::Compline => {
-                Office::Morning
-            }
+            Kind::MorningPrayer
+            | Kind::MorningPrayerRiteOne
+            | Kind::Noonday
+            | Kind::Compline
+            | Kind::EucharistRiteTwo => Office::Morning,
             Kind::EveningPrayer | Kind::EveningPrayerRiteOne => Office::Evening,
         }
     }
