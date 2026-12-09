@@ -14,17 +14,19 @@ pub enum Kind {
     #[default]
     MorningPrayer,
     EveningPrayer,
+    Noonday,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 2] = [Kind::MorningPrayer, Kind::EveningPrayer];
+    pub const ALL: [Kind; 3] = [Kind::MorningPrayer, Kind::Noonday, Kind::EveningPrayer];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
     pub fn name(self) -> &'static str {
         match self {
             Kind::MorningPrayer => "Morning Prayer, Rite Two",
             Kind::EveningPrayer => "Evening Prayer, Rite Two",
+            Kind::Noonday => "Noonday",
         }
     }
 
@@ -33,6 +35,7 @@ impl Kind {
         match self {
             Kind::MorningPrayer => "morning-prayer",
             Kind::EveningPrayer => "evening-prayer",
+            Kind::Noonday => "noonday",
         }
     }
 
@@ -40,13 +43,15 @@ impl Kind {
         match self {
             Kind::MorningPrayer => services::MORNING_PRAYER_2,
             Kind::EveningPrayer => services::EVENING_PRAYER_2,
+            Kind::Noonday => services::NOONDAY,
         }
     }
 
-    /// The office whose lessons it reads.
+    /// The office whose lessons it reads. Noonday reads none of the
+    /// lectionary's.
     fn office(self) -> Office {
         match self {
-            Kind::MorningPrayer => Office::Morning,
+            Kind::MorningPrayer | Kind::Noonday => Office::Morning,
             Kind::EveningPrayer => Office::Evening,
         }
     }
@@ -224,6 +229,33 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn noonday_reads_no_lessons_and_may_take_the_collect_of_the_day() {
+        let mut order = Order::new(Date::new(2026, 12, 28).unwrap(), "lay");
+        order.kind = Kind::Noonday;
+        let s = order.service(Chain::citations_only());
+        assert_eq!(s.title, "An Order of Service for Noonday");
+        assert!(lesson_titles(&s).is_empty());
+        let prayers = |s: &Service| {
+            s.blocks
+                .iter()
+                .filter_map(|b| match b {
+                    Block::Text {
+                        lines, amen: true, ..
+                    } => Some(lines.join(" ")),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(prayers(&s)[0].starts_with("Heavenly Father, send your Holy Spirit"));
+        // St John's collect.
+        order
+            .choices
+            .insert("noonday-collect".into(), "of-the-day".into());
+        let s = order.service(Chain::citations_only());
+        assert!(prayers(&s)[0].starts_with("Shed upon your Church, O Lord,"));
     }
 
     #[test]

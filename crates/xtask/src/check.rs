@@ -234,6 +234,28 @@ fn evening_prayer() -> Corpus {
     )
 }
 
+/// Noonday: to its psalms, which are the Psalter's (checked there), and
+/// from the Gloria after them.
+fn noonday() -> Corpus {
+    service(
+        "noonday",
+        officium_core::service::services::NOONDAY,
+        103..=107,
+        &["DailyOffice/noonday.html"],
+        &[
+            (
+                "An Order of Service",
+                "selection from Psalms 120 through 133",
+            ),
+            (
+                "At the end of the Psalms",
+                "The service concludes as follows",
+            ),
+            ("Let us bless the Lord", "Thanks be to God"),
+        ],
+    )
+}
+
 /// The Psalter's headings, which aren't the psalms' text: "Book Two",
 /// "Second Day: Morning Prayer".
 fn furniture(l: &Line) -> bool {
@@ -408,13 +430,14 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 6] {
+fn corpora() -> [Corpus; 7] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
         canticles(8..=21, 85..=96, &["DailyOffice/mp2.html"]),
         collects(),
         morning_prayer(),
+        noonday(),
         evening_prayer(),
     ]
 }

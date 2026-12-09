@@ -1,6 +1,6 @@
 # Writing a service
 
-A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), and Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl) beside it.
+A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl) and Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl) beside it.
 
 A parish can write its own service the same way, from text it has the rights to.
 
@@ -41,6 +41,7 @@ people """
 | `canticle "Title" latin="…" cite="…" """…"""` | A canticle (below) |
 | `canticle 16` | One of the Prayer Book's canticles, 1 to 21, as checked against the book (`crates/officium-core/data/bcp`) |
 | `psalm 95` | A psalm of the Prayer Book's Psalter, whole |
+| `psalm "119:105–112"` | Some of its verses, with the parts' headings they fall under |
 
 A line of `text` or `people` is a line as printed. A long line wraps with a hanging indent, and a text of one line is a paragraph. An officiant's text that ends in "Amen." gets the people's Amen, in bold.
 

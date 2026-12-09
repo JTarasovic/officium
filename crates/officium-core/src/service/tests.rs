@@ -529,3 +529,53 @@ fn the_canticles_suggested_for_the_evening() {
     assert_eq!(pick("2027-02-22"), own("c14", "c17"));
     assert_eq!(pick("2026-12-29"), own("c15", "c17")); // Holy Innocents
 }
+
+#[test]
+fn noonday() {
+    let t = Template::parse(services::NOONDAY).expect("parses");
+    assert_eq!(t.title, "An Order of Service for Noonday");
+    let s = t.build(&tags("2027-06-15"), &Choices::new(), &Marks);
+    // The book's three psalms, its first reading and collect.
+    for psalm in ["psalm-119", "psalm-121", "psalm-126"] {
+        assert_eq!(chosen(&s, psalm), "said");
+    }
+    assert_eq!(chosen(&s, "reading"), "romans");
+    assert_eq!(chosen(&s, "noonday-collect"), "holy-spirit");
+    let t = texts(&s);
+    let psalms: Vec<&String> = t.iter().filter(|l| l.starts_with("Psalm ")).collect();
+    assert_eq!(psalms, ["Psalm 119: Nun", "Psalm 121", "Psalm 126"]);
+    assert!(t.iter().any(|l| l.ends_with("Amen. Alleluia.")));
+    assert!(t.iter().any(|l| l == "Romans 5:5"));
+    let slots: Vec<&String> = t.iter().filter(|l| l.starts_with('[')).collect();
+    assert_eq!(
+        slots,
+        ["[Hymn { name: \"opening\", label: \"A suitable hymn may be sung\" }]"]
+    );
+    // Psalm 119's section alone, its verses only; the Collect of the Day.
+    let s = Template::parse(services::NOONDAY).unwrap().build(
+        &tags("2027-03-02"),
+        &choices(&[
+            ("psalm-121", "none"),
+            ("psalm-126", "none"),
+            ("noonday-collect", "of-the-day"),
+        ]),
+        &Marks,
+    );
+    let psalms: Vec<_> = s
+        .blocks
+        .iter()
+        .filter_map(|b| match b {
+            Block::Psalm {
+                title: Some(t),
+                cite,
+                verses,
+                ..
+            } if t.starts_with("Psalm") => Some((t.as_str(), cite.as_deref(), verses.len())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(psalms, [("Psalm 119: Nun", Some("119:105–112"), 8)]);
+    let t = texts(&s);
+    assert!(!t.iter().any(|l| l.ends_with("Alleluia.")), "not in Lent");
+    assert!(t.iter().any(|l| l == "[Collect]"));
+}

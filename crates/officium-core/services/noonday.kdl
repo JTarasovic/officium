@@ -1,0 +1,138 @@
+// An Order of Service for Noonday, BCP 1979 pp. 103–107, in the book's
+// order. The text is checked against the printed book with the Prayer
+// Book's others (`cargo xtask check`, crates/officium-core/data/bcp/README.md).
+// The format: docs/services.md.
+
+title "An Order of Service for Noonday"
+
+versicles {
+    officiant "O God, make speed to save us."
+    people "O Lord, make haste to help us."
+}
+rubric "Officiant and People"
+people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." when=lent
+people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen. Alleluia." unless=lent
+
+hymn opening label="A suitable hymn may be sung"
+
+// "One or more of the following Psalms is sung or said": each is said or
+// not, and all three are, as the book prints them.
+rubric "One or more of the following Psalms is sung or said. Other suitable selections include Psalms 19, 67, one or more sections of Psalm 119, or a selection from Psalms 120 through 133."
+choose psalm-119 label="Psalm 119:105–112" {
+    option said label="Said" {
+        psalm "119:105–112"
+    }
+    option none label="Not said"
+}
+choose psalm-121 label="Psalm 121" {
+    option said label="Said" {
+        psalm 121
+    }
+    option none label="Not said"
+}
+choose psalm-126 label="Psalm 126" {
+    option said label="Said" {
+        psalm 126
+    }
+    option none label="Not said"
+}
+rubric "At the end of the Psalms is sung or said"
+canticle people=#true """
+    Glory to the Father, and to the Son, and to the Holy Spirit: *
+        as it was in the beginning, is now, and will be for ever. Amen.
+    """
+
+rubric "One of the following, or some other suitable passage of Scripture, is read"
+choose reading label="The Reading" {
+    option romans label="Romans 5:5" {
+        sentence "The love of God has been poured into our hearts through the Holy Spirit that has been given to us." cite="Romans 5:5"
+        versicles {
+            people "Thanks be to God."
+        }
+    }
+    option corinthians label="2 Corinthians 5:17–18" {
+        sentence "If anyone is in Christ he is a new creation; the old has passed away, behold the new has come. All this is from God, who through Christ reconciled us to himself and gave us the ministry of reconciliation." cite="2 Corinthians 5:17–18"
+        versicles {
+            people "Thanks be to God."
+        }
+    }
+    option malachi label="Malachi 1:11" {
+        sentence "From the rising of the sun to its setting my Name shall be great among the nations, and in every place incense shall be offered to my Name, and a pure offering; for my Name shall be great among the nations, says the Lord of Hosts." cite="Malachi 1:11"
+        versicles {
+            people "Thanks be to God."
+        }
+    }
+}
+rubric "A meditation, silent or spoken, may follow."
+
+rubric "The Officiant then begins the Prayers"
+// The book sets the people's "Christ, have mercy" in italics.
+versicles {
+    officiant "Lord, have mercy."
+    people "Christ, have mercy."
+    officiant "Lord, have mercy."
+}
+rubric "Officiant and People"
+choose lords-prayer label="The Lord’s Prayer" {
+    option traditional label="Traditional" {
+        canticle people=#true """
+            Our Father, who art in heaven,
+                hallowed be thy Name,
+                thy kingdom come,
+                thy will be done,
+                on earth as it is in heaven.
+            Give us this day our daily bread.
+            And forgive us our trespasses,
+                as we forgive those
+                who trespass against us.
+            And lead us not into temptation,
+                but deliver us from evil.
+            """
+    }
+    option contemporary label="Contemporary" {
+        canticle people=#true """
+            Our Father in heaven,
+                hallowed be your Name,
+                your kingdom come,
+                your will be done,
+                on earth as in heaven.
+            Give us today our daily bread.
+            Forgive us our sins
+                as we forgive those
+                who sin against us.
+            Save us from the time of trial,
+                and deliver us from evil.
+            """
+    }
+}
+versicles {
+    officiant "Lord, hear our prayer;"
+    people "And let our cry come to you."
+    officiant "Let us pray."
+}
+
+rubric "The Officiant then says one of the following Collects. If desired, the Collect of the Day may be used."
+choose noonday-collect label="The Collect" {
+    option holy-spirit label="Heavenly Father, send your Holy Spirit" {
+        text "Heavenly Father, send your Holy Spirit into our hearts, to direct and rule us according to your will, to comfort us in all our afflictions, to defend us from all error, and to lead us into all truth; through Jesus Christ our Lord. Amen."
+    }
+    option cross label="Blessed Savior, at this hour you hung upon the cross" {
+        text "Blessed Savior, at this hour you hung upon the cross, stretching out your loving arms: Grant that all the peoples of the earth may look to you and be saved; for your tender mercies’ sake. Amen."
+    }
+    option st-paul label="Almighty Savior, who at noonday called your servant Saint Paul" {
+        text "Almighty Savior, who at noonday called your servant Saint Paul to be an apostle to the Gentiles: We pray you to illumine the world with the radiance of your glory, that all nations may come and worship you; for you live and reign for ever and ever. Amen."
+    }
+    option peace label="Lord Jesus Christ, you said to your apostles" {
+        text "Lord Jesus Christ, you said to your apostles, “Peace I give to you; my own peace I leave with you:” Regard not our sins, but the faith of your Church, and give to us the peace and unity of that heavenly City, where with the Father and the Holy Spirit you live and reign, now and for ever. Amen."
+    }
+    option of-the-day label="The Collect of the Day" {
+        collect
+    }
+}
+rubric "Free intercessions may be offered."
+
+rubric "The service concludes as follows"
+versicles {
+    officiant "Let us bless the Lord."
+    people "Thanks be to God."
+}

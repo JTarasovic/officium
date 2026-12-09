@@ -49,7 +49,11 @@ impl Fill for Propers {
                     Office::Morning => a.morning_psalms,
                     Office::Evening => a.evening_psalms,
                 };
-                psalms.appointed.iter().flat_map(|p| psalm(p)).collect()
+                psalms
+                    .appointed
+                    .iter()
+                    .flat_map(|p| texts::cited_psalm(p))
+                    .collect()
             }
             Slot::Lesson(which) => {
                 let read = lessons(&self.day, self.office, Division::of(chosen));
@@ -187,63 +191,6 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
             passed,
         },
     }
-}
-
-/// A psalm as the lectionary appoints it: `"146"`, `"[100]"` (which may be
-/// left out), `"21:1–7(8–14)"` (the verses in parentheses may be). All of
-/// it is printed.
-fn psalm(cited: &str) -> Vec<Block> {
-    let bare = cited.trim_matches(['[', ']']);
-    let (n, verses) = match bare.split_once(':') {
-        Some((n, v)) => (n, Some(v)),
-        None => (bare, None),
-    };
-    let Some(p) = n.parse().ok().and_then(texts::psalm) else {
-        return Vec::new();
-    };
-    let Some(verses) = verses else {
-        return p.blocks();
-    };
-    let ranges = verse_ranges(verses);
-    let wanted = |v: u32| ranges.iter().any(|r| r.contains(&v));
-    let mut blocks = Vec::new();
-    for (part, block) in p.parts.iter().zip(p.blocks()) {
-        if !part.verses.iter().any(|v| v.n.is_some_and(wanted)) {
-            continue;
-        }
-        if let Block::Psalm {
-            title,
-            latin,
-            people,
-            ..
-        } = block
-        {
-            blocks.push(Block::Psalm {
-                title,
-                latin,
-                cite: Some(format!("{n}:{verses}")),
-                people,
-                verses: part
-                    .verses
-                    .iter()
-                    .filter(|v| v.n.is_some_and(wanted))
-                    .cloned()
-                    .collect(),
-            });
-        }
-    }
-    blocks
-}
-
-/// `"1–7(8–14)31–38"`: every range, those in parentheses too.
-fn verse_ranges(s: &str) -> Vec<std::ops::RangeInclusive<u32>> {
-    s.split(['(', ')', ','])
-        .filter_map(|r| {
-            let r = r.trim();
-            let (a, b) = r.split_once(['–', '-']).unwrap_or((r, r));
-            Some(a.trim().parse().ok()?..=b.trim().parse().ok()?)
-        })
-        .collect()
 }
 
 /// The tag of the collect of the day (`texts::collect`): the day's own, or
@@ -385,18 +332,5 @@ mod tests {
             assert_eq!(cites("2026-12-28", Morning, division).len(), 2);
             assert_eq!(cites("2026-12-28", Evening, division).len(), 2);
         }
-    }
-
-    #[test]
-    fn psalms_in_part() {
-        let b = psalm("21:1–7(8–14)");
-        let Block::Psalm { verses, cite, .. } = &b[0] else {
-            panic!()
-        };
-        assert_eq!(verses.len(), 14);
-        assert_eq!(cite.as_deref(), Some("21:1–7(8–14)"));
-        // Psalm 119:1–24: three of its parts.
-        assert_eq!(psalm("119:1–24").len(), 3);
-        assert_eq!(psalm("[100]").len(), 1);
     }
 }

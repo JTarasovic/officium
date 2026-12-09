@@ -71,8 +71,9 @@ pub(super) enum Block {
     Canticle(Canticle),
     /// A canticle of the Prayer Book's, by its number (`texts`).
     BookCanticle(u32),
-    /// A psalm of the Prayer Book's Psalter, whole.
-    BookPsalm(u32),
+    /// A psalm of the Prayer Book's Psalter, as cited: `"121"`, or
+    /// `"119:105–112"` for some of its verses.
+    BookPsalm(String),
 }
 
 #[derive(Clone, Debug)]
@@ -428,9 +429,19 @@ impl Parser<'_> {
                 } else {
                     crate::texts::psalm(n)
                         .ok_or_else(|| self.err(node, format!("no psalm {n}")))?;
-                    Block::BookPsalm(n)
+                    Block::BookPsalm(n.to_string())
                 };
                 (block, props)
+            }
+            // Some of a psalm's verses: `psalm "119:105–112"`.
+            "psalm" => {
+                self.no_children(node)?;
+                let props = self.props(node, &[])?;
+                let cited = self.one_arg(node)?;
+                if crate::texts::cited_psalm(&cited).is_empty() {
+                    return Err(self.err(node, format!("no psalm {cited}")));
+                }
+                (Block::BookPsalm(cited), props)
             }
             "canticle" => {
                 self.no_children(node)?;
