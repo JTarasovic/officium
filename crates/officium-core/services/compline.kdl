@@ -1,0 +1,212 @@
+// An Order for Compline, BCP 1979 pp. 127–135, in the book's order. The
+// text is checked against the printed book with the Prayer Book's others
+// (`cargo xtask check`, crates/officium-core/data/bcp/README.md). The
+// format: docs/services.md.
+
+title "An Order for Compline"
+
+rubric "The Officiant begins"
+text "The Lord Almighty grant us a peaceful night and a perfect end. Amen."
+versicles {
+    officiant "Our help is in the Name of the Lord;"
+    people "The maker of heaven and earth."
+}
+
+choose confession label="Confession of Sin" {
+    option said label="Said" {
+        rubric "The Officiant may then say"
+        text "Let us confess our sins to God."
+        rubric "Officiant and People"
+        people """
+            Almighty God, our heavenly Father:
+            We have sinned against you,
+            through our own fault,
+            in thought, and word, and deed,
+            and in what we have left undone.
+            For the sake of your Son our Lord Jesus Christ,
+            forgive us all our offenses;
+            and grant that we may serve you
+            in newness of life,
+            to the glory of your Name. Amen.
+            """
+        rubric "Officiant"
+        text "May the Almighty God grant us forgiveness of all our sins, and the grace and comfort of the Holy Spirit. Amen."
+    }
+    option none label="Not said"
+}
+
+rubric "The Officiant then says"
+versicles {
+    officiant "O God, make speed to save us."
+    people "O Lord, make haste to help us."
+}
+rubric "Officiant and People"
+people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." when=lent
+people "Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen. Alleluia." unless=lent
+
+// "One or more of the following Psalms are sung or said": each is said or
+// not, and all four are, as the book prints them.
+rubric "One or more of the following Psalms are sung or said. Other suitable selections may be substituted."
+choose psalm-4 label="Psalm 4" {
+    option said label="Said" {
+        psalm 4
+    }
+    option none label="Not said"
+}
+choose psalm-31 label="Psalm 31:1–6" {
+    option said label="Said" {
+        psalm "31:1–6"
+    }
+    option none label="Not said"
+}
+choose psalm-91 label="Psalm 91" {
+    option said label="Said" {
+        psalm 91
+    }
+    option none label="Not said"
+}
+choose psalm-134 label="Psalm 134" {
+    option said label="Said" {
+        psalm 134
+    }
+    option none label="Not said"
+}
+rubric "At the end of the Psalms is sung or said"
+canticle people=#true """
+    Glory to the Father, and to the Son, and to the Holy Spirit: *
+        as it was in the beginning, is now, and will be for ever. Amen.
+    """
+
+rubric "One of the following, or some other suitable passage of Scripture, is read"
+choose reading label="The Reading" {
+    option jeremiah label="Jeremiah 14:9, 22" {
+        sentence "Lord, you are in the midst of us, and we are called by your Name: Do not forsake us, O Lord our God." cite="Jeremiah 14:9, 22"
+        versicles {
+            people "Thanks be to God."
+        }
+    }
+    option matthew label="Matthew 11:28–30" {
+        sentence "Come to me, all who labor and are heavy-laden, and I will give you rest. Take my yoke upon you, and learn from me; for I am gentle and lowly in heart, and you will find rest for your souls. For my yoke is easy, and my burden is light." cite="Matthew 11:28–30"
+        versicles {
+            people "Thanks be to God."
+        }
+    }
+    option hebrews label="Hebrews 13:20–21" {
+        sentence "May the God of peace, who brought again from the dead our Lord Jesus, the great shepherd of the sheep, by the blood of the eternal covenant, equip you with everything good that you may do his will, working in you that which is pleasing in his sight; through Jesus Christ, to whom be glory for ever and ever." cite="Hebrews 13:20–21"
+        versicles {
+            people "Thanks be to God."
+        }
+    }
+    option peter label="1 Peter 5:8–9a" {
+        sentence "Be sober, be watchful. Your adversary the devil prowls around like a roaring lion, seeking someone to devour. Resist him, firm in your faith." cite="1 Peter 5:8–9a"
+        versicles {
+            people "Thanks be to God."
+        }
+    }
+}
+
+hymn evening label="A hymn suitable for the evening may be sung"
+
+rubric "Then follows"
+versicles {
+    v "Into your hands, O Lord, I commend my spirit;"
+    r "For you have redeemed me, O Lord, O God of truth."
+    v "Keep us, O Lord, as the apple of your eye;"
+    r "Hide us under the shadow of your wings."
+}
+
+// The book sets the people's "Christ, have mercy" in italics.
+versicles {
+    officiant "Lord, have mercy."
+    people "Christ, have mercy."
+    officiant "Lord, have mercy."
+}
+rubric "Officiant and People"
+choose lords-prayer label="The Lord’s Prayer" {
+    option traditional label="Traditional" {
+        canticle people=#true """
+            Our Father, who art in heaven,
+                hallowed be thy Name,
+                thy kingdom come,
+                thy will be done,
+                on earth as it is in heaven.
+            Give us this day our daily bread.
+            And forgive us our trespasses,
+                as we forgive those
+                who trespass against us.
+            And lead us not into temptation,
+                but deliver us from evil.
+            """
+    }
+    option contemporary label="Contemporary" {
+        canticle people=#true """
+            Our Father in heaven,
+                hallowed be your Name,
+                your kingdom come,
+                your will be done,
+                on earth as in heaven.
+            Give us today our daily bread.
+            Forgive us our sins
+                as we forgive those
+                who sin against us.
+            Save us from the time of trial,
+                and deliver us from evil.
+            """
+    }
+}
+versicles {
+    officiant "Lord, hear our prayer;"
+    people "And let our cry come to you."
+    officiant "Let us pray."
+}
+
+// "One of the following Collects", and a fifth "for Saturdays", the
+// default on a Saturday.
+rubric "The Officiant then says one of the following Collects"
+choose compline-collect label="The Collect" {
+    option light label="Be our light in the darkness" {
+        text "Be our light in the darkness, O Lord, and in your great mercy defend us from all perils and dangers of this night; for the love of your only Son, our Savior Jesus Christ. Amen."
+    }
+    option present label="Be present, O merciful God" {
+        text "Be present, O merciful God, and protect us through the hours of this night, so that we who are wearied by the changes and chances of this life may rest in your eternal changelessness; through Jesus Christ our Lord. Amen."
+    }
+    option look-down label="Look down, O Lord, from your heavenly throne" {
+        text "Look down, O Lord, from your heavenly throne, and illumine this night with your celestial brightness; that by night as by day your people may glorify your holy Name; through Jesus Christ our Lord. Amen."
+    }
+    option visit label="Visit this place, O Lord" {
+        text "Visit this place, O Lord, and drive far from it all snares of the enemy; let your holy angels dwell with us to preserve us in peace; and let your blessing be upon us always; through Jesus Christ our Lord. Amen."
+    }
+    option saturdays label="A Collect for Saturdays" when=saturday {
+        rubric "A Collect for Saturdays"
+        text "We give you thanks, O God, for revealing your Son Jesus Christ to us by the light of his resurrection: Grant that as we sing your glory at the close of this day, our joy may abound in the morning as we celebrate the Paschal mystery; through Jesus Christ our Lord. Amen."
+    }
+}
+
+rubric "One of the following prayers may be added"
+choose prayer label="A prayer added" {
+    option keep-watch label="Keep watch, dear Lord" {
+        text "Keep watch, dear Lord, with those who work, or watch, or weep this night, and give your angels charge over those who sleep. Tend the sick, Lord Christ; give rest to the weary, bless the dying, soothe the suffering, pity the afflicted, shield the joyous; and all for your love’s sake. Amen."
+    }
+    option providence label="O God, your unfailing providence" {
+        text "O God, your unfailing providence sustains the world we live in and the life we live: Watch over those, both night and day, who work while others sleep, and grant that we may never forget that our common life depends upon each other’s toil; through Jesus Christ our Lord. Amen."
+    }
+    option none label="None"
+}
+rubric "Silence may be kept, and free intercessions and thanksgivings may be offered."
+
+// "In Easter Season, add Alleluia, alleluia, alleluia", before the Song
+// of Simeon and after it.
+rubric "The service concludes with the Song of Simeon with this Antiphon, which is sung or said by all"
+people "Guide us waking, O Lord, and guard us sleeping; that awake we may watch with Christ, and asleep we may rest in peace." unless=easter
+people "Guide us waking, O Lord, and guard us sleeping; that awake we may watch with Christ, and asleep we may rest in peace. Alleluia, alleluia, alleluia." when=easter
+canticle 17
+rubric "All repeat the Antiphon"
+people "Guide us waking, O Lord, and guard us sleeping; that awake we may watch with Christ, and asleep we may rest in peace." unless=easter
+people "Guide us waking, O Lord, and guard us sleeping; that awake we may watch with Christ, and asleep we may rest in peace. Alleluia, alleluia, alleluia." when=easter
+
+versicles {
+    officiant "Let us bless the Lord."
+    people "Thanks be to God."
+}
+rubric "The Officiant concludes"
+text "The almighty and merciful Lord, Father, Son, and Holy Spirit, bless us and keep us. Amen."
