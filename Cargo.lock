@@ -4170,7 +4170,7 @@ dependencies = [
 
 [[package]]
 name = "officium"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "officium-core",
@@ -4184,7 +4184,7 @@ dependencies = [
 
 [[package]]
 name = "officium-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dirs",
  "getrandom 0.4.4",
@@ -8046,7 +8046,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kdl",
  "officium-core",
