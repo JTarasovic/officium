@@ -11,10 +11,13 @@
 //! `cargo xtask fetch`: every witness page, afresh, into the cache.
 //!
 //! `cargo xtask notices [--check]`: `THIRD-PARTY-NOTICES.txt`.
+//!
+//! `cargo xtask icons`: the app's icons, from `packaging/icons/`'s SVGs.
 
 mod bible;
 mod check;
 mod fetch;
+mod icons;
 mod import;
 mod markup;
 mod notices;
@@ -44,11 +47,13 @@ fn main() -> ExitCode {
             check::fetch()
         }
         ["notices"] => notices::run(flag("--check")),
+        ["icons"] => icons::run(),
         ["check"] => check::run(None),
         ["check", what] => check::run(Some(what)),
         _ => Err("usage: cargo xtask import <psalter|canticles|collects> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh|--offline]
        cargo xtask fetch
-       cargo xtask notices [--check]".into()),
+       cargo xtask notices [--check]
+       cargo xtask icons".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
