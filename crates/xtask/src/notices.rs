@@ -17,7 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
@@ -173,7 +173,7 @@ fn head(root: &Path) -> Result<String, String> {
 
 fn cargo_about(root: &Path) -> Result<Value, String> {
     let json = root.join("target").join("about.json");
-    let status = Command::new("cargo")
+    let output = Command::new("cargo")
         .current_dir(root)
         .args([
             "about",
@@ -186,9 +186,18 @@ fn cargo_about(root: &Path) -> Result<Value, String> {
             "-o",
         ])
         .arg(&json)
-        .status()
+        .stderr(Stdio::piped())
+        .output()
         .map_err(|e| format!("cargo about: {e} (mise installs it: `mise install`)"))?;
-    if !status.success() {
+    // cargo-about warns on every crate under a LicenseRef, whose text it never
+    // reads: Slint's is added above, so drop those lines and keep the rest.
+    let quiet = format!("{SLINT} has no license file for crate");
+    for line in String::from_utf8_lossy(&output.stderr).lines() {
+        if !line.contains(&quiet) {
+            eprintln!("{line}");
+        }
+    }
+    if !output.status.success() {
         return Err(
             "cargo about failed: a crate's license isn't in about.toml's accepted list?".into(),
         );
