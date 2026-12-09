@@ -1,3 +1,5 @@
+<img src="packaging/icons/officium-256.png" alt="" width="96">
+
 # officium
 
 Episcopal services for a given day, from the Book of Common Prayer (1979), to PDF and DOCX.
@@ -18,4 +20,4 @@ MIT or Apache-2.0, at your option. What officium is built from, and its licenses
 
 The UI is built with [Slint](https://slint.dev), under its royalty-free license; this badge is its attribution:
 
-[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
+<a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" width="160"></a>
