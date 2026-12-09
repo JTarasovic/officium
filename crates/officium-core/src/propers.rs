@@ -1,9 +1,9 @@
 //! A day's propers for a service's slots: the psalms and lessons the office
 //! lectionary appoints, and the collect of the day.
 
-use crate::bible::{self, Chain, Found};
+use crate::bible::{self, Chain, Citation, Found};
 use crate::calendar::{Day, LectionaryYear, Lesson, Lessons, Observance, Readings, Week, easter};
-use crate::service::{Block, Choices, Fill, Office, Reading, Slot, holy_day_tag};
+use crate::service::{Block, Choices, Fill, Lection, Office, Reading, Slot, holy_day_tag};
 use crate::texts;
 
 /// What fills a template's slots on a day, at an office. Hymns and the
@@ -73,7 +73,7 @@ impl Fill for Propers {
                     .expect("every day has a collect (texts tests)");
                 vec![Block::prayer(&c.text)]
             }
-            Slot::Hymn { .. } | Slot::Sermon => Vec::new(),
+            Slot::Hymn { .. } | Slot::Sermon | Slot::Reading { .. } => Vec::new(),
         }
     }
 }
@@ -138,11 +138,44 @@ fn other_years_first(day: &Day) -> Option<Lesson> {
 /// translation in `bibles` that has it. A lesson that fell back is labeled
 /// with its translation: "Baruch 3:1–8 (RV)".
 fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
-    let Some(c) = bible::cite(&l.citation) else {
+    cited_block(bible::cite(&l.citation), &l.citation, title, bibles)
+}
+
+/// A reading the user typed in, as `lesson_block` has it. The Gospel's
+/// announcement is the Eucharist's ("The Holy Gospel of our Lord Jesus
+/// Christ according to Luke."), and `response` the people's after it.
+pub fn typed_reading(typed: &str, which: Lection, response: Option<&str>, bibles: &Chain) -> Block {
+    let c = bible::cite_typed(typed);
+    let evangelist = c
+        .as_ref()
+        .and_then(|c| c.evangelist())
+        .filter(|_| which == Lection::Gospel)
+        .map(str::to_owned);
+    let mut block = cited_block(c, typed.trim(), which.title(), bibles);
+    if let (
+        Block::Lesson {
+            announce,
+            response: r,
+            ..
+        },
+        Some(e),
+    ) = (&mut block, evangelist)
+    {
+        *announce = format!("The Holy Gospel of our Lord Jesus Christ according to {e}.");
+        *r = response.map(str::to_owned);
+    }
+    block
+}
+
+/// A reading's block, from its citation read (`None` if it couldn't be),
+/// and the citation as given.
+fn cited_block(c: Option<Citation>, given: &str, title: &str, bibles: &Chain) -> Block {
+    let Some(c) = c else {
         return Block::Lesson {
             title: title.into(),
-            cite: l.citation.clone(),
+            cite: given.to_owned(),
             announce: String::new(),
+            response: None,
             text: Vec::new(),
             acknowledgment: None,
             fums: Vec::new(),
@@ -175,6 +208,7 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
                     cite
                 },
                 announce,
+                response: None,
                 text: text.paragraphs,
                 acknowledgment: Some(text.acknowledgment),
                 fums: text.fums,
@@ -185,6 +219,7 @@ fn lesson_block(l: &Lesson, title: &str, bibles: &Chain) -> Block {
             title: title.into(),
             cite: c.full,
             announce,
+            response: None,
             text: Vec::new(),
             acknowledgment: None,
             fums: Vec::new(),

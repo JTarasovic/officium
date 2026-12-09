@@ -162,6 +162,55 @@ pub enum Slot {
     Hymn { name: String, label: String },
     /// The sermon, if there is one.
     Sermon,
+    /// A reading the user typed in: at the Eucharist, the First Reading,
+    /// the Psalm, the Second Reading or the Gospel. `response`: what the
+    /// people say after its announcement ("Glory to you, Lord Christ.").
+    Reading {
+        which: Lection,
+        response: Option<String>,
+    },
+}
+
+/// A reading of the Eucharist's, which the user types in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Lection {
+    First,
+    Psalm,
+    Second,
+    Gospel,
+}
+
+impl Lection {
+    pub const ALL: [Lection; 4] = [
+        Lection::First,
+        Lection::Psalm,
+        Lection::Second,
+        Lection::Gospel,
+    ];
+
+    /// Its name in a template: `reading first`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Lection::First => "first",
+            Lection::Psalm => "psalm",
+            Lection::Second => "second",
+            Lection::Gospel => "gospel",
+        }
+    }
+
+    /// Its title, printed and in the window: "The First Reading".
+    pub fn title(self) -> &'static str {
+        match self {
+            Lection::First => "The First Reading",
+            Lection::Psalm => "The Psalm",
+            Lection::Second => "The Second Reading",
+            Lection::Gospel => "The Gospel",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Lection> {
+        Lection::ALL.into_iter().find(|l| l.name() == name)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -471,7 +520,9 @@ impl Parser<'_> {
                 (Block::Canticle(c), props)
             }
             "choose" => return self.choose(node),
-            "psalms" | "lesson" | "collect" | "hymn" | "sermon" => return self.slot(node),
+            "psalms" | "lesson" | "collect" | "hymn" | "sermon" | "reading" => {
+                return self.slot(node);
+            }
             _ => return Err(self.err(node, format!("no such part `{name}` (docs/services.md)"))),
         };
         Ok(Node::Block(block, self.cond(node, &props)?))
@@ -479,7 +530,12 @@ impl Parser<'_> {
 
     fn slot(&mut self, node: &KdlNode) -> Result<Node, Error> {
         let name = node.name().value();
-        let props = self.props(node, if name == "hymn" { &["label"] } else { &[] })?;
+        let allowed: &[&str] = match name {
+            "hymn" => &["label"],
+            "reading" => &["response"],
+            _ => &[],
+        };
+        let props = self.props(node, allowed)?;
         let cond = self.cond(node, &props)?;
         let slot = match name {
             "psalms" => match self.one_arg(node)?.as_str() {
@@ -507,6 +563,17 @@ impl Parser<'_> {
             "sermon" => {
                 self.no_args(node)?;
                 Slot::Sermon
+            }
+            "reading" => {
+                let Some(which) = Lection::from_name(&self.one_arg(node)?) else {
+                    return Err(
+                        self.err(node, "`reading` is `first`, `psalm`, `second` or `gospel`")
+                    );
+                };
+                Slot::Reading {
+                    which,
+                    response: self.text_prop(node, &props, "response")?,
+                }
             }
             _ => {
                 let name = self.one_arg(node)?;

@@ -5,8 +5,11 @@ use std::collections::BTreeMap;
 
 use crate::bible::Chain;
 use crate::calendar::{Date, Day};
-use crate::propers::Propers;
-use crate::service::{Block, Choices, Fill, Office, Service, Slot, Template, services, tags_of};
+use crate::propers::{Propers, typed_reading};
+use crate::service::{
+    Block, Choices, Fill, Lection, Office, Service, Slot, Template, services, tags_of,
+};
+use crate::{bible, texts};
 
 /// The services officium ships.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -98,6 +101,8 @@ pub struct Order {
     pub hymns: BTreeMap<String, Hymn>,
     /// The sermon, notices, or nothing: paragraphs split by blank lines.
     pub sermon: String,
+    /// The Eucharist's readings, cited as the user typed them.
+    pub readings: BTreeMap<Lection, String>,
 }
 
 impl Order {
@@ -110,7 +115,26 @@ impl Order {
             choices: Choices::from([("officiant".to_owned(), officiant.to_owned())]),
             hymns: BTreeMap::new(),
             sermon: String::new(),
+            readings: BTreeMap::new(),
         }
+    }
+
+    /// The readings typed in that can't be read, but for their citations:
+    /// an unknown book, verses that can't be made out, a psalm the Psalter
+    /// hasn't.
+    pub fn unread(&self) -> Vec<(Lection, String)> {
+        self.readings
+            .iter()
+            .map(|(l, typed)| (*l, typed.trim()))
+            .filter(|(l, typed)| {
+                !typed.is_empty()
+                    && match l {
+                        Lection::Psalm => texts::typed_psalms(typed).is_none(),
+                        _ => bible::cite_typed(typed).is_none_or(|c| c.passage.is_none()),
+                    }
+            })
+            .map(|(l, typed)| (l, typed.to_owned()))
+            .collect()
     }
 
     /// The service, its lessons from `bibles`.
@@ -178,6 +202,23 @@ impl Fill for Filled<'_> {
                 } else {
                     vec![Block::Sermon { text }]
                 }
+            }
+            Slot::Reading { which, response } => {
+                let typed = self.order.readings.get(which).map_or("", |s| s.trim());
+                if typed.is_empty() {
+                    return Vec::new();
+                }
+                if *which == Lection::Psalm
+                    && let Some(psalms) = texts::typed_psalms(typed)
+                {
+                    return psalms.iter().flat_map(|p| texts::cited_psalm(p)).collect();
+                }
+                vec![typed_reading(
+                    typed,
+                    *which,
+                    response.as_deref(),
+                    &self.propers.bibles,
+                )]
             }
             _ => self.propers.fill(slot, chosen),
         }
@@ -340,6 +381,128 @@ mod tests {
             [
                 ("The First Lesson", "Isaiah 40:25–31"),
                 ("The Second Lesson", "Ephesians 1:15–23")
+            ]
+        );
+    }
+
+    /// A service of the readings alone, for `order`'s day and readings.
+    fn readings(order: &Order) -> Service {
+        let template = Template::parse(
+            r#"
+title "The Readings"
+reading first {
+    versicles {
+        reader "The Word of the Lord."
+        people "Thanks be to God."
+    }
+}
+reading psalm
+reading second
+reading gospel response="Glory to you, Lord Christ." {
+    versicles {
+        deacon "The Gospel of the Lord."
+        people "Praise to you, Lord Christ."
+    }
+}
+"#,
+        )
+        .unwrap();
+        let day = Day::of(order.date);
+        template.build(
+            &tags_of(&day),
+            &order.choices,
+            &Filled {
+                propers: Propers {
+                    day,
+                    office: Office::Morning,
+                    bibles: Chain::default(),
+                },
+                order,
+            },
+        )
+    }
+
+    #[test]
+    fn the_readings_as_typed() {
+        let mut order = st_john();
+        let s = readings(&order);
+        assert_eq!(s.readings, Lection::ALL, "every reading met, in order");
+        assert!(s.blocks.is_empty(), "nothing typed, nothing printed");
+
+        order.readings = BTreeMap::from([
+            (Lection::First, "isaiah 40:1-2".into()),
+            (Lection::Psalm, "Psalm 117".into()),
+            (Lection::Second, " ".into()),
+            (Lection::Gospel, "John 11:35".into()),
+        ]);
+        let s = readings(&order);
+        assert_eq!(
+            lesson_titles(&s),
+            [
+                ("The First Reading", "Isaiah 40:1–2"),
+                ("The Gospel", "John 11:35")
+            ]
+        );
+        let Block::Lesson {
+            announce,
+            response,
+            text,
+            ..
+        } = &s.blocks[0]
+        else {
+            panic!("{:?}", s.blocks[0])
+        };
+        assert_eq!(announce, "A Reading from the Book of Isaiah.");
+        assert_eq!(response, &None);
+        assert!(!text.is_empty(), "from the RV");
+        // The people's response follows the First Reading, then the psalm.
+        assert!(matches!(&s.blocks[1], Block::Versicles { .. }));
+        assert!(matches!(&s.blocks[2], Block::Psalm { title: Some(t), .. } if t == "Psalm 117"));
+        let Block::Lesson {
+            announce,
+            response,
+            text,
+            ..
+        } = &s.blocks[3]
+        else {
+            panic!("{:?}", s.blocks[3])
+        };
+        assert_eq!(
+            announce,
+            "The Holy Gospel of our Lord Jesus Christ according to John."
+        );
+        assert_eq!(response.as_deref(), Some("Glory to you, Lord Christ."));
+        assert_eq!(text[0].lines, ["Jesus wept."]);
+        assert!(order.unread().is_empty());
+    }
+
+    #[test]
+    fn a_reading_that_cant_be_read_prints_as_typed() {
+        let mut order = st_john();
+        order.readings = BTreeMap::from([
+            (Lection::First, "Hezekiah 1:1-5".into()),
+            (Lection::Psalm, "Psalm 151".into()),
+            (Lection::Gospel, "Mark 1".into()),
+        ]);
+        let s = readings(&order);
+        assert_eq!(
+            lesson_titles(&s),
+            [
+                ("The First Reading", "Hezekiah 1:1-5"),
+                ("The Psalm", "Psalm 151"),
+                ("The Gospel", "Mark 1")
+            ]
+        );
+        assert!(s.blocks.iter().all(|b| match b {
+            Block::Lesson { text, .. } => text.is_empty(),
+            _ => true,
+        }));
+        assert_eq!(
+            order.unread(),
+            [
+                (Lection::First, "Hezekiah 1:1-5".to_owned()),
+                (Lection::Psalm, "Psalm 151".to_owned()),
+                (Lection::Gospel, "Mark 1".to_owned())
             ]
         );
     }
