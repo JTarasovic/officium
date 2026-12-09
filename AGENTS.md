@@ -19,6 +19,11 @@ A desktop app that puts together an Episcopal service for a given day, from the 
 ## Changes
 
 - A branch per issue (`<issue>-<slug>`), a pull request, squash-merged: the PR title becomes the commit on `main`; `Closes #n` in the body
+- Commit messages and PR titles: [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), `type(scope): summary`. The summary is imperative, starts lowercase and has no full stop: `feat(services): add Evening Prayer, Rite One`
+  - Types: `feat` (something new a user can do or see), `fix`, `docs`, `refactor`, `perf`, `test`, `build` (Cargo, mise, `packaging/`), `ci` (workflows), `chore` (version bumps and the rest)
+  - Scope, optional: the part it changes: `services`, `texts`, `calendar`, `bible`, `typesetting`, `booklet`, `docx`, `ui`, `xtask`, `release`, `notices`
+  - A breaking change (to settings, or a saved file the app reads back): `!` before the colon, and a `BREAKING CHANGE:` footer
+  - A version bump: `chore(release): 0.3.0`
 - When the work is done and `mise run check` passes, commit, push and open the pull request without asking. Merging is the owner's
 - Releases: push a `v*` tag; `.github/workflows/release.yml` builds Windows, macOS (universal) and Linux and publishes them. It doesn't run on PRs: after changing it or `packaging/`, run it by hand (`gh workflow run release.yml --ref <branch>`), which only builds
 
