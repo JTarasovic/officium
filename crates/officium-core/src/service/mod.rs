@@ -305,7 +305,7 @@ impl Template {
             nodes: &[Node],
             subheadings: bool,
             at: &mut String,
-            seen: &mut Vec<String>,
+            depth: usize,
             out: &mut Vec<(String, String)>,
         ) {
             use template::Block as T;
@@ -313,7 +313,7 @@ impl Template {
                 match n {
                     Node::Block(b, _) => {
                         if let T::Heading(t) | T::Subheading(t) = b
-                            && !seen.iter().any(|s| s == "option:")
+                            && depth == 0
                         {
                             *at = t.clone();
                         }
@@ -336,20 +336,17 @@ impl Template {
                             | T::BookPsalm(_) => {}
                         }
                     }
+                    // A choice made again is walked where it was defined; one
+                    // defined again with options of its own, as the officiant
+                    // is inside a part, is walked too.
                     Node::Choose(c, _) => {
-                        if seen.contains(&c.name) {
+                        if c.again {
                             continue;
                         }
-                        seen.push(c.name.clone());
                         let outer = at.clone();
                         for o in &c.options {
                             *at = format!("{}: {}", c.label, o.label);
-                            // Inside an option until its end, but the choices
-                            // met in it stay met.
-                            let inside = seen.len();
-                            seen.push("option:".into());
-                            walk(&o.body, subheadings, at, seen, out);
-                            seen.remove(inside);
+                            walk(&o.body, subheadings, at, depth + 1, out);
                         }
                         *at = outer;
                     }
@@ -360,14 +357,14 @@ impl Template {
                         {
                             out.push((at.clone(), r.clone()));
                         }
-                        walk(then, subheadings, at, seen, out)
+                        walk(then, subheadings, at, depth, out)
                     }
                 }
             }
         }
         let mut out = vec![(self.title.clone(), self.title.clone())];
         let mut at = self.title.clone();
-        walk(&self.body, subheadings, &mut at, &mut Vec::new(), &mut out);
+        walk(&self.body, subheadings, &mut at, 0, &mut out);
         out
     }
 

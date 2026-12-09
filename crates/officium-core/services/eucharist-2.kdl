@@ -209,10 +209,10 @@ rubric "Those who suffer and those in any trouble"
 rubric "The departed (with commemoration of a saint when appropriate)"
 
 // "If there is no celebration of the Communion, or if a priest is not
-// available, the service is concluded as directed on page 406": all that
-// is appointed through the Prayers of the People; a hymn or anthem, and the
-// offerings; then the Lord's Prayer and the Grace (pp. 406–407). A
-// Confession of Sin is then the Penitential Order's, before the service.
+// available, the service is concluded as directed on page 406": a priest
+// celebrates; a deacon, as the bishop authorizes, may give Communion from the
+// reserved Sacrament (p. 408); else, a deacon or lay reader, the service
+// ends as on p. 407.
 choose officiant {
     option priest {
         choose confession label="Confession of Sin" {
@@ -237,8 +237,18 @@ choose officiant {
                     and walk in your ways,
                     to the glory of your Name. Amen.
                     """
-                rubric "The Bishop when present, or the Priest, stands and says"
-                text "Almighty God have mercy on you, forgive you all your sins through our Lord Jesus Christ, strengthen you in all goodness, and by the power of the Holy Spirit keep you in eternal life. Amen."
+                choose officiant {
+                    option priest {
+                        rubric "The Bishop when present, or the Priest, stands and says"
+                        text "Almighty God have mercy on you, forgive you all your sins through our Lord Jesus Christ, strengthen you in all goodness, and by the power of the Holy Spirit keep you in eternal life. Amen."
+                    }
+                    // "A deacon or lay person using the preceding form
+                    // substitutes “us” for “you” and “our” for “your”" (the
+                    // Penitential Order, p. 353).
+                    option deacon lay {
+                        text "Almighty God have mercy on us, forgive us all our sins through our Lord Jesus Christ, strengthen us in all goodness, and by the power of the Holy Spirit keep us in eternal life. Amen."
+                    }
+                }
             }
             // "On occasion, the Confession may be omitted", or it was said
             // earlier, in the Penitential Order.
@@ -732,17 +742,78 @@ choose officiant {
             }
         }
     }
-    option deacon lay {
-        choose conclusion label="After the Prayers of the People" {
-            option lords-prayer label="The Lord’s Prayer and the Grace" {
-                hymn offertory label="A hymn or anthem may be sung, and the offerings of the people received"
-                choose bidding
-                rubric "People and Officiant"
+    // "When the services of a priest cannot be obtained, the bishop may, at
+    // discretion, authorize a deacon to distribute Holy Communion to the
+    // congregation from the reserved Sacrament in the following manner" (p.
+    // 408): the Confession and the Peace, as a priest's; the offerings; then
+    // the Lord's Prayer and, without the breaking of the Bread, the rest
+    // through the postcommunion prayer, and the dismissal.
+    option deacon {
+        choose communion label="Holy Communion" {
+            option reserved label="From the reserved Sacrament, as the bishop authorizes" {
+                choose confession
+                subheading "The Peace"
+                rubric "All stand. The Deacon says to the people"
+                versicles {
+                    deacon "The peace of the Lord be always with you."
+                    people "And also with you."
+                }
+                rubric "Then the Ministers and People may greet one another in the name of the Lord."
+
+                heading "The Holy Communion"
+                choose offertory
+                hymn offertory label="During the Offertory, a hymn, psalm, or anthem may be sung"
+                rubric "The offerings of the people are received."
+                rubric "The deacon reverently places the consecrated Sacrament on the Altar, during which time a communion hymn may be sung."
+                hymn placing label="A communion hymn may be sung"
+                rubric "The Lord’s Prayer is then said, the deacon first saying"
+                text "Let us pray in the words our Savior Christ has taught us."
+                rubric "People and Deacon"
                 choose lords-prayer
-                // The Grace in the Daily Office's words (p. 102).
-                sentence "The grace of our Lord Jesus Christ, and the love of God, and the fellowship of the Holy Spirit, be with us all evermore. Amen." cite="2 Corinthians 13:14"
+                rubric "The breaking of the Bread is omitted. Facing the people, the Deacon says the Invitation"
+                text "The Gifts of God for the People of God."
+                choose remembrance
+                rubric "The ministers receive the Sacrament, and then immediately deliver it to the people."
+                hymn communion label="During the ministration of Communion, hymns, psalms, or anthems may be sung"
+                rubric "After Communion, the Deacon says"
+                text "Let us pray."
+                rubric "Deacon and People"
+                choose postcommunion
+                hymn closing label="A hymn may be sung"
+                rubric "The Deacon dismisses them"
+                choose dismissal
             }
-            option end label="Nothing: the service ends with the Prayers"
+            // As a lay reader's.
+            option none label="None: the Lord’s Prayer, and the Grace or the Peace" {
+                choose conclusion label="After the Prayers of the People" {
+                    option lords-prayer label="The Lord’s Prayer" {
+                        hymn offertory label="A hymn or anthem may be sung, and the offerings of the people received"
+                        choose bidding
+                        rubric "People and Officiant"
+                        choose lords-prayer
+                        choose close label="To end" {
+                            // The Grace in the Daily Office's words (p. 102).
+                            option grace label="The Grace" {
+                                sentence "The grace of our Lord Jesus Christ, and the love of God, and the fellowship of the Holy Spirit, be with us all evermore. Amen." cite="2 Corinthians 13:14"
+                            }
+                            option peace label="The Peace" {
+                                versicles {
+                                    officiant "The peace of the Lord be always with you."
+                                    people "And also with you."
+                                }
+                            }
+                        }
+                    }
+                    option end label="Nothing: the service ends with the Prayers"
+                }
+            }
         }
+    }
+    // "In the absence of a priest, all that is described above, except for
+    // the blessing, may be said by a deacon, or, if there is no deacon, by a
+    // lay reader" (p. 407). A Confession of Sin is then the Penitential
+    // Order's, before the service.
+    option lay {
+        choose conclusion
     }
 }

@@ -372,7 +372,10 @@ fn eucharist_2() -> Corpus {
             "Eucharistic Prayer: D",
             "Offertory sentence:",
             "Proper Preface:",
+            "officiant: deacon",
+            "Holy Communion:",
             "After the Prayers of the People:",
+            "To end:",
         ],
     )
 }

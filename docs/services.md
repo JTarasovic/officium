@@ -118,7 +118,7 @@ choose invitatory label="Invitatory Psalm" {
 
 **The lessons** read are those the lectionary appoints for the office: Morning Prayer's in Morning Prayer, Evening Prayer's in Evening Prayer. On a day with three lessons for the day, rather than for each office, the choice named `lessons` divides them (BCP p. 934): `once`, all three, for an office read once in the day; `twice`, two in the morning and one in the evening, the Gospel in the evening in Year One and in the morning in Year Two; `two-each`, as `twice` but with the other year's Old Testament reading first in the evening. With no such choice, all three are read. `lesson first` is the first read, whichever it is, so the canticle after it follows it.
 
-**The officiant** is the choice named `officiant`: `priest`, `deacon` or `lay`. It is set for every service, so any part can depend on it (the Eucharist puts all it has after the Prayers of the People in `option priest`: without a priest, the Liturgy of the Word alone):
+**The officiant** is the choice named `officiant`: `priest`, `deacon` or `lay`. It is set for every service, so any part can depend on it. A `choose officiant` with options of its own may come again, inside a part, for what differs there, as the absolution inside the Eucharist's Confession of Sin does:
 
 ```kdl
 choose officiant {

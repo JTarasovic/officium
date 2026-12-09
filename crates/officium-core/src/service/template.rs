@@ -137,6 +137,8 @@ pub(super) struct Choose {
     pub name: String,
     pub label: String,
     pub options: Vec<Opt>,
+    /// The same choice again, as defined before.
+    pub again: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -596,12 +598,13 @@ impl Parser<'_> {
             if props.contains_key("label") {
                 return Err(self.err(node, "a repeated `choose` takes no label"));
             }
-            let c = self.chooses.get(&name).cloned().ok_or_else(|| {
+            let mut c = self.chooses.get(&name).cloned().ok_or_else(|| {
                 self.err(
                     node,
                     format!("`choose {name}` has no options, and none came before"),
                 )
             })?;
+            c.again = true;
             return Ok(Node::Choose(c, cond));
         }
         let label = self
@@ -638,6 +641,7 @@ impl Parser<'_> {
             name: name.clone(),
             label,
             options,
+            again: false,
         };
         self.chooses.entry(name).or_insert_with(|| c.clone());
         Ok(Node::Choose(c, cond))

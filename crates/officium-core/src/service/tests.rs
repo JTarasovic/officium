@@ -897,33 +897,87 @@ fn the_eucharist_rite_two_by_season() {
 }
 
 #[test]
-fn a_deacon_or_lay_person_leads_the_word_alone() {
+fn a_deacon_gives_communion_from_the_reserved_sacrament() {
     let t = eucharist();
-    for officiant in ["deacon", "lay"] {
-        let s = t.build(
-            &tags("2027-06-13"),
-            &choices(&[("officiant", officiant)]),
-            &Marks,
-        );
+    let s = t.build(
+        &tags("2027-06-13"),
+        &choices(&[("officiant", "deacon")]),
+        &Marks,
+    );
+    assert_eq!(chosen(&s, "communion"), "reserved");
+    let said = texts(&s);
+    let has = |l: &str| said.iter().any(|s| s == l);
+    // The Confession, absolved in the deacon's words (p. 353), the Peace.
+    assert!(has("Confession of Sin"));
+    assert!(
+        said.iter()
+            .any(|l| l.starts_with("Almighty God have mercy on us"))
+    );
+    assert!(
+        !said
+            .iter()
+            .any(|l| l.starts_with("Almighty God have mercy on you"))
+    );
+    assert!(has("The Peace"));
+    // No Great Thanksgiving, no breaking of the Bread, no blessing (p. 408).
+    assert!(has("The Holy Communion"));
+    assert!(has(
+        "Let us pray in the words our Savior Christ has taught us."
+    ));
+    assert!(has("The Gifts of God for the People of God."));
+    assert!(!has("The Great Thanksgiving"));
+    assert!(!has("The Breaking of the Bread"));
+    assert!(!said.iter().any(|l| l.contains("Lift up your hearts")));
+    assert!(!said.iter().any(|l| l.contains("may bless the people")));
+    assert_eq!(
+        said.last().unwrap(),
+        "Let us go forth in the name of Christ."
+    );
+    assert_eq!(
+        s.hymns.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        [
+            "opening",
+            "sequence",
+            "offertory",
+            "placing",
+            "communion",
+            "closing"
+        ]
+    );
+}
+
+#[test]
+fn without_communion_the_service_ends_after_the_prayers() {
+    let t = eucharist();
+    for (officiant, more) in [("deacon", &[("communion", "none")][..]), ("lay", &[][..])] {
+        let mut chosen_ = vec![("officiant", officiant)];
+        chosen_.extend_from_slice(more);
+        let s = t.build(&tags("2027-06-13"), &choices(&chosen_), &Marks);
         let said = texts(&s);
         assert!(
             !said.iter().any(|l| l == "The Holy Communion"),
             "{officiant}"
         );
+        // A Confession is then the Penitential Order's (p. 406).
         assert!(
             !said.iter().any(|l| l == "Confession of Sin"),
             "{officiant}"
         );
         assert_eq!(chosen(&s, "conclusion"), "lords-prayer");
+        assert_eq!(chosen(&s, "close"), "grace");
         assert_eq!(said.last().unwrap(), "2 Corinthians 13:14");
-        let s = t.build(
-            &tags("2027-06-13"),
-            &choices(&[("officiant", officiant), ("conclusion", "end")]),
-            &Marks,
+        chosen_.push(("close", "peace"));
+        let s = t.build(&tags("2027-06-13"), &choices(&chosen_), &Marks);
+        assert_eq!(
+            texts(&s).last().unwrap(),
+            "The peace of the Lord be always with you."
         );
+        chosen_.push(("conclusion", "end"));
+        let s = t.build(&tags("2027-06-13"), &choices(&chosen_), &Marks);
         assert!(texts(&s).last().unwrap().starts_with("The departed"));
     }
 }
+
 #[test]
 fn the_texts_checked_meet_a_repeated_choice_once() {
     let t = Template::parse(
