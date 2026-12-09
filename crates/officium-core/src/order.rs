@@ -22,11 +22,12 @@ pub enum Kind {
     Noonday,
     Compline,
     EucharistRiteTwo,
+    EucharistRiteOne,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 7] = [
+    pub const ALL: [Kind; 8] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
@@ -34,6 +35,7 @@ impl Kind {
         Kind::EveningPrayerRiteOne,
         Kind::Compline,
         Kind::EucharistRiteTwo,
+        Kind::EucharistRiteOne,
     ];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
@@ -46,6 +48,7 @@ impl Kind {
             Kind::Noonday => "Noonday",
             Kind::Compline => "Compline",
             Kind::EucharistRiteTwo => "Holy Eucharist, Rite Two",
+            Kind::EucharistRiteOne => "Holy Eucharist, Rite One",
         }
     }
 
@@ -59,6 +62,7 @@ impl Kind {
             Kind::Noonday => "noonday",
             Kind::Compline => "compline",
             Kind::EucharistRiteTwo => "eucharist",
+            Kind::EucharistRiteOne => "eucharist-rite-one",
         }
     }
 
@@ -71,6 +75,7 @@ impl Kind {
             Kind::Noonday => services::NOONDAY,
             Kind::Compline => services::COMPLINE,
             Kind::EucharistRiteTwo => services::EUCHARIST_2,
+            Kind::EucharistRiteOne => services::EUCHARIST_1,
         }
     }
 
@@ -82,7 +87,8 @@ impl Kind {
             | Kind::MorningPrayerRiteOne
             | Kind::Noonday
             | Kind::Compline
-            | Kind::EucharistRiteTwo => Office::Morning,
+            | Kind::EucharistRiteTwo
+            | Kind::EucharistRiteOne => Office::Morning,
             Kind::EveningPrayer | Kind::EveningPrayerRiteOne => Office::Evening,
         }
     }
@@ -340,6 +346,25 @@ mod tests {
         // Morning Prayer's lessons, as in Rite Two.
         let rite_two = st_john().service(Chain::citations_only());
         assert_eq!(lesson_titles(&s), lesson_titles(&rite_two));
+    }
+
+    #[test]
+    fn the_eucharist_rite_one_reads_the_traditional_collect_and_the_readings_typed() {
+        let mut order = st_john();
+        order.kind = Kind::EucharistRiteOne;
+        order.choices.insert("officiant".into(), "priest".into());
+        order.readings = BTreeMap::from([(Lection::Gospel, "John 21:19-24".into())]);
+        let s = order.service(Chain::citations_only());
+        assert_eq!(s.title, "The Holy Eucharist: Rite One");
+        assert_eq!(s.readings, Lection::ALL);
+        assert!(s.blocks.iter().any(|b| matches!(
+            b,
+            Block::Text { lines, .. } if lines[0].starts_with("Shed upon thy Church, we beseech thee, O Lord,")
+        )));
+        assert!(s.blocks.iter().any(|b| matches!(
+            b,
+            Block::Lesson { response: Some(r), .. } if r == "Glory be to thee, O Lord."
+        )));
     }
 
     #[test]

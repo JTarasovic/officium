@@ -280,6 +280,50 @@ fn prayers_of_the_people() -> Corpus {
     }
 }
 
+/// The Decalogue, traditional (`services/parts/`), as printed (pp. 317–318).
+fn decalogue_1() -> Corpus {
+    let texts =
+        officium_core::service::Template::part_texts("decalogue-1").expect("the part parses");
+    Corpus {
+        name: "decalogue, traditional",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: false,
+        italics: true,
+        numbered: false,
+        wikisource: 317..=318,
+        bcponline: &["HE/decaloguet.html"],
+        spans: vec![(
+            "God spake these words".into(),
+            "write all these thy laws".into(),
+        )],
+    }
+}
+
+/// A Penitential Order, Rite One (`services/parts/`), its rubrics with it:
+/// from the rubric that offers the Decalogue (a part of its own, checked
+/// there), after the opening acclamation, which the Eucharist's check has,
+/// to the absolution.
+fn penitential_order_1() -> Corpus {
+    let texts = officium_core::service::Template::part_texts("penitential-order-1")
+        .expect("the part parses");
+    Corpus {
+        name: "penitential order, rite one",
+        // A deacon's absolution, which the book doesn't print, last.
+        ours: in_order(&texts, &["officiant:"]),
+        breaks: false,
+        speakers: false,
+        italics: true,
+        numbered: false,
+        wikisource: 319..=321,
+        bcponline: &["HE/penord1.html"],
+        spans: vec![(
+            "The Decalogue, page 317".into(),
+            "consolation of his Holy Spirit".into(),
+        )],
+    }
+}
+
 /// A Penitential Order, Rite Two (`services/parts/`), its rubrics with it:
 /// the Decalogue (p. 350), then from the rubric that offers it, after the
 /// opening acclamation, which the Eucharist's check has, to the absolution.
@@ -414,22 +458,9 @@ fn compline() -> Corpus {
 /// and D, without the bidding to the Lord's Prayer the book prints again
 /// after each; the Offertory Sentences and the Proper Prefaces.
 fn eucharist_2() -> Corpus {
-    use officium_core::service::{Template, services};
-    let t = Template::parse(services::EUCHARIST_2).expect("the template parses");
-    // Without the headings when the Penitential Order begins the service:
-    // its title, short, and the Word of God's again, after it.
-    let unchecked = [
-        "The service begins with: A Penitential Order",
-        "The Word of God",
-    ];
-    let texts: Vec<_> = t
-        .texts(true)
-        .into_iter()
-        .filter(|(at, _)| !unchecked.contains(&at.as_str()))
-        .collect();
     service_as_printed(
         "eucharist, rite two",
-        &texts,
+        &eucharist_texts(officium_core::service::services::EUCHARIST_2),
         355..=382,
         &[
             "HE/he2.html",
@@ -448,6 +479,52 @@ fn eucharist_2() -> Corpus {
             "Eucharistic Prayer: B",
             "Eucharistic Prayer: C",
             "Eucharistic Prayer: D",
+            "Offertory sentence:",
+            "Proper Preface:",
+            "officiant: deacon",
+            "Holy Communion:",
+            "After the Prayers of the People:",
+            "To end:",
+        ],
+    )
+}
+
+/// A Eucharist's texts, with its smaller headings, but for the headings
+/// when the Penitential Order begins the service: its title, short, and the
+/// Word of God's again, after it.
+fn eucharist_texts(template: &str) -> Vec<(String, String)> {
+    let t = officium_core::service::Template::parse(template).expect("the template parses");
+    let unchecked = [
+        "The service begins with: A Penitential Order",
+        "The Word of God",
+    ];
+    t.texts(true)
+        .into_iter()
+        .filter(|(at, _)| !unchecked.contains(&at.as_str()))
+        .collect()
+}
+
+/// The Holy Eucharist, Rite One: to the dismissal; Eucharistic Prayer II,
+/// without the bidding to the Lord's Prayer the book prints again after it;
+/// the Offertory Sentences and the Proper Prefaces.
+fn eucharist_1() -> Corpus {
+    service_as_printed(
+        "eucharist, rite one",
+        &eucharist_texts(officium_core::service::services::EUCHARIST_1),
+        323..=349,
+        &[
+            "HE/he1.html",
+            "HE/he1-altgt.html",
+            "HE/offsenthe1.html",
+            "HE/pphe1.html",
+        ],
+        &[
+            ("The Holy Eucharist", "The People respond"),
+            ("Eucharistic Prayer II", "world without end. AMEN"),
+            ("Offer to God a sacrifice", "a dwelling place eternal"),
+        ],
+        &[
+            "Eucharistic Prayer: II",
             "Offertory sentence:",
             "Proper Preface:",
             "officiant: deacon",
@@ -639,7 +716,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 14] {
+fn corpora() -> [Corpus; 17] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -652,6 +729,9 @@ fn corpora() -> [Corpus; 14] {
         evening_prayer_1(),
         evening_prayer(),
         compline(),
+        decalogue_1(),
+        penitential_order_1(),
+        eucharist_1(),
         penitential_order_2(),
         eucharist_2(),
         prayers_of_the_people(),

@@ -1,6 +1,6 @@
 # Writing a service
 
-A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl), in Rite One [`evening-prayer-1.kdl`](../crates/officium-core/services/evening-prayer-1.kdl), Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl), Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) and the Holy Eucharist, Rite Two, [`eucharist-2.kdl`](../crates/officium-core/services/eucharist-2.kdl) beside it.
+A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl), in Rite One [`evening-prayer-1.kdl`](../crates/officium-core/services/evening-prayer-1.kdl), Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl), Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) and the Holy Eucharist, Rite Two, [`eucharist-2.kdl`](../crates/officium-core/services/eucharist-2.kdl), in Rite One [`eucharist-1.kdl`](../crates/officium-core/services/eucharist-1.kdl), beside it.
 
 A parish can write its own service the same way, from text it has the rights to.
 
@@ -154,10 +154,12 @@ include "penitential-order-2" when="beginning=penitential"
 
 | Part | What it holds |
 |---|---|
+| `decalogue-1` | The Decalogue: Traditional (BCP pp. 317–318), in Rite One's Eucharist and its Penitential Order |
+| `penitential-order-1` | A Penitential Order: Rite One (BCP pp. 319–321), after its opening acclamation: the Decalogue or not, a sentence of Scripture, either Confession and the absolution |
 | `penitential-order-2` | A Penitential Order: Rite Two (BCP pp. 351–353), after its opening acclamation: the Decalogue (p. 350) or not, a sentence of Scripture, the Confession and the absolution |
 | `prayers-of-the-people` | The Prayers of the People, Forms I–VI (BCP pp. 383–393), each with its concluding collect, chosen from the Collect at the Prayers (pp. 394–395): options |
 
-A part's texts are checked against the book on their own, its rubrics with them. Only the app's parts can be included.
+A part may include another, as the Penitential Order does the Decalogue. A part's texts are checked against the book on their own, its rubrics with them, but for those of a part it includes, checked on theirs. Only the app's parts can be included.
 
 ## When a part applies
 

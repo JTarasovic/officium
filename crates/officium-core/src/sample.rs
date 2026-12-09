@@ -26,7 +26,7 @@ pub fn morning_prayer_from(date: Date, paper: &str, bibles: Chain) -> (Value, Ve
 /// report when it's shown or exported. The offices have a lay officiant; the
 /// Eucharist a priest, and readings typed in as a parish might (not a day's).
 pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
-    let eucharist = kind == Kind::EucharistRiteTwo;
+    let eucharist = matches!(kind, Kind::EucharistRiteTwo | Kind::EucharistRiteOne);
     let mut order = Order::new(date, if eucharist { "priest" } else { "lay" });
     order.kind = kind;
     if eucharist {

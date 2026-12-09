@@ -4,8 +4,9 @@
 //!
 //! With `--rite-one`, Morning Prayer, Rite One; with `--evening`, Evening
 //! Prayer (Rite One with `--rite-one` too); with `--noonday`, Noonday; with
-//! `--compline`, Compline; with `--eucharist`, the Holy Eucharist, Rite Two,
-//! a priest celebrating, with readings typed in.
+//! `--compline`, Compline; with `--eucharist`, the Holy Eucharist, Rite Two
+//! (Rite One with `--rite-one` too), a priest celebrating, with readings
+//! typed in.
 //!
 //! With an API.bible key kept (`--example api-key`), the lessons are the
 //! CEV's, and their FUMS tokens are reported for each PDF written.
@@ -22,7 +23,9 @@ use officium_core::{Typeset, sample};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |f: &str| args.iter().any(|a| a == f);
-    let kind = if flag("--evening") && flag("--rite-one") {
+    let kind = if flag("--eucharist") && flag("--rite-one") {
+        Kind::EucharistRiteOne
+    } else if flag("--evening") && flag("--rite-one") {
         Kind::EveningPrayerRiteOne
     } else if flag("--rite-one") {
         Kind::MorningPrayerRiteOne

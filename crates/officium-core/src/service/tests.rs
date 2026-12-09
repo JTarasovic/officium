@@ -1245,3 +1245,192 @@ fn form_vi_has_its_own_confession() {
     let s = build(&[("prayers", "form-6"), ("confession", "said")]);
     assert!(texts(&s).iter().any(|l| l == "Confession of Sin"));
 }
+
+fn eucharist_1() -> Template {
+    Template::parse(services::EUCHARIST_1).expect("parses")
+}
+
+#[test]
+fn the_eucharist_rite_one_on_a_sunday() {
+    let t = eucharist_1();
+    assert_eq!(t.title, "The Holy Eucharist: Rite One");
+    // A Sunday after Pentecost, a priest celebrating.
+    let s = t.build(
+        &tags("2027-06-13"),
+        &choices(&[("officiant", "priest")]),
+        &Marks,
+    );
+    for (name, option) in [
+        ("beginning", "word"),
+        ("acclamation", "blessed"),
+        ("law", "summary"),
+        ("kyrie", "lord"),
+        ("song", "gloria"),
+        ("creed", "traditional"),
+        ("prayers", "rite-one"),
+        ("confession", "said"),
+        ("invitation", "ye"),
+        ("confession-form", "almighty"),
+        ("comfortable-words", "none"),
+        ("prayer", "i"),
+        ("preface", "lords-day-1"),
+        ("benedictus", "added"),
+        ("fraction", "alleluia"),
+        ("agnus-dei", "said"),
+        ("humble-access", "said"),
+        ("blessing", "peace"),
+        ("dismissal", "forth"),
+    ] {
+        assert_eq!(chosen(&s, name), option, "{name}");
+    }
+    let said = texts(&s);
+    let at = |l: &str| {
+        said.iter()
+            .position(|s| s.starts_with(l))
+            .unwrap_or_else(|| panic!("no `{l}`"))
+    };
+    assert!(at("Almighty God, unto whom") < at("Hear what our Lord Jesus Christ saith:"));
+    assert!(at("Hear what our Lord") < at("Lord, have mercy upon us."));
+    // The Gloria and the Creed, verses without a title, between.
+    assert!(at("Lord, have mercy upon us.") < at("The Nicene Creed"));
+    assert!(at("The Nicene Creed") < at("Let us pray for the whole state"));
+    assert!(at("Ye who do truly") < at("Almighty God, our heavenly Father"));
+    assert!(at("The peace of the Lord be always with you.") < at("The Holy Communion"));
+    assert!(at("It is very meet") < at("Creator of the light"));
+    assert!(at("AMEN.") < at("And now, as our Savior Christ hath taught us"));
+    assert!(at("We do not presume") < at("The Gifts of God"));
+    assert!(at("The peace of God, which passeth") < at("Let us go forth"));
+    let slots: Vec<&str> = said
+        .iter()
+        .filter(|l| l.starts_with('['))
+        .map(|l| l.split([' ', ']']).next().unwrap())
+        .collect();
+    assert_eq!(
+        slots,
+        [
+            "[Hymn",
+            "[Collect(Traditional)",
+            "[Reading",
+            "[Reading",
+            "[Reading",
+            "[Hymn",
+            "[Reading",
+            "[Sermon",
+            "[Hymn",
+            "[Hymn",
+            "[Hymn"
+        ]
+    );
+    assert_eq!(s.readings, Lection::ALL);
+
+    // A weekday: no Creed, no Gloria, no preface; Prayer II, and the Ten
+    // Commandments in place of the Summary of the Law.
+    let s = t.build(
+        &tags("2027-06-15"),
+        &choices(&[
+            ("officiant", "priest"),
+            ("prayer", "ii"),
+            ("law", "decalogue"),
+        ]),
+        &Marks,
+    );
+    assert_eq!(chosen(&s, "creed"), "omitted");
+    assert_eq!(chosen(&s, "song"), "none");
+    assert_eq!(chosen(&s, "preface"), "none");
+    let said = texts(&s);
+    assert!(said.iter().any(|l| l == "God spake these words, and said:"));
+    assert!(!said.iter().any(|l| l.starts_with("Hear what our Lord")));
+    assert!(
+        said.iter()
+            .any(|l| l.starts_with("All glory be to thee, O Lord our God"))
+    );
+}
+
+#[test]
+fn the_penitential_order_begins_rite_one_in_lent() {
+    let t = eucharist_1();
+    let build = |officiant: &str, pairs: &[(&str, &str)]| {
+        let mut all = vec![("officiant", officiant)];
+        all.extend_from_slice(pairs);
+        t.build(&tags("2027-03-07"), &choices(&all), &Marks)
+    };
+    let listed = |s: &Service, name: &str| s.choices.iter().any(|c| c.name == name);
+    let s = build("priest", &[]);
+    assert_eq!(chosen(&s, "beginning"), "penitential");
+    assert_eq!(chosen(&s, "acclamation"), "lent");
+    assert_eq!(chosen(&s, "penitential-sentence"), "matthew");
+    assert_eq!(chosen(&s, "confession"), "omitted");
+    assert!(!listed(&s, "law"));
+    assert_eq!(chosen(&s, "song"), "none", "no Gloria on a Sunday in Lent");
+    let said = texts(&s);
+    let at = |l: &str| {
+        said.iter()
+            .position(|s| s.starts_with(l))
+            .unwrap_or_else(|| panic!("no `{l}`"))
+    };
+    assert_eq!(said[0], "A Penitential Order");
+    assert!(at("Bless the Lord who forgiveth") < at("Matthew 22:37"));
+    assert!(at("Let us humbly confess") < at("The Almighty and merciful Lord grant you"));
+    assert!(at("The Almighty and merciful Lord") < at("The Word of God"));
+    assert!(at("The Word of God") < at("Lord, have mercy upon us."));
+    assert!(
+        !said
+            .iter()
+            .any(|l| l.starts_with("Almighty God, unto whom"))
+    );
+    assert!(!said.iter().any(|l| l == "Confession of Sin"));
+
+    // The Decalogue, the other confession, in a deacon's words.
+    let s = build(
+        "deacon",
+        &[("decalogue", "said"), ("penitential-confession", "erred")],
+    );
+    let said = texts(&s);
+    let at = |l: &str| {
+        said.iter()
+            .position(|s| s.starts_with(l))
+            .unwrap_or_else(|| panic!("no `{l}`"))
+    };
+    assert!(at("God spake these words") < at("Thou shalt not covet."));
+    assert!(at("Thou shalt not covet.") < at("Matthew 22:37"));
+    assert!(
+        said.iter()
+            .any(|l| l.starts_with("Almighty and most merciful Father"))
+    );
+    assert!(
+        said.iter()
+            .any(|l| l.starts_with("The Almighty and merciful Lord grant us"))
+    );
+}
+
+#[test]
+fn a_deacon_leads_rite_one_without_communion_or_from_the_reserved_sacrament() {
+    let t = eucharist_1();
+    let build = |pairs: &[(&str, &str)]| {
+        let mut all = vec![("officiant", "deacon")];
+        all.extend_from_slice(pairs);
+        texts(&t.build(&tags("2027-06-13"), &choices(&all), &Marks))
+    };
+    let said = build(&[]);
+    // From the reserved Sacrament, by default: the absolution in a
+    // deacon's words.
+    assert!(
+        said.iter()
+            .any(|l| l.contains("have mercy upon us, pardon and deliver us"))
+    );
+    assert!(
+        said.iter()
+            .any(|l| l == "The Gifts of God for the People of God.")
+    );
+    assert!(!said.iter().any(|l| l.starts_with("It is very meet")));
+    let said = build(&[("communion", "none")]);
+    assert!(
+        said.iter()
+            .any(|l| l == "And now, as our Savior Christ hath taught us, we are bold to say,")
+    );
+    assert!(
+        !said
+            .iter()
+            .any(|l| l == "The Gifts of God for the People of God.")
+    );
+}

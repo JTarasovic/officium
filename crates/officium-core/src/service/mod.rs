@@ -385,7 +385,7 @@ impl Template {
                         let outer = at.clone();
                         for o in c.options.iter().filter(|o| with.parts || !o.part) {
                             *at = format!("{}: {}", c.label, o.label);
-                            walk(&o.body, with, at, depth + 1, out);
+                            walk(&o.body, with.inside(o.part), at, depth + 1, out);
                         }
                         *at = outer;
                     }
@@ -400,7 +400,7 @@ impl Template {
                     }
                     Node::Part(nodes, _) => {
                         if with.parts {
-                            walk(nodes, with, at, depth, out)
+                            walk(nodes, with.inside(true), at, depth, out)
                         }
                     }
                 }
@@ -441,7 +441,19 @@ impl Template {
 struct Walk {
     subheadings: bool,
     rubrics: bool,
+    /// The shared parts: only the one being checked, not those it
+    /// includes, which are checked on their own.
     parts: bool,
+}
+
+impl Walk {
+    /// As walked inside a part, if `part`.
+    fn inside(self, part: bool) -> Walk {
+        Walk {
+            parts: self.parts && !part,
+            ..self
+        }
+    }
 }
 
 struct Builder<'a> {
@@ -620,11 +632,21 @@ pub mod services {
     /// An Order for Compline.
     pub const COMPLINE: &str = include_str!("../../services/compline.kdl");
 
+    /// The Holy Eucharist: Rite One.
+    pub const EUCHARIST_1: &str = include_str!("../../services/eucharist-1.kdl");
     /// The Holy Eucharist: Rite Two.
     pub const EUCHARIST_2: &str = include_str!("../../services/eucharist-2.kdl");
 
     /// The parts several services share, by name: `include "<name>"`.
     pub const PARTS: &[(&str, &str)] = &[
+        (
+            "decalogue-1",
+            include_str!("../../services/parts/decalogue-1.kdl"),
+        ),
+        (
+            "penitential-order-1",
+            include_str!("../../services/parts/penitential-order-1.kdl"),
+        ),
         (
             "penitential-order-2",
             include_str!("../../services/parts/penitential-order-2.kdl"),
