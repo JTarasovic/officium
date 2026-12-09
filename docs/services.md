@@ -134,7 +134,7 @@ choose officiant {
 
 ## Shared parts
 
-What several services print alike is written once, in [`crates/officium-core/services/parts/`](../crates/officium-core/services/parts/), and included where it goes: `include "<name>"`. A part of options is read into the `choose` it's included in, after any options of the service's own:
+What several services print alike, or what the book prints apart from a service, is written once, in [`crates/officium-core/services/parts/`](../crates/officium-core/services/parts/), and included where it goes: `include "<name>"`. A part of options is read into the `choose` it's included in, after any options of the service's own:
 
 ```kdl
 choose prayers label="The Prayers of the People" {
@@ -142,8 +142,19 @@ choose prayers label="The Prayers of the People" {
 }
 ```
 
+Anywhere else, `include` may take `when` and `unless`, as any part can (below):
+
+```kdl
+choose beginning label="The service begins with" {
+    option word label="The Word of God"
+    option penitential label="A Penitential Order" when=lent
+}
+include "penitential-order-2" when="beginning=penitential"
+```
+
 | Part | What it holds |
 |---|---|
+| `penitential-order-2` | A Penitential Order: Rite Two (BCP pp. 351–353), after its opening acclamation: the Decalogue (p. 350) or not, a sentence of Scripture, the Confession and the absolution |
 | `prayers-of-the-people` | The Prayers of the People, Forms I–VI (BCP pp. 383–393), each with its concluding collect, chosen from the Collect at the Prayers (pp. 394–395): options |
 
 A part's texts are checked against the book on their own, its rubrics with them. Only the app's parts can be included.
@@ -158,6 +169,15 @@ people "Glory to the Father, … Amen. Alleluia." unless=lent
 ```
 
 A tag officiant doesn't know is a mistake, reported with its line.
+
+**A choice made before** is a tag too: `name=option` holds when that option is used. The choice must come earlier in the service, but for `officiant`, which holds throughout. A choice's default can then follow another's, as the Confession of Sin is left out if the Penitential Order said it:
+
+```kdl
+choose confession label="Confession of Sin" {
+    option said label="Said" unless="beginning=penitential prayers=form-6" { … }
+    option omitted label="Omitted"
+}
+```
 
 ### Tags
 
