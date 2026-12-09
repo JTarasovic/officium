@@ -6,12 +6,17 @@ rust = { version = "1.100.1", components = "clippy,rustfmt" }
 description = "Format the code"
 run = "cargo fmt --all"
 
+[tasks."lint:fmt"]
+description = "Formatting"
+run = "cargo fmt --all --check"
+
+[tasks."lint:clippy"]
+description = "clippy, warnings as errors"
+run = "cargo clippy --workspace --all-targets --locked -- -D warnings"
+
 [tasks.lint]
 description = "Formatting and clippy, warnings as errors"
-run = [
-  "cargo fmt --all --check",
-  "cargo clippy --workspace --all-targets --locked -- -D warnings",
-]
+depends = ["lint:fmt", "lint:clippy"]
 
 [tasks.test]
 description = "Run the tests"
@@ -24,6 +29,12 @@ run = "cargo xtask notices --check"
 [tasks.check]
 description = "Everything CI runs"
 depends = ["lint", "test", "notices"]
+
+# CI runs check on Linux, and only this on Windows and macOS: formatting and the
+# notices don't depend on the OS.
+[tasks."check:os"]
+description = "What depends on the OS: clippy and the tests"
+depends = ["lint:clippy", "test"]
 
 [tasks.texts]
 description = "The Prayer Book's texts against two transcriptions (network; data/bcp/README.md)"

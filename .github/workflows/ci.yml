@@ -23,7 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        # Formatting and the notices don't depend on the OS: Linux alone runs them.
+        include:
+          - os: ubuntu-24.04
+            task: check
+          - os: windows-2025
+            task: check:os
+          - os: macos-15
+            task: check:os
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -56,4 +63,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - run: mise run check
+      - run: mise run "$TASK"
+        shell: bash
+        env:
+          TASK: ${{ matrix.task }}
