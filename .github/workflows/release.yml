@@ -1,8 +1,11 @@
 # Builds the app for Windows, macOS and Linux.
 #
 # - A v* tag builds and publishes a GitHub release.
-# - Each push to main builds too, so main saves the Rust and apt caches that a
-#   tag can restore (a tag can't restore another tag's cache). See #19.
+# - main builds too, so it saves the Rust and apt caches that a tag can restore
+#   (a tag can't restore another tag's cache; #19). The cache holds the
+#   dependencies, so main builds only when they, the toolchain, this file, its
+#   scripts or packaging/ change, and weekly so GitHub doesn't evict the cache
+#   after 7 days unused. Path filters don't apply to tags: every v* tag builds.
 # - To test a change to this file, its scripts or packaging/ before merging,
 #   run it by hand on the branch (gh workflow run release.yml --ref <branch>):
 #   that only builds.
@@ -12,6 +15,16 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - crates/*/Cargo.toml
+      - mise.toml
+      - .github/workflows/release.yml
+      - .github/scripts/**
+      - packaging/**
+  schedule:
+    - cron: "17 6 * * 1"
   workflow_dispatch:
 
 permissions:
