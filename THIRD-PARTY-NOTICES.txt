@@ -63,9 +63,10 @@ SOFTWARE.
 THE BIBLE
 
 The Revised Version (1881-1895), from eBible.org (https://ebible.org/eng-rv/),
-is in the public domain. Lessons from the Contemporary English Version come
-from API.bible with the user's own key and aren't part of the program; they
-are under the American Bible Society's terms.
+and the American Standard Version (1901), from eBible.org
+(https://ebible.org/eng-asv/), are in the public domain. Lessons from the
+Contemporary English Version come from API.bible with the user's own key and
+aren't part of the program; they are under the American Bible Society's terms.
 
 --------------------------------------------------------------------------------
 THE FONTS

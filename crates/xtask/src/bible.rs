@@ -1,24 +1,32 @@
-//! `cargo xtask import rv`: eBible's Revised Version, as USFM, into
-//! `data/bible/rv/`, cut down to the text and its paragraphs: no Strong's
-//! numbers, notes, cross references, headings or introductions.
+//! `cargo xtask import <rv|asv>`: a translation from eBible, as USFM, into
+//! `data/bible/<rv|asv>/`, cut down to the text and its paragraphs: no
+//! Strong's numbers, notes, cross references, headings or introductions.
 
 use std::io::Read as _;
 use std::path::PathBuf;
 
 use crate::fetch;
 
-const RV: &str = "https://ebible.org/Scriptures/eng-rv_usfm.zip";
+/// The translations imported: the Revised Version and the American
+/// Standard Version, by their names here.
+pub const TRANSLATIONS: &[&str] = &["rv", "asv"];
 
-pub fn data_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../officium-core/data/bible/rv")
+/// The books that aren't Scripture: front matter, introductions, glossaries.
+const NOT_SCRIPTURE: &[&str] = &["FRT", "INT", "BAK", "OTH", "GLO", "CNC", "TDX", "NDX"];
+
+fn data_dir(id: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../officium-core/data/bible")
+        .join(id)
 }
 
-pub fn import(force: bool) -> Result<(), String> {
-    let dir = data_dir();
+pub fn import(id: &str, force: bool) -> Result<(), String> {
+    let dir = data_dir(id);
     if dir.exists() && !force {
         return Err(format!("{} exists: --force to replace it", dir.display()));
     }
-    let zip = fetch::download(RV, "eng-rv_usfm.zip")?;
+    let name = format!("eng-{id}_usfm.zip");
+    let zip = fetch::download(&format!("https://ebible.org/Scriptures/{name}"), &name)?;
     let file = std::fs::File::open(&zip).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -40,6 +48,9 @@ pub fn import(force: bool) -> Result<(), String> {
             .and_then(|l| l.split_whitespace().next())
             .ok_or_else(|| format!("{name}: no \\id"))?
             .to_owned();
+        if NOT_SCRIPTURE.contains(&code.as_str()) {
+            continue;
+        }
         std::fs::write(dir.join(format!("{code}.usfm")), text).map_err(|e| e.to_string())?;
         books += 1;
     }
@@ -51,9 +62,15 @@ pub fn import(force: bool) -> Result<(), String> {
 /// and verses, and how the text is set out.
 const KEPT: &[&str] = &["id", "h", "c", "v", "p", "m", "nb", "q1", "q2", "b"];
 
+/// Markers kept as one of `KEPT`: an indented paragraph is a paragraph, a
+/// line indented a third time a line indented twice.
+const RENAMED: &[(&str, &str)] = &[("pi", "p"), ("pi1", "p"), ("q", "q1"), ("q3", "q2")];
+
 /// Character styles whose markers go and whose text stays: words supplied
-/// in translation, which the RV prints in italics; Selah; a book's name.
-const UNWRAPPED: &[&str] = &["add", "it", "bk", "qs"];
+/// in translation, printed in italics; Selah; a book's name; the name of
+/// God ("LORD"); the words of Jesus; transliterated words; small capitals
+/// and bold.
+const UNWRAPPED: &[&str] = &["add", "it", "bk", "qs", "nd", "wj", "tl", "sc", "bd"];
 
 /// The text, cut down to `KEPT`.
 fn clean(src: &str) -> String {
@@ -69,12 +86,21 @@ fn clean(src: &str) -> String {
             }
             continue;
         };
-        let marker = rest.split(' ').next().unwrap_or_default();
+        let (marker, text) = rest.split_once(' ').unwrap_or((rest, ""));
+        let marker = RENAMED
+            .iter()
+            .find(|(from, _)| *from == marker)
+            .map_or(marker, |(_, to)| to);
         if KEPT.contains(&marker) {
             if !out.is_empty() {
                 out.push('\n');
             }
-            out.push_str(&line);
+            out.push('\\');
+            out.push_str(marker);
+            if !text.is_empty() {
+                out.push(' ');
+                out.push_str(text);
+            }
         }
     }
     out.push('\n');
@@ -146,6 +172,15 @@ mod tests {
         assert_eq!(
             clean(src),
             "\\id ISA\n\\h Isaiah\n\\c 1\n\\p\n\\v 1 The ox’s crib: but Israel.\n\\q1\n\\v 2 Hear. Selah\n"
+        );
+    }
+
+    #[test]
+    fn renames_and_unwraps() {
+        let src = "\\id PSA\n\\c 23\n\\q1\n\\v 1 The \\nd \\+w LORD|strong=\"H3068\"\\+w*\\nd* \\add is\\add* my shepherd.\n\\q3 \\v 2 He \\wj leadeth\\wj*.\n\\pi1\n\\v 3 Amen.\n\\qc ALEPH.\n";
+        assert_eq!(
+            clean(src),
+            "\\id PSA\n\\c 23\n\\q1\n\\v 1 The LORD is my shepherd.\n\\q2 \\v 2 He leadeth.\n\\p\n\\v 3 Amen.\n"
         );
     }
 }

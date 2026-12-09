@@ -1,8 +1,8 @@
 //! `cargo xtask import <psalter|canticles|collects> [--force]`: the one-off
 //! import of Vittv's text into `data/bcp/`.
 //!
-//! `cargo xtask import rv [--force]`: eBible's Revised Version into
-//! `data/bible/rv/`.
+//! `cargo xtask import <rv|asv> [--force]`: eBible's Revised Version or
+//! American Standard Version into `data/bible/<rv|asv>/`.
 //!
 //! `cargo xtask check [psalter|canticles|collects] [--refresh|--offline]`:
 //! our texts against Wikisource and bcponline, cached under
@@ -40,7 +40,7 @@ fn main() -> ExitCode {
         .filter(|a| !a.starts_with("--"))
         .collect();
     let result = match rest.as_slice() {
-        ["import", "rv"] => bible::import(flag("--force")),
+        ["import", id] if bible::TRANSLATIONS.contains(id) => bible::import(id, flag("--force")),
         ["import", what] => import::run(what, flag("--force")),
         ["fetch"] => {
             fetch::REFRESH.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -50,7 +50,7 @@ fn main() -> ExitCode {
         ["icons"] => icons::run(),
         ["check"] => check::run(None),
         ["check", what] => check::run(Some(what)),
-        _ => Err("usage: cargo xtask import <psalter|canticles|collects> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh|--offline]
+        _ => Err("usage: cargo xtask import <psalter|canticles|collects|rv|asv> [--force]\n       cargo xtask check [psalter|canticles|collects] [--refresh|--offline]
        cargo xtask fetch
        cargo xtask notices [--check]
        cargo xtask icons".into()),
