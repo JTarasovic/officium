@@ -84,6 +84,10 @@ export component AppWindow inherits Window {
     in property <bool> busy;
     callback paper-changed(int);
     callback page-changed(int);
+    // The room the page is shown in, which it's drawn to fit.
+    out property <length> preview-width: shown.width;
+    out property <length> preview-height: shown.height;
+    callback preview-resized();
     callback export-pdf();
     callback export-docx();
     callback open-url(string);
@@ -476,13 +480,15 @@ export component AppWindow inherits Window {
             Rectangle {
                 vertical-stretch: 1;
                 background: #d8d8d8;
-                Image {
+                shown := Image {
                     width: parent.width - 24px;
                     height: parent.height - 24px;
                     source: root.preview;
                     image-fit: contain;
                     accessible-role: image;
                     accessible-label: "Preview of the page";
+                    changed width => { root.preview-resized(); }
+                    changed height => { root.preview-resized(); }
                 }
             }
             Label {
