@@ -152,7 +152,7 @@ pub(super) struct Opt {
 pub enum Slot {
     /// The psalms appointed for the office.
     Psalms(Office),
-    /// A lesson appointed for the day.
+    /// A lesson appointed for the day, by its place at the office.
     Lesson(Reading),
     /// The collect of the day.
     Collect,
@@ -168,11 +168,13 @@ pub enum Office {
     Evening,
 }
 
+/// A lesson by its place among those read at the office: on a day with
+/// three, the third is the Gospel (save on Holy Saturday).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reading {
     First,
     Second,
-    Gospel,
+    Third,
 }
 
 impl Template {
@@ -476,8 +478,8 @@ impl Parser<'_> {
             "lesson" => match self.one_arg(node)?.as_str() {
                 "first" => Slot::Lesson(Reading::First),
                 "second" => Slot::Lesson(Reading::Second),
-                "gospel" => Slot::Lesson(Reading::Gospel),
-                _ => return Err(self.err(node, "`lesson` is `first`, `second` or `gospel`")),
+                "third" => Slot::Lesson(Reading::Third),
+                _ => return Err(self.err(node, "`lesson` is `first`, `second` or `third`")),
             },
             "collect" => {
                 self.no_args(node)?;

@@ -6,7 +6,51 @@ use std::collections::BTreeMap;
 use crate::bible::Chain;
 use crate::calendar::{Date, Day};
 use crate::propers::Propers;
-use crate::service::{Block, Choices, Fill, Service, Slot, Template, services, tags_of};
+use crate::service::{Block, Choices, Fill, Office, Service, Slot, Template, services, tags_of};
+
+/// The services officium ships.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    MorningPrayer,
+    EveningPrayer,
+}
+
+impl Kind {
+    /// Every one, in the order the window lists them.
+    pub const ALL: [Kind; 2] = [Kind::MorningPrayer, Kind::EveningPrayer];
+
+    /// Its name in the window: "Morning Prayer, Rite Two".
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::MorningPrayer => "Morning Prayer, Rite Two",
+            Kind::EveningPrayer => "Evening Prayer, Rite Two",
+        }
+    }
+
+    /// The start of a file's name: `morning-prayer`.
+    pub fn slug(self) -> &'static str {
+        match self {
+            Kind::MorningPrayer => "morning-prayer",
+            Kind::EveningPrayer => "evening-prayer",
+        }
+    }
+
+    fn template(self) -> &'static str {
+        match self {
+            Kind::MorningPrayer => services::MORNING_PRAYER_2,
+            Kind::EveningPrayer => services::EVENING_PRAYER_2,
+        }
+    }
+
+    /// The office whose lessons it reads.
+    fn office(self) -> Office {
+        match self {
+            Kind::MorningPrayer => Office::Morning,
+            Kind::EveningPrayer => Office::Evening,
+        }
+    }
+}
 
 /// A hymn chosen for a place in the service: its number and title, both
 /// as the user gives them.
@@ -19,6 +63,7 @@ pub struct Hymn {
 /// What the user asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Order {
+    pub kind: Kind,
     pub date: Date,
     /// A choice's name to an option's; `officiant` among them. A choice left
     /// out takes the day's default.
@@ -30,9 +75,11 @@ pub struct Order {
 }
 
 impl Order {
-    /// The day's service with `officiant` officiating and nothing added.
+    /// The day's Morning Prayer with `officiant` officiating and nothing
+    /// added.
     pub fn new(date: Date, officiant: &str) -> Order {
         Order {
+            kind: Kind::default(),
             date,
             choices: Choices::from([("officiant".to_owned(), officiant.to_owned())]),
             hymns: BTreeMap::new(),
@@ -40,15 +87,19 @@ impl Order {
         }
     }
 
-    /// Morning Prayer, Rite Two, its lessons from `bibles`.
-    pub fn morning_prayer(&self, bibles: Chain) -> Service {
+    /// The service, its lessons from `bibles`.
+    pub fn service(&self, bibles: Chain) -> Service {
         let day = Day::of(self.date);
-        let template = Template::parse(services::MORNING_PRAYER_2).expect("the template parses");
+        let template = Template::parse(self.kind.template()).expect("the template parses");
         template.build(
             &tags_of(&day),
             &self.choices,
             &Filled {
-                propers: Propers { day, bibles },
+                propers: Propers {
+                    day,
+                    office: self.kind.office(),
+                    bibles,
+                },
                 order: self,
             },
         )
@@ -80,7 +131,7 @@ struct Filled<'a> {
 }
 
 impl Fill for Filled<'_> {
-    fn fill(&self, slot: &Slot) -> Vec<Block> {
+    fn fill(&self, slot: &Slot, chosen: &Choices) -> Vec<Block> {
         match slot {
             Slot::Hymn { name, label } => self
                 .order
@@ -102,7 +153,7 @@ impl Fill for Filled<'_> {
                     vec![Block::Sermon { text }]
                 }
             }
-            _ => self.propers.fill(slot),
+            _ => self.propers.fill(slot, chosen),
         }
     }
 }
@@ -117,7 +168,7 @@ mod tests {
 
     #[test]
     fn the_hymn_places_and_the_day_line() {
-        let s = st_john().morning_prayer(Chain::citations_only());
+        let s = st_john().service(Chain::citations_only());
         let names: Vec<&str> = s.hymns.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["opening", "anthem", "closing"]);
         assert!(
@@ -141,7 +192,7 @@ mod tests {
         );
         order.hymns.insert("closing".into(), Hymn::default());
         order.sermon = "First.\r\n\r\nSecond.\n".into();
-        let s = order.morning_prayer(Chain::citations_only());
+        let s = order.service(Chain::citations_only());
 
         let hymns: Vec<_> = s
             .blocks
@@ -165,9 +216,52 @@ mod tests {
         assert!(sermon.is_some() && sermon < creed, "{sermon:?} {creed:?}");
     }
 
+    fn lesson_titles(s: &Service) -> Vec<(&str, &str)> {
+        s.blocks
+            .iter()
+            .filter_map(|b| match b {
+                Block::Lesson { title, cite, .. } => Some((title.as_str(), cite.as_str())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn evening_prayer_reads_the_evening_lessons() {
+        let mut order = Order::new(Date::new(2027, 1, 12).unwrap(), "lay");
+        order.kind = Kind::EveningPrayer;
+        let s = order.service(Chain::citations_only());
+        assert_eq!(s.title, "Daily Evening Prayer: Rite Two");
+        assert_eq!(lesson_titles(&s).len(), 3);
+        // Read twice in the day: one lesson in the evening of Year One, the
+        // Gospel, and the canticle after it.
+        order.choices.insert("lessons".into(), "twice".into());
+        let s = order.service(Chain::citations_only());
+        assert_eq!(lesson_titles(&s), [("The Lesson", "Mark 1:14–28")]);
+        let lesson = s
+            .blocks
+            .iter()
+            .position(|b| matches!(b, Block::Lesson { .. }))
+            .unwrap();
+        assert!(s.blocks[lesson..].iter().any(|b| matches!(
+            b,
+            Block::Psalm { title: Some(t), .. } if t == "The Second Song of Isaiah"
+        )));
+        // Morning Prayer takes the same choice: two lessons.
+        order.kind = Kind::MorningPrayer;
+        let s = order.service(Chain::citations_only());
+        assert_eq!(
+            lesson_titles(&s),
+            [
+                ("The First Lesson", "Isaiah 40:25–31"),
+                ("The Second Lesson", "Ephesians 1:15–23")
+            ]
+        );
+    }
+
     #[test]
     fn nothing_added_adds_nothing() {
-        let s = st_john().morning_prayer(Chain::citations_only());
+        let s = st_john().service(Chain::citations_only());
         assert!(
             !s.blocks
                 .iter()

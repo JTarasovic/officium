@@ -88,7 +88,7 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
                             c
                         }
                     };
-                    let service = job.order.morning_prayer(bibles);
+                    let service = job.order.service(bibles);
                     let result = build(&job, &service);
                     let status = match &result {
                         Ok(_) => lessons_note(&job, &service),
@@ -224,6 +224,7 @@ fn set_status(ui: &Weak<AppWindow>, status: String) {
 fn hymn_place(name: &str, label: &str) -> String {
     match name {
         "opening" => "At the beginning".into(),
+        "light" => "In place of O Gracious Light".into(),
         "anthem" => "After the Collects: a hymn or anthem".into(),
         "closing" => "At the end".into(),
         _ => label.into(),

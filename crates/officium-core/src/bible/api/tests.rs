@@ -330,7 +330,7 @@ fn fums_tokens_are_reported_in_one_request() {
 fn a_service_carries_its_tokens_and_the_copyright() {
     use crate::calendar::{Date, Day};
     use crate::propers::Propers;
-    use crate::service::{Choices, Template, services, tags_of};
+    use crate::service::{Choices, Office, Template, services, tags_of};
 
     struct Anything;
     impl Transport for Anything {
@@ -365,7 +365,11 @@ fn a_service_carries_its_tokens_and_the_copyright() {
     let service = template.build(
         &tags_of(&day),
         &Choices::from([("officiant".to_owned(), "lay".to_owned())]),
-        &Propers { day, bibles: chain },
+        &Propers {
+            day,
+            office: Office::Morning,
+            bibles: chain,
+        },
     );
     assert_eq!(service.fums().len(), 2, "{:?}", service.fums());
     assert!(
@@ -386,7 +390,7 @@ fn a_service_says_why_its_lessons_fell_back() {
         ..Mock::default()
     });
     let chain = Chain::new(vec![Arc::new(bible(&offline, None)), Arc::new(Rv)]);
-    let service = Order::new(Date::new(2026, 12, 28).unwrap(), "lay").morning_prayer(chain);
+    let service = Order::new(Date::new(2026, 12, 28).unwrap(), "lay").service(chain);
     assert_eq!(
         service.passed(),
         ["MUV: API.bible can't be reached: offline"]

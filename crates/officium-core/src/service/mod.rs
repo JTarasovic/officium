@@ -191,9 +191,11 @@ fn parse_verses(text: &str, numbered: bool) -> Result<Vec<Verse>, String> {
 }
 
 /// What fills a template's slots: the day's propers, and what the user
-/// added (hymns, the sermon). An empty list leaves the slot out.
+/// added (hymns, the sermon). An empty list leaves the slot out. `chosen`
+/// holds the choices met before the slot, as made: the lessons read depend
+/// on the choice named `lessons`.
 pub trait Fill {
-    fn fill(&self, slot: &Slot) -> Vec<Block>;
+    fn fill(&self, slot: &Slot, chosen: &Choices) -> Vec<Block>;
 }
 
 /// A choice met while building a service, for the user to change.
@@ -399,7 +401,13 @@ impl Builder<'_> {
                 {
                     self.out.hymns.push((name.clone(), label.clone()));
                 }
-                let blocks = self.fill.fill(s);
+                let chosen: Choices = self
+                    .out
+                    .choices
+                    .iter()
+                    .map(|c| (c.name.clone(), c.chosen.clone()))
+                    .collect();
+                let blocks = self.fill.fill(s, &chosen);
                 if !blocks.is_empty() {
                     self.out.blocks.extend(blocks);
                     self.nodes(then);
@@ -516,6 +524,8 @@ impl Builder<'_> {
 pub mod services {
     /// Daily Morning Prayer: Rite Two.
     pub const MORNING_PRAYER_2: &str = include_str!("../../services/morning-prayer-2.kdl");
+    /// Daily Evening Prayer: Rite Two.
+    pub const EVENING_PRAYER_2: &str = include_str!("../../services/evening-prayer-2.kdl");
 }
 
 #[cfg(test)]

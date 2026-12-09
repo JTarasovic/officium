@@ -61,11 +61,14 @@ export component AppWindow inherits Window {
     callback today();
 
     // What the user chooses.
+    in property <[string]> services;
+    in-out property <int> service;
     in-out property <int> officiant;
     in-out property <int> lessons;
     in property <[ChoiceRow]> choices;
     in property <[HymnRow]> hymns;
     in-out property <string> sermon;
+    callback service-changed(int);
     callback officiant-changed(int);
     callback lessons-changed(int);
     callback choice-changed(string, string);
@@ -322,9 +325,18 @@ export component AppWindow inherits Window {
                             }
                         }
                         GroupBox {
-                            title: "Morning Prayer, Rite Two";
+                            title: "The service";
                             GridLayout {
                                 spacing: 8px;
+                                Row {
+                                    Label { text: "Service"; }
+                                    ComboBox {
+                                        model: root.services;
+                                        current-index <=> root.service;
+                                        selected => { root.service-changed(self.current-index); }
+                                        accessible-label: "Service";
+                                    }
+                                }
                                 Row {
                                     Label { text: "Officiant"; }
                                     ComboBox {

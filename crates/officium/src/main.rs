@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use officium_core::bible::api::Cache;
 use officium_core::calendar::Date;
-use officium_core::order::{Hymn, Order};
+use officium_core::order::{Hymn, Kind, Order};
 use officium_core::settings::{Kept, Settings};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
@@ -98,16 +98,23 @@ impl App {
 
 type Shared = Rc<RefCell<App>>;
 
+/// The choices kept when the day or the service changes: the rest are the
+/// day's and the service's own.
+const KEPT: [&str; 2] = ["officiant", "lessons"];
+
+/// Takes the order's choices back to the day's defaults, but for those kept.
+fn reset_choices(order: &mut Order) {
+    order
+        .choices
+        .retain(|name, _| KEPT.contains(&name.as_str()));
+}
+
 /// Puts a date in the window and the order, the day's choices back to its
 /// defaults.
 fn set_date(ui: &AppWindow, app: &Shared, date: Date) {
     let mut a = app.borrow_mut();
-    let officiant = a.order.choices.get("officiant").cloned();
     a.order.date = date;
-    a.order.choices.clear();
-    if let Some(o) = officiant {
-        a.order.choices.insert("officiant".into(), o);
-    }
+    reset_choices(&mut a.order);
     a.page = 0;
     ui.set_date_text(date.to_string().into());
     ui.set_year(date.year());
@@ -159,6 +166,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui.set_has_key(a.key.is_some());
         ui.set_key_status(key_status(None, a.key.is_some()).into());
     }
+    ui.set_services(strings(Kind::ALL.iter().map(|k| k.name().to_owned())));
     ui.set_version(VERSION.into());
     ui.set_repository(env!("CARGO_PKG_REPOSITORY").into());
     ui.set_notices(NOTICES.into());
@@ -194,6 +202,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
 
     // The choices.
+    let a = app.clone();
+    ui.on_service_changed(move |i| {
+        let mut a = a.borrow_mut();
+        a.order.kind = Kind::ALL[i.clamp(0, Kind::ALL.len() as i32 - 1) as usize];
+        reset_choices(&mut a.order);
+        a.page = 0;
+        a.rebuild();
+    });
     let a = app.clone();
     ui.on_officiant_changed(move |i| {
         let mut a = a.borrow_mut();
@@ -374,9 +390,9 @@ fn after_a_pause(app: &Shared) {
 /// Asks where to save the service, and has the worker save it there.
 fn export(app: &Shared, format: Format) {
     // Not borrowed while the dialog is open: the event loop runs under it.
-    let (date, paper) = {
+    let (kind, date, paper) = {
         let a = app.borrow();
-        (a.order.date, a.paper)
+        (a.order.kind, a.order.date, a.paper)
     };
     let (filter, ext) = match format {
         Format::Pdf => ("PDF", "pdf"),
@@ -389,7 +405,7 @@ fn export(app: &Shared, format: Format) {
     };
     let Some(path) = rfd::FileDialog::new()
         .add_filter(filter, &[ext])
-        .set_file_name(format!("morning-prayer-{date}{booklet}.{ext}"))
+        .set_file_name(format!("{}-{date}{booklet}.{ext}", kind.slug()))
         .save_file()
     else {
         return;
