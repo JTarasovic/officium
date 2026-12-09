@@ -1,3 +1,5 @@
+<img src="packaging/icons/officium-256.png" alt="" width="96">
+
 # officium
 
 Episcopal services for a given day, from the Book of Common Prayer (1979), to PDF and DOCX.
@@ -14,8 +16,10 @@ Download the archive for your system from [Releases](https://github.com/JTarasov
 
 ## License
 
-MIT or Apache-2.0, at your option. What officium is built from, and its licenses: `THIRD-PARTY-NOTICES.txt`, also in the app's About dialog.
+officium is yours to use, change and share, under MIT or Apache-2.0, whichever you prefer.
 
-The UI is built with [Slint](https://slint.dev), under its royalty-free license; this badge is its attribution:
+It wouldn't exist without the work of a lot of other people who shared theirs: the Rust crates it's built from, the transcriptions of the Prayer Book and the lectionary it draws on, and the fonts its PDFs are set in. They're all credited, with their licenses, in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt), which the app's About dialog shows too.
 
-[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
+The interface is built with [Slint](https://slint.dev), which is free to use in apps like this one as long as they show its badge:
+
+<a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" width="160"></a>
