@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use kdl::KdlDocument;
-use officium_core::texts::{self, Part};
+use officium_core::texts::{self, Language, Part};
 use similar::{Algorithm, DiffOp, capture_diff_slices};
 
 use crate::fetch;
@@ -150,25 +150,39 @@ fn canticles(
     }
 }
 
-fn collects() -> Corpus {
+/// The collects of the church year and the Holy Days, in a language.
+fn collects(language: Language) -> Corpus {
+    let all = texts::collects_in(language);
     let mut s = Stream::default();
-    for c in texts::collects() {
+    for c in all {
         s.push(&c.title, &c.title);
         s.push(&c.text, &c.title);
         for alt in &c.alternatives {
             s.push(alt, &c.title);
         }
     }
+    let (name, wikisource, bcponline): (_, _, &[&str]) = match language {
+        Language::Contemporary => (
+            "collects",
+            211..=246,
+            &["Collects/seasonsc.html", "Collects/holydaysc.html"],
+        ),
+        Language::Traditional => (
+            "collects, traditional",
+            159..=210,
+            &["Collects/seasonst.html", "Collects/holydayst.html"],
+        ),
+    };
     Corpus {
-        name: "collects",
+        name,
         ours: s,
         breaks: false,
         speakers: false,
         italics: false,
-        wikisource: 211..=246,
-        bcponline: &["Collects/seasonsc.html", "Collects/holydaysc.html"],
+        wikisource,
+        bcponline,
         spans: vec![(
-            texts::collects()[0].title.clone(),
+            all[0].title.clone(),
             "the relief of all who are in need".into(),
         )],
     }
@@ -213,6 +227,22 @@ fn morning_prayer() -> Corpus {
         &[
             ("Daily Morning Prayer", "read after the second Canticle"),
             ("The Apostles' Creed", "for ever and ever. Amen. Ephesians"),
+        ],
+    )
+}
+
+/// Morning Prayer, Rite One: to the canticles after the lessons, and from
+/// the Creed.
+fn morning_prayer_1() -> Corpus {
+    service(
+        "morning prayer, rite one",
+        officium_core::service::services::MORNING_PRAYER_1,
+        37..=60,
+        &["DailyOffice/mp1.html"],
+        &[
+            ("Daily Morning Prayer", "read after the second Canticle"),
+            // Wikisource's heading curls its apostrophe; its anchor doesn't.
+            ("Creed", "for ever and ever. Amen. Ephesians"),
         ],
     )
 }
@@ -447,12 +477,14 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 8] {
+fn corpora() -> [Corpus; 10] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
         canticles(8..=21, 85..=96, &["DailyOffice/mp2.html"]),
-        collects(),
+        collects(Language::Contemporary),
+        collects(Language::Traditional),
+        morning_prayer_1(),
         morning_prayer(),
         noonday(),
         evening_prayer(),

@@ -68,8 +68,8 @@ impl Fill for Propers {
                     .into_iter()
                     .collect()
             }
-            Slot::Collect => {
-                let c = texts::collect(&collect_id(&self.day))
+            Slot::Collect(language) => {
+                let c = texts::collect_in(&collect_id(&self.day), *language)
                     .expect("every day has a collect (texts tests)");
                 vec![Block::prayer(&c.text)]
             }

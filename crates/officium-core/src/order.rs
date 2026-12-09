@@ -13,6 +13,7 @@ use crate::service::{Block, Choices, Fill, Office, Service, Slot, Template, serv
 pub enum Kind {
     #[default]
     MorningPrayer,
+    MorningPrayerRiteOne,
     EveningPrayer,
     Noonday,
     Compline,
@@ -20,8 +21,9 @@ pub enum Kind {
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 4] = [
+    pub const ALL: [Kind; 5] = [
         Kind::MorningPrayer,
+        Kind::MorningPrayerRiteOne,
         Kind::Noonday,
         Kind::EveningPrayer,
         Kind::Compline,
@@ -31,6 +33,7 @@ impl Kind {
     pub fn name(self) -> &'static str {
         match self {
             Kind::MorningPrayer => "Morning Prayer, Rite Two",
+            Kind::MorningPrayerRiteOne => "Morning Prayer, Rite One",
             Kind::EveningPrayer => "Evening Prayer, Rite Two",
             Kind::Noonday => "Noonday",
             Kind::Compline => "Compline",
@@ -41,6 +44,7 @@ impl Kind {
     pub fn slug(self) -> &'static str {
         match self {
             Kind::MorningPrayer => "morning-prayer",
+            Kind::MorningPrayerRiteOne => "morning-prayer-rite-one",
             Kind::EveningPrayer => "evening-prayer",
             Kind::Noonday => "noonday",
             Kind::Compline => "compline",
@@ -50,6 +54,7 @@ impl Kind {
     fn template(self) -> &'static str {
         match self {
             Kind::MorningPrayer => services::MORNING_PRAYER_2,
+            Kind::MorningPrayerRiteOne => services::MORNING_PRAYER_1,
             Kind::EveningPrayer => services::EVENING_PRAYER_2,
             Kind::Noonday => services::NOONDAY,
             Kind::Compline => services::COMPLINE,
@@ -60,7 +65,9 @@ impl Kind {
     /// of the lectionary's.
     fn office(self) -> Office {
         match self {
-            Kind::MorningPrayer | Kind::Noonday | Kind::Compline => Office::Morning,
+            Kind::MorningPrayer | Kind::MorningPrayerRiteOne | Kind::Noonday | Kind::Compline => {
+                Office::Morning
+            }
             Kind::EveningPrayer => Office::Evening,
         }
     }
@@ -265,6 +272,21 @@ mod tests {
             .insert("noonday-collect".into(), "of-the-day".into());
         let s = order.service(Chain::citations_only());
         assert!(prayers(&s)[0].starts_with("Shed upon your Church, O Lord,"));
+    }
+
+    #[test]
+    fn morning_prayer_rite_one_reads_the_traditional_collect() {
+        let mut order = st_john();
+        order.kind = Kind::MorningPrayerRiteOne;
+        let s = order.service(Chain::citations_only());
+        assert_eq!(s.title, "Daily Morning Prayer: Rite One");
+        assert!(s.blocks.iter().any(|b| matches!(
+            b,
+            Block::Text { lines, .. } if lines[0].starts_with("Shed upon thy Church, we beseech thee, O Lord,")
+        )));
+        // Morning Prayer's lessons, as in Rite Two.
+        let rite_two = st_john().service(Chain::citations_only());
+        assert_eq!(lesson_titles(&s), lesson_titles(&rite_two));
     }
 
     #[test]
