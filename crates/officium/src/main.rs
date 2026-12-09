@@ -42,13 +42,17 @@ fn sources(index: i32) -> Vec<String> {
     let ids: &[&str] = match index {
         0 => &["cev", "rv"],
         1 => &["rv"],
+        2 => &["asv", "rv"],
         _ => &[],
     };
     ids.iter().map(|s| (*s).to_owned()).collect()
 }
 
+/// How many sources the window lists.
+const SOURCES: i32 = 4;
+
 fn source_index(ids: &[String]) -> i32 {
-    (0..3).find(|&i| sources(i) == ids).unwrap_or(0)
+    (0..SOURCES).find(|&i| sources(i) == ids).unwrap_or(0)
 }
 
 fn officiant_index(officiant: &str) -> i32 {

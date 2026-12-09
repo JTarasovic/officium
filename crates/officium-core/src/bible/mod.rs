@@ -1,17 +1,17 @@
 //! The Bible: the books as the office lectionary cites them, their names
 //! and how a reader announces them; the translations a lesson's text comes
-//! from, the Revised Version bundled and API.bible's with a key; and the
-//! chain that falls from one to the next.
+//! from, the Revised Version and the American Standard Version bundled and
+//! API.bible's with a key; and the chain that falls from one to the next.
 
 pub mod api;
+mod bundled;
 mod passage;
-mod rv;
 mod usfm;
 
 use std::sync::Arc;
 
+pub use bundled::{Asv, Rv};
 pub use passage::{Passage, Span, Verse};
-pub use rv::Rv;
 pub use usfm::Paragraph;
 
 /// A book: its USFM code, the lectionary's abbreviations, its name, and
@@ -320,7 +320,7 @@ impl Chain {
 }
 
 /// The translations named in `ids`, in order: `cev`, read with `key` (left
-/// out with none), and `rv`; any other name is left out.
+/// out with none), `rv` and `asv`; any other name is left out.
 pub fn chain(ids: &[String], key: Option<&str>) -> Chain {
     Chain(
         ids.iter()
@@ -328,6 +328,7 @@ pub fn chain(ids: &[String], key: Option<&str>) -> Chain {
                 match (id.as_str(), key) {
                     ("cev", Some(key)) => Some(Arc::new(api::ApiBible::cev(key))),
                     ("rv", _) => Some(Arc::new(Rv)),
+                    ("asv", _) => Some(Arc::new(Asv)),
                     _ => None,
                 }
             })
@@ -355,8 +356,8 @@ mod tests {
 
     #[test]
     fn a_chain_by_name() {
-        let ids = ["cev", "rv", "kjv"].map(str::to_owned);
-        assert_eq!(chain(&ids, None).abbrevs(), ["RV"], "no key, no CEV");
+        let ids = ["cev", "rv", "kjv", "asv"].map(str::to_owned);
+        assert_eq!(chain(&ids, None).abbrevs(), ["RV", "ASV"], "no key, no CEV");
         assert_eq!(chain(&ids[1..2], Some("k")).abbrevs(), ["RV"]);
         assert!(chain(&[], None).abbrevs().is_empty());
     }
@@ -406,6 +407,29 @@ mod tests {
         );
     }
 
+    /// The ASV has no Apocrypha: those lessons fall back to the RV.
+    #[test]
+    fn the_asv() {
+        let chain = Chain::new(vec![Arc::new(Asv), Arc::new(Rv)]);
+        let p = cite("John 1:1").unwrap().passage.unwrap();
+        let found = chain.find(&p);
+        let (text, bible) = found.text.unwrap();
+        assert_eq!(bible.abbrev(), "ASV");
+        assert!(!found.fell_back);
+        assert!(
+            text.paragraphs[0].lines[0].starts_with("In the beginning was the Word"),
+            "{text:?}"
+        );
+        let p = cite("Bar 3:1–2").unwrap().passage.unwrap();
+        let found = chain.find(&p);
+        assert!(found.fell_back);
+        assert_eq!(found.text.unwrap().1.abbrev(), "RV");
+        assert_eq!(
+            found.passed,
+            [("ASV".to_owned(), "no BAR in the ASV".to_owned())]
+        );
+    }
+
     /// A translation with no text: one with no key, or offline.
     struct Absent;
     impl Bible for Absent {
@@ -432,9 +456,11 @@ mod tests {
     }
 
     /// Every lesson of the office lectionary, in both years and on the Holy
-    /// Days, can be read, and the RV has it.
+    /// Days, can be read; the RV has it, and the ASV has it unless it's from
+    /// the Apocrypha.
     #[test]
     fn every_lesson_in_the_lectionary_is_known() {
+        const APOCRYPHA: &[&str] = &["JDT", "WIS", "SIR", "BAR", "1MA", "2ES"];
         use crate::calendar::{Date, Day, Lessons, Readings};
         let mut wrong = std::collections::BTreeSet::new();
         let mut date = Date::new(2026, 11, 29).unwrap();
@@ -456,6 +482,12 @@ mod tests {
                         if let Err(e) = Rv.text(&passage) {
                             wrong.insert(format!("{c}: {e}"));
                         }
+                        let apocrypha = APOCRYPHA.contains(&passage.book);
+                        match Asv.text(&passage) {
+                            Err(e) if !apocrypha => wrong.insert(format!("{c}: {e}")),
+                            Ok(_) if apocrypha => wrong.insert(format!("{c}: in the ASV")),
+                            _ => false,
+                        };
                     }
                 }
             }
