@@ -41,7 +41,9 @@ component Link inherits Text {
 
 export component AppWindow inherits Window {
     title: "officium";
-    icon: @image-url("../../../packaging/icons/officium-256.png");
+    // On Windows the window takes its icons from the exe instead (main.rs).
+    in property <bool> icon-from-exe;
+    icon: icon-from-exe ? @image-url("") : @image-url("../../../packaging/icons/officium-256.png");
     preferred-width: 1240px;
     preferred-height: 920px;
     min-width: 900px;

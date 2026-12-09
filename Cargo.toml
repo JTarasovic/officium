@@ -11,7 +11,9 @@ repository = "https://github.com/JTarasovic/officium"
 
 [workspace.dependencies]
 officium-core = { path = "crates/officium-core" }
-slint = "1.19"
+# ~: the officium crate uses Slint's unstable winit API on Windows, which can
+# change in a minor release.
+slint = "~1.19"
 slint-build = "1.19"
 typst = "0.15"
 typst-layout = "0.15"

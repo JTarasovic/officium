@@ -16,6 +16,10 @@ rfd = "0.18.0"
 serde_json = "1.0.157"
 slint.workspace = true
 
+# The window's icons on Windows, through winit (main.rs).
+[target.'cfg(windows)'.dependencies]
+slint = { workspace = true, features = ["unstable-winit-030"] }
+
 [build-dependencies]
 slint-build.workspace = true
 winresource = "0.1.34"
