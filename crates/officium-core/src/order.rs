@@ -15,17 +15,19 @@ pub enum Kind {
     MorningPrayer,
     MorningPrayerRiteOne,
     EveningPrayer,
+    EveningPrayerRiteOne,
     Noonday,
     Compline,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 5] = [
+    pub const ALL: [Kind; 6] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
         Kind::EveningPrayer,
+        Kind::EveningPrayerRiteOne,
         Kind::Compline,
     ];
 
@@ -35,6 +37,7 @@ impl Kind {
             Kind::MorningPrayer => "Morning Prayer, Rite Two",
             Kind::MorningPrayerRiteOne => "Morning Prayer, Rite One",
             Kind::EveningPrayer => "Evening Prayer, Rite Two",
+            Kind::EveningPrayerRiteOne => "Evening Prayer, Rite One",
             Kind::Noonday => "Noonday",
             Kind::Compline => "Compline",
         }
@@ -46,6 +49,7 @@ impl Kind {
             Kind::MorningPrayer => "morning-prayer",
             Kind::MorningPrayerRiteOne => "morning-prayer-rite-one",
             Kind::EveningPrayer => "evening-prayer",
+            Kind::EveningPrayerRiteOne => "evening-prayer-rite-one",
             Kind::Noonday => "noonday",
             Kind::Compline => "compline",
         }
@@ -56,6 +60,7 @@ impl Kind {
             Kind::MorningPrayer => services::MORNING_PRAYER_2,
             Kind::MorningPrayerRiteOne => services::MORNING_PRAYER_1,
             Kind::EveningPrayer => services::EVENING_PRAYER_2,
+            Kind::EveningPrayerRiteOne => services::EVENING_PRAYER_1,
             Kind::Noonday => services::NOONDAY,
             Kind::Compline => services::COMPLINE,
         }
@@ -68,7 +73,7 @@ impl Kind {
             Kind::MorningPrayer | Kind::MorningPrayerRiteOne | Kind::Noonday | Kind::Compline => {
                 Office::Morning
             }
-            Kind::EveningPrayer => Office::Evening,
+            Kind::EveningPrayer | Kind::EveningPrayerRiteOne => Office::Evening,
         }
     }
 }
@@ -287,6 +292,23 @@ mod tests {
         // Morning Prayer's lessons, as in Rite Two.
         let rite_two = st_john().service(Chain::citations_only());
         assert_eq!(lesson_titles(&s), lesson_titles(&rite_two));
+    }
+
+    #[test]
+    fn evening_prayer_rite_one_reads_the_traditional_collect() {
+        let mut order = st_john();
+        order.kind = Kind::EveningPrayerRiteOne;
+        let s = order.service(Chain::citations_only());
+        assert_eq!(s.title, "Daily Evening Prayer: Rite One");
+        assert!(s.blocks.iter().any(|b| matches!(
+            b,
+            Block::Text { lines, .. } if lines[0].starts_with("Shed upon thy Church, we beseech thee, O Lord,")
+        )));
+        // Evening Prayer's lessons, as in Rite Two.
+        order.kind = Kind::EveningPrayer;
+        let rite_two = order.service(Chain::citations_only());
+        assert_eq!(lesson_titles(&s), lesson_titles(&rite_two));
+        assert!(!lesson_titles(&s).is_empty());
     }
 
     #[test]
