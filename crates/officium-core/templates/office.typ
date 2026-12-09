@@ -4,8 +4,8 @@
 #let data = json("/service.json")
 #let booklet = data.at("paper", default: "letter") == "half-letter"
 #let size = if booklet { 10.5pt } else { 12pt }
-#let red = rgb("#9b1c1c")
-#let rubric-fill = if data.at("red-rubrics", default: false) { red } else { luma(30%) }
+// Rubrics in red, as the word says (Latin ruber).
+#let rubric-fill = rgb("#9b1c1c")
 
 #set document(title: data.title)
 #set page(
