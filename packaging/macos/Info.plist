@@ -6,6 +6,7 @@
   <key>CFBundleDisplayName</key><string>officium</string>
   <key>CFBundleIdentifier</key><string>com.github.jtarasovic.officium</string>
   <key>CFBundleExecutable</key><string>officium</string>
+  <key>CFBundleIconFile</key><string>officium</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>@VERSION@</string>
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>
