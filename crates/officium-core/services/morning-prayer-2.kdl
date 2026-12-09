@@ -301,6 +301,14 @@ canticle people=#true """
 
 heading "The Lessons"
 
+// Which of the day's lessons are read (BCP p. 934). A day with three, read
+// once in the day, reads all three; read twice, two in the morning and one
+// in the evening. A day with lessons for each office keeps its own.
+choose lessons label="Lessons" {
+    option once label="The office read once in the day: all the lessons"
+    option twice two-each label="Evening Prayer read too: two lessons, the third in the evening"
+}
+
 // A lesson's ending, and the silence after it, follow only a lesson that's
 // read. A Canticle follows each of the first two; "If three Lessons are
 // used, the Lesson from the Gospel is read after the second Canticle."
@@ -460,7 +468,7 @@ lesson second {
     }
 }
 
-lesson gospel {
+lesson third {
     choose ending
     rubric "Silence may be kept."
 }

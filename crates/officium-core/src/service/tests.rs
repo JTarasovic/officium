@@ -5,7 +5,7 @@ use crate::calendar::Day;
 struct Marks;
 
 impl Fill for Marks {
-    fn fill(&self, slot: &Slot) -> Vec<Block> {
+    fn fill(&self, slot: &Slot, _: &Choices) -> Vec<Block> {
         vec![Block::Rubric {
             text: format!("[{slot:?}]"),
         }]
@@ -91,7 +91,7 @@ fn morning_prayer_for_st_john_2026() {
             "[Psalms(Morning)]",
             "[Lesson(First)]",
             "[Lesson(Second)]",
-            "[Lesson(Gospel)]",
+            "[Lesson(Third)]",
             "[Sermon]",
             "[Collect]",
             "[Hymn { name: \"anthem\", label: \"Here may be sung a hymn or anthem\" }]",
@@ -109,6 +109,7 @@ fn morning_prayer_for_st_john_2026() {
             "officiant",
             "antiphon",
             "invitatory",
+            "lessons",
             "ending",
             "canticle-1",
             "canticle-2",
@@ -252,7 +253,7 @@ fn the_canticles_suggested_for_the_day() {
 fn a_slot_brings_what_follows_it_only_when_filled() {
     struct Lessons;
     impl Fill for Lessons {
-        fn fill(&self, slot: &Slot) -> Vec<Block> {
+        fn fill(&self, slot: &Slot, _: &Choices) -> Vec<Block> {
             match slot {
                 Slot::Lesson(Reading::First) => vec![Block::Rubric { text: "L1".into() }],
                 _ => Vec::new(),
@@ -454,4 +455,77 @@ fn the_docs_examples_parse() {
         src.push_str(&block.replace("{ … }", "{ text \"x\" }"));
     }
     Template::parse(&src).unwrap_or_else(|e| panic!("{e}\n{src}"));
+}
+
+fn evening_prayer() -> Template {
+    Template::parse(services::EVENING_PRAYER_2).expect("parses")
+}
+
+#[test]
+fn evening_prayer_for_st_john_2026() {
+    let t = evening_prayer();
+    assert_eq!(t.title, "Daily Evening Prayer: Rite Two");
+    let s = t.build(
+        &tags("2026-12-28"),
+        &choices(&[("officiant", "priest")]),
+        &Marks,
+    );
+    // Christmastide's sentence from Morning Prayer's; O Gracious Light; a
+    // Major Feast's canticles.
+    assert_eq!(chosen(&s, "sentence"), "christmas-1");
+    assert_eq!(chosen(&s, "light"), "phos-hilaron");
+    assert_eq!(chosen(&s, "lessons"), "once");
+    assert_eq!(chosen(&s, "canticle-1"), "c15");
+    assert_eq!(chosen(&s, "canticle-2"), "c17");
+    assert_eq!(chosen(&s, "weekly-collect"), "peace");
+    assert_eq!(chosen(&s, "mission"), "father-of-all");
+    let t = texts(&s);
+    assert!(t.iter().any(|l| l == "O God, make speed to save us."));
+    assert!(t.iter().any(|l| l == "O Gracious Light"));
+    assert!(
+        t.iter()
+            .any(|l| l.starts_with("Almighty God have mercy on you,"))
+    );
+    let slots: Vec<&String> = t.iter().filter(|l| l.starts_with('[')).collect();
+    assert_eq!(
+        slots,
+        [
+            "[Hymn { name: \"opening\", label: \"A hymn may be sung\" }]",
+            "[Psalms(Evening)]",
+            "[Lesson(First)]",
+            "[Lesson(Second)]",
+            "[Lesson(Third)]",
+            "[Sermon]",
+            "[Collect]",
+            "[Hymn { name: \"anthem\", label: \"Here may be sung a hymn or anthem\" }]",
+            "[Hymn { name: \"closing\", label: \"A hymn may be sung\" }]",
+        ]
+    );
+    // Its own sentences after Pentecost; a hymn in place of O Gracious Light.
+    let s = evening_prayer().build(&tags("2027-07-20"), &choices(&[("light", "hymn")]), &Marks);
+    assert_eq!(chosen(&s, "sentence"), "evening-1");
+    assert!(
+        texts(&s).contains(&"[Hymn { name: \"light\", label: \"A hymn is sung\" }]".to_owned())
+    );
+}
+
+#[test]
+fn the_canticles_suggested_for_the_evening() {
+    let t = evening_prayer();
+    let pick = |date: &str| {
+        let s = t.build(&tags(date), &Choices::new(), &Marks);
+        (chosen(&s, "canticle-1"), chosen(&s, "canticle-2"))
+    };
+    let own = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    // BCP p. 145, a week after Pentecost with no Holy Day in it.
+    assert_eq!(pick("2027-06-13"), own("c15", "c17")); // Sunday
+    assert_eq!(pick("2027-06-14"), own("c8", "c17"));
+    assert_eq!(pick("2027-06-15"), own("c10", "c15"));
+    assert_eq!(pick("2027-06-16"), own("c12", "c17"));
+    assert_eq!(pick("2027-06-17"), own("c11", "c15"));
+    assert_eq!(pick("2027-06-18"), own("c13", "c17"));
+    assert_eq!(pick("2027-06-19"), own("c9", "c15"));
+    // A Monday in Lent; a Major Feast.
+    assert_eq!(pick("2027-02-22"), own("c14", "c17"));
+    assert_eq!(pick("2026-12-29"), own("c15", "c17")); // Holy Innocents
 }

@@ -2,20 +2,46 @@
 //! lectionary appoints, and the collect of the day.
 
 use crate::bible::{self, Chain, Found};
-use crate::calendar::{Day, Lesson, Lessons, Observance, Readings, Week, easter};
-use crate::service::{Block, Fill, Office, Reading, Slot, holy_day_tag};
+use crate::calendar::{Day, LectionaryYear, Lesson, Lessons, Observance, Readings, Week, easter};
+use crate::service::{Block, Choices, Fill, Office, Reading, Slot, holy_day_tag};
 use crate::texts;
 
-/// What fills a template's slots on a day. Hymns and the sermon, the
-/// user's, are left out.
+/// What fills a template's slots on a day, at an office. Hymns and the
+/// sermon, the user's, are left out.
 pub struct Propers {
     pub day: Day,
+    /// The office whose lessons are read.
+    pub office: Office,
     /// The translations the lessons are read from.
     pub bibles: Chain,
 }
 
+/// How a day's three lessons are divided between the offices (BCP p. 934):
+/// the choice named `lessons`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Division {
+    /// The office is read once in the day: all three.
+    Once,
+    /// Read twice: two in the morning, one in the evening.
+    Twice,
+    /// Read twice, with two lessons at each: the other year's Old Testament
+    /// reading first in the evening.
+    TwoEach,
+}
+
+impl Division {
+    /// The division the choice names; `once` when none is made.
+    pub fn of(chosen: &Choices) -> Division {
+        match chosen.get("lessons").map(String::as_str) {
+            Some("twice") => Division::Twice,
+            Some("two-each") => Division::TwoEach,
+            _ => Division::Once,
+        }
+    }
+}
+
 impl Fill for Propers {
-    fn fill(&self, slot: &Slot) -> Vec<Block> {
+    fn fill(&self, slot: &Slot, chosen: &Choices) -> Vec<Block> {
         match slot {
             Slot::Psalms(office) => {
                 let a = self.day.appointed();
@@ -26,14 +52,15 @@ impl Fill for Propers {
                 psalms.appointed.iter().flat_map(|p| psalm(p)).collect()
             }
             Slot::Lesson(which) => {
-                let r = morning_readings(&self.day);
-                let (lesson, title) = match which {
-                    Reading::First => (r.first, "The First Lesson"),
-                    Reading::Second => (r.second, "The Second Lesson"),
-                    Reading::Gospel => (r.gospel, "The Third Lesson"),
+                let read = lessons(&self.day, self.office, Division::of(chosen));
+                let (i, title) = match which {
+                    Reading::First => (0, "The First Lesson"),
+                    Reading::Second => (1, "The Second Lesson"),
+                    Reading::Third => (2, "The Third Lesson"),
                 };
-                lesson
-                    .map(|l| lesson_block(&l, title, &self.bibles))
+                let title = if read.len() == 1 { "The Lesson" } else { title };
+                read.get(i)
+                    .map(|l| lesson_block(l, title, &self.bibles))
                     .into_iter()
                     .collect()
             }
@@ -47,12 +74,59 @@ impl Fill for Propers {
     }
 }
 
-/// The readings for Morning Prayer. On a day with three, all three: the
-/// office read once in the day (BCP p. 934).
-fn morning_readings(day: &Day) -> Readings {
-    match day.appointed().lessons {
-        Lessons::ForTheDay(r) => r,
-        Lessons::ForEachOffice { morning, .. } => morning,
+/// The lessons read at `office`, in order (BCP p. 934). At an office read
+/// once in the day, all of a day's three. At offices read twice, the Old
+/// Testament in the morning, and the Gospel in the evening in Year One and
+/// in the morning in Year Two. Lessons appointed to each office (Holy Days,
+/// eves) are read there.
+pub fn lessons(day: &Day, office: Office, division: Division) -> Vec<Lesson> {
+    let appointed = day.appointed().lessons;
+    let for_the_day = matches!(appointed, Lessons::ForTheDay(_));
+    let Readings {
+        first,
+        second,
+        gospel,
+    } = match (appointed, office) {
+        (Lessons::ForTheDay(r), _) => r,
+        (Lessons::ForEachOffice { morning, .. }, Office::Morning) => morning,
+        (Lessons::ForEachOffice { evening, .. }, Office::Evening) => evening,
+    };
+    // A day's three: an eve keeps the day's in the morning, its own in the
+    // evening.
+    let three = first.is_some()
+        && second.is_some()
+        && gospel.is_some()
+        && (for_the_day || office == Office::Morning);
+    if division == Division::Once || !three {
+        return [first, second, gospel].into_iter().flatten().collect();
+    }
+    let (in_the_morning, in_the_evening) = match day.year {
+        LectionaryYear::One => (second, gospel),
+        LectionaryYear::Two => (gospel, second),
+    };
+    match office {
+        Office::Morning => [first, in_the_morning].into_iter().flatten().collect(),
+        Office::Evening => {
+            let other = match division {
+                Division::TwoEach => other_years_first(day),
+                _ => None,
+            };
+            [other, in_the_evening].into_iter().flatten().collect()
+        }
+    }
+}
+
+/// The Old Testament reading the other year of the lectionary appoints for
+/// the day: "If two Readings are desired at both Offices, the Old Testament
+/// Reading for the alternate year is used as the first Reading at Evening
+/// Prayer" (BCP p. 934).
+fn other_years_first(day: &Day) -> Option<Lesson> {
+    let other = match day.year {
+        LectionaryYear::One => LectionaryYear::Two,
+        LectionaryYear::Two => LectionaryYear::One,
+    };
+    match day.appointed_in(other).lessons {
+        Lessons::ForTheDay(r) | Lessons::ForEachOffice { morning: r, .. } => r.first,
     }
 }
 
@@ -264,6 +338,52 @@ mod tests {
             let id = collect_id(&Day::of(date));
             assert!(texts::collect(&id).is_some(), "{date}: {id}");
             date = date.add_days(1);
+        }
+    }
+
+    fn cites(date: &str, office: Office, division: Division) -> Vec<String> {
+        lessons(&day(date), office, division)
+            .into_iter()
+            .map(|l| l.citation)
+            .collect()
+    }
+
+    #[test]
+    fn the_lessons_divided_between_the_offices() {
+        use Division::{Once, Twice, TwoEach};
+        use Office::{Evening, Morning};
+        let three = ["Isa 40:25–31", "Eph 1:15–23", "Mark 1:14–28"];
+        // Read once in the day: all three, morning or evening.
+        assert_eq!(cites("2027-01-12", Morning, Once), three);
+        assert_eq!(cites("2027-01-12", Evening, Once), three);
+        // Read twice, in Year One: the Gospel in the evening.
+        assert_eq!(cites("2027-01-12", Morning, Twice), three[..2]);
+        assert_eq!(cites("2027-01-12", Evening, Twice), ["Mark 1:14–28"]);
+        assert_eq!(cites("2027-01-12", Morning, TwoEach), three[..2]);
+        // With two at each, Year Two's Old Testament reading first.
+        assert_eq!(
+            cites("2027-01-12", Evening, TwoEach),
+            ["Gen 3:1–24", "Mark 1:14–28"]
+        );
+        // Year Two: the Gospel in the morning.
+        assert_eq!(
+            cites("2027-12-07", Morning, Twice),
+            ["Amos 7:10–17", "Matt 22:34–46"]
+        );
+        assert_eq!(cites("2027-12-07", Evening, Twice), ["Rev 1:9–16"]);
+        // The eve of the Presentation: the day's in the morning, divided,
+        // and the eve's own in the evening.
+        assert_eq!(
+            cites("2027-02-01", Morning, Twice),
+            ["Isa 51:17–23", "Gal 4:1–11"]
+        );
+        let eve = ["1 Sam 1:20–28a", "Rom 8:14–21"];
+        assert_eq!(cites("2027-02-01", Evening, Once), eve);
+        assert_eq!(cites("2027-02-01", Evening, TwoEach), eve);
+        // A Holy Day: each office's own, however divided.
+        for division in [Once, Twice, TwoEach] {
+            assert_eq!(cites("2026-12-28", Morning, division).len(), 2);
+            assert_eq!(cites("2026-12-28", Evening, division).len(), 2);
         }
     }
 

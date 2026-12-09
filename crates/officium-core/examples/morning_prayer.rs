@@ -2,6 +2,8 @@
 //! Letter PDFs with a PNG of each page:
 //! `cargo run --release -p officium-core --example morning_prayer -- 2026-12-28 2027-01-01 <out-dir>`
 //!
+//! With `--evening`, Evening Prayer.
+//!
 //! With an API.bible key kept (`--example api-key`), the lessons are the
 //! CEV's, and their FUMS tokens are reported for each PDF written.
 
@@ -10,13 +12,20 @@ use std::sync::Arc;
 use officium_core::bible::api::{ApiBible, Fums, Http};
 use officium_core::bible::{Chain, Rv};
 use officium_core::calendar::Date;
+use officium_core::order::Kind;
 use officium_core::settings::Settings;
 use officium_core::{Typeset, sample};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let kind = if args.iter().any(|a| a == "--evening") {
+        Kind::EveningPrayer
+    } else {
+        Kind::MorningPrayer
+    };
+    let args: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
     let [from, to, out] = &args[..] else {
-        return Err("usage: morning_prayer FROM TO OUT-DIR".into());
+        return Err("usage: morning_prayer FROM TO OUT-DIR [--evening]".into());
     };
     let (from, to): (Date, Date) = (from.parse()?, to.parse()?);
     let out = std::path::PathBuf::from(out);
@@ -35,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut date = from;
     while date <= to {
-        let (service, tokens) = sample::morning_prayer_from(date, "letter", bibles.clone());
+        let (service, tokens) = sample::office_from(kind, date, "letter", bibles.clone());
         let doc = Typeset::office(&service)?;
         std::fs::write(out.join(format!("{date}.pdf")), doc.pdf()?)?;
         if let Some(f) = &fums

@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::bible::Chain;
 use crate::calendar::Date;
-use crate::order::Order;
+use crate::order::{Kind, Order};
 
 /// Morning Prayer for `date`, as the office template's data. `paper` is
 /// `"letter"` or `"half-letter"`.
@@ -18,8 +18,15 @@ pub fn morning_prayer(date: Date, paper: &str) -> Value {
 /// Morning Prayer for `date`, its lessons from `bibles`, and the FUMS
 /// tokens to report when it's shown or exported.
 pub fn morning_prayer_from(date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
-    let order = Order::new(date, "lay");
-    let service = order.morning_prayer(bibles);
+    office_from(Kind::MorningPrayer, date, paper, bibles)
+}
+
+/// A service for `date`, its lessons from `bibles`, and the FUMS tokens to
+/// report when it's shown or exported.
+pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
+    let mut order = Order::new(date, "lay");
+    order.kind = kind;
+    let service = order.service(bibles);
     (service.data(&order.day_line(), paper), service.fums())
 }
 

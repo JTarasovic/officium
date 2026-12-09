@@ -153,3 +153,31 @@ difference "bcponline" "Daily Morning Prayer: Rite Two" ours="." theirs=";" why=
 difference "bcponline" "Suffrages: B" ours="Name" theirs="name" why="bcponline's reading; the book prints ours (p. 98)"
 difference "bcponline" "Suffrages: B" ours="on" theirs="upon" why="bcponline's reading; the book prints ours (p. 98)"
 difference "bcponline" "Collect for the day of the week: A Collect for Fridays" ours="your Son" theirs="" why="bcponline's reading; the book prints ours (p. 99)"
+
+// Evening Prayer: where its text sits, the forms the rubrics make, and the
+// check's blind spots.
+difference "wikisource" "Daily Evening Prayer: Rite Two" ours="Daily Evening Prayer: Rite Two" theirs="" why="The title, which we print before Morning Prayer's sentences (pp. 75–78) and the book after them (p. 115)"
+difference "wikisource" "Opening sentence: Thanksgiving: Psalm 105:1" ours="" theirs="Daily Evening Prayer: Rite Two" why="The title, which we print before Morning Prayer's sentences (pp. 75–78) and the book after them (p. 115)"
+difference "bcponline" "Daily Evening Prayer: Rite Two" ours="Daily Evening Prayer: Rite Two" theirs="" why="The title, which we print before Morning Prayer's sentences (pp. 75–78) and the book after them (p. 115)"
+difference "bcponline" "Opening sentence: Thanksgiving: Psalm 105:1" ours="" theirs="Daily Evening Prayer: Rite Two" why="The title, which we print before Morning Prayer's sentences (pp. 75–78) and the book after them (p. 115)"
+difference "wikisource" "Daily Evening Prayer: Rite Two" ours="Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." theirs="" why="The Gloria in Lent, without the Alleluia the book adds after it \"Except in Lent\" (p. 117)"
+difference "bcponline" "Daily Evening Prayer: Rite Two" ours="Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." theirs="" why="The Gloria in Lent, without the Alleluia the book adds after it \"Except in Lent\" (p. 117)"
+difference "wikisource" "O Gracious Light: O Gracious Light (Phos hilaron)" ours="" theirs="The Psalm or Psalms Appointed" why="A heading the book sets in bold here (p. 118); a subheading, as in Morning Prayer"
+difference "bcponline" "O Gracious Light: O Gracious Light (Phos hilaron)" ours="" theirs="The Psalm or Psalms Appointed" why="A heading the book sets in bold here (p. 118); a subheading, as in Morning Prayer"
+difference "wikisource" "Daily Evening Prayer: Rite Two" ours="" theirs="A Reading (Lesson) from _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.." why="The announcement's form (p. 118); we print it with the lesson's book"
+difference "bcponline" "Daily Evening Prayer: Rite Two" ours="" theirs="A Reading (Lesson) from _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _." why="The announcement's form (p. 118); we print it with the lesson's book"
+difference "wikisource" "Suffrages: B" ours="We entreat you, O Lord." theirs="" why="The people's response, printed in italic (p. 122), which the check leaves out"
+difference "wikisource" "Suffrages: B" ours="We entreat you, O Lord" theirs="" why="The people's response, printed in italic (p. 122), which the check leaves out"
+difference "bcponline" "Suffrages: B" ours="We entreat you, O Lord." theirs="" why="The people's response, printed in italic (p. 122), which the check leaves out"
+difference "wikisource" "Daily Evening Prayer: Rite Two" ours="Thanks be to God. Let us bless the Lord. Alleluia, alleluia. Thanks be to God. Alleluia, alleluia" theirs="" why="The versicle and response with the Alleluias the rubric adds from Easter Day through Pentecost (p. 126)"
+difference "bcponline" "Daily Evening Prayer: Rite Two" ours=". Thanks be to God. Let us bless the Lord. Alleluia, alleluia. Thanks be to God. Alleluia, alleluia" theirs="" why="The versicle and response with the Alleluias the rubric adds from Easter Day through Pentecost (p. 126)"
+
+// Evening Prayer, settled against the scans: the witness is wrong.
+difference "bcponline" "Opening sentence: Advent: Mark 13:35, 36" ours="do not" theirs="" why="bcponline's reading; the book prints ours (p. 75)"
+difference "bcponline" "Opening sentence: Advent: Mark 13:35, 36" ours="" theirs="not" why="bcponline's reading; the book prints ours (p. 75)"
+difference "bcponline" "Invitation to confession: Dear friends in Christ" ours="so" theirs="" why="bcponline's reading; the book prints \"so that we may\" (p. 116)"
+difference "bcponline" "O Gracious Light: O Gracious Light (Phos hilaron)" ours="Light" theirs="light" why="bcponline's reading; the book prints \"O gracious Light\" (p. 118)"
+difference "bcponline" "O Gracious Light: O Gracious Light (Phos hilaron)" ours="life" theirs="Life" why="bcponline's reading; the book prints \"O Giver of life\" (p. 118)"
+difference "bcponline" "Daily Evening Prayer: Rite Two" ours="." theirs=";" why="bcponline's reading; the book prints \"earth.\" (p. 120)"
+difference "bcponline" "Suffrages: B" ours="" theirs="_ _" why="bcponline's longer blank for the name (p. 122)"
+difference "bcponline" "Prayer for mission: O God, you manifest in your servants" ours="Spirit" theirs="spirit" why="bcponline's reading; the book prints \"the Spirit of love\" (p. 125)"

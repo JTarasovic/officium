@@ -1,6 +1,6 @@
 # Writing a service
 
-A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl).
+A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), and Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl) beside it.
 
 A parish can write its own service the same way, from text it has the rights to.
 
@@ -68,7 +68,7 @@ The title is optional. `people=#true` sets the whole canticle in bold (the Glori
 | Slot | What fills it |
 |---|---|
 | `psalms morning` / `psalms evening` | The psalms appointed for the office |
-| `lesson first` / `lesson second` / `lesson gospel` | A lesson appointed for the day |
+| `lesson first` / `lesson second` / `lesson third` | The lessons read at the office, in order (below) |
 | `collect` | The collect of the day |
 | `hymn <name> label="…"` | A hymn, if one is chosen at this point: number and title |
 | `sermon` | The sermon, if there is one |
@@ -102,6 +102,8 @@ choose invitatory label="Invitatory Psalm" {
 - **An option may answer to several names**: `option deacon lay { … }`.
 - **A choice used twice** is written once with its options, then again as `choose <name>` with no options. Both places use the same option: the antiphon before and after the Invitatory Psalm.
 - **Choices nest**: a choice inside an option is only met when that option is used.
+
+**The lessons** read are those the lectionary appoints for the office: Morning Prayer's in Morning Prayer, Evening Prayer's in Evening Prayer. On a day with three lessons for the day, rather than for each office, the choice named `lessons` divides them (BCP p. 934): `once`, all three, for an office read once in the day; `twice`, two in the morning and one in the evening, the Gospel in the evening in Year One and in the morning in Year Two; `two-each`, as `twice` but with the other year's Old Testament reading first in the evening. With no such choice, all three are read. `lesson first` is the first read, whichever it is, so the canticle after it follows it.
 
 **The officiant** is the choice named `officiant`: `priest`, `deacon` or `lay`. It is set for every service, so any part can depend on it:
 

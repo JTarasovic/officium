@@ -26,8 +26,12 @@ fn refresh() -> bool {
 /// the witnesses its scheduled run saved.
 pub static OFFLINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+pub fn is_offline() -> bool {
+    OFFLINE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 fn offline(what: &str) -> Result<(), String> {
-    if OFFLINE.load(std::sync::atomic::Ordering::Relaxed) {
+    if is_offline() {
         return Err(format!(
             "{what} isn't among the saved witnesses (target/witnesses/), and --offline doesn't \
              fetch: `cargo xtask fetch`, or in CI the Texts workflow's scheduled run \

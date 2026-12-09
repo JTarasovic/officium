@@ -174,34 +174,64 @@ fn collects() -> Corpus {
     }
 }
 
-/// Morning Prayer's own text, as the service template has it: to the
-/// canticles after the lessons, and from the Creed, every option's.
-fn morning_prayer() -> Corpus {
-    use officium_core::service::{Template, services};
-    let t = Template::parse(services::MORNING_PRAYER_2).expect("the template parses");
+/// A service's own text, as its template has it, every option's.
+fn service(
+    name: &'static str,
+    template: &str,
+    wikisource: std::ops::RangeInclusive<u32>,
+    bcponline: &'static [&'static str],
+    spans: &[(&str, &str)],
+) -> Corpus {
+    use officium_core::service::Template;
+    let t = Template::parse(template).expect("the template parses");
     let mut s = Stream::default();
     for (at, text) in t.texts() {
         s.push(&text, &at);
     }
     Corpus {
-        name: "morning prayer",
+        name,
         ours: s,
         breaks: false,
         speakers: true,
         italics: false,
-        wikisource: 75..=102,
-        bcponline: &["DailyOffice/mp2.html"],
-        spans: vec![
-            (
-                "Daily Morning Prayer".into(),
-                "read after the second Canticle".into(),
-            ),
-            (
-                "The Apostles' Creed".into(),
-                "for ever and ever. Amen. Ephesians".into(),
-            ),
-        ],
+        wikisource,
+        bcponline,
+        spans: spans
+            .iter()
+            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .collect(),
     }
+}
+
+/// Morning Prayer: to the canticles after the lessons, and from the Creed.
+fn morning_prayer() -> Corpus {
+    service(
+        "morning prayer",
+        officium_core::service::services::MORNING_PRAYER_2,
+        75..=102,
+        &["DailyOffice/mp2.html"],
+        &[
+            ("Daily Morning Prayer", "read after the second Canticle"),
+            ("The Apostles' Creed", "for ever and ever. Amen. Ephesians"),
+        ],
+    )
+}
+
+/// Evening Prayer: Morning Prayer's sentences for the seasons and days,
+/// which it may begin with; then its own text to the canticles after the
+/// lessons, and from the Creed.
+fn evening_prayer() -> Corpus {
+    service(
+        "evening prayer",
+        officium_core::service::services::EVENING_PRAYER_2,
+        75..=126,
+        &["DailyOffice/mp2.html", "DailyOffice/ep2.html"],
+        &[
+            ("Watch, for you", "known his deeds among the peoples"),
+            ("Daily Evening Prayer", "after the second Canticle"),
+            ("The Apostles' Creed", "for ever and ever. Amen. Ephesians"),
+        ],
+    )
 }
 
 /// The Psalter's headings, which aren't the psalms' text: "Book Two",
@@ -249,8 +279,9 @@ fn plain(l: &Line) -> Vec<String> {
     words(&l.text.replace([ITALIC, ROMAN], ""))
 }
 
-/// The lines from the one with `start` to the end of the paragraph with `end`.
-fn crop(lines: Vec<Line>, start: &str, end: &str) -> Result<Vec<Line>, String> {
+/// The lines from the one with `start` to the end of the paragraph with
+/// `end`, and the index of the line after them.
+fn crop(lines: &[Line], start: &str, end: &str) -> Result<(Vec<Line>, usize), String> {
     let has = |l: &Line, w: &[String]| plain(l).windows(w.len()).any(|x| x == w);
     let (start, end) = (words(start), words(end));
     let i = lines
@@ -267,7 +298,7 @@ fn crop(lines: Vec<Line>, start: &str, end: &str) -> Result<Vec<Line>, String> {
         .iter()
         .position(|l| l.text.is_empty() || l.page != lines[j].page)
         .map_or(lines.len(), |k| k + j);
-    Ok(lines[i..k].to_vec())
+    Ok((lines[i..k].to_vec(), k))
 }
 
 fn join_owned(w: &[String]) -> String {
@@ -377,13 +408,14 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 5] {
+fn corpora() -> [Corpus; 6] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
         canticles(8..=21, 85..=96, &["DailyOffice/mp2.html"]),
         collects(),
         morning_prayer(),
+        evening_prayer(),
     ]
 }
 
@@ -412,30 +444,53 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
     let known = known()?;
     let corpora = corpora();
     let mut found: Vec<(Difference, String)> = Vec::new();
+    let mut skipped = Vec::new();
     for c in corpora
         .iter()
         .filter(|c| only.is_none_or(|o| c.name.starts_with(o)))
     {
-        let ws = fetch::wikisource(c.wikisource.clone())?;
-        let ws: Vec<Line> = ws
-            .iter()
-            .flat_map(|(p, t)| markup::wikitext(*p, t))
-            .collect();
-        let mut bo = Vec::new();
-        for page in c.bcponline {
-            bo.extend(markup::html(&fetch::bcponline(page)?));
-            bo.push(Line {
-                text: String::new(),
-                page: None,
-            });
-        }
+        let pages = || -> Result<(Vec<Line>, Vec<Line>), String> {
+            let ws = fetch::wikisource(c.wikisource.clone())?;
+            let ws = ws
+                .iter()
+                .flat_map(|(p, t)| markup::wikitext(*p, t))
+                .collect();
+            let mut bo = Vec::new();
+            for page in c.bcponline {
+                bo.extend(markup::html(&fetch::bcponline(page)?));
+                bo.push(Line {
+                    text: String::new(),
+                    page: None,
+                });
+            }
+            Ok((ws, bo))
+        };
+        let (ws, bo) = match pages() {
+            Ok(p) => p,
+            // A text whose pages aren't saved yet, as when it's new: the
+            // scheduled run that saves them checks it.
+            Err(e) if fetch::is_offline() => {
+                // An annotation in GitHub Actions.
+                let warning = if std::env::var_os("GITHUB_ACTIONS").is_some() {
+                    "::warning::"
+                } else {
+                    "warning: "
+                };
+                eprintln!("{warning}{} isn't checked: {e}", c.name);
+                skipped.push(c.name);
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
         for (witness, lines) in [("wikisource", ws), ("bcponline", bo)] {
+            // Each stretch after the one before.
             let mut cropped = Vec::new();
+            let mut from = 0;
             for (start, end) in &c.spans {
-                cropped.extend(
-                    crop(lines.clone(), start, end)
-                        .map_err(|e| format!("{} in {witness}: {e}", c.name))?,
-                );
+                let (stretch, next) = crop(&lines[from..], start, end)
+                    .map_err(|e| format!("{} in {witness}: {e}", c.name))?;
+                cropped.extend(stretch);
+                from += next;
             }
             let lines = cropped;
             let mut lines: Vec<Line> = lines.into_iter().filter(|l| !furniture(l)).collect();
@@ -487,7 +542,8 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
             );
         }
     }
-    if only.is_none() {
+    // A difference no longer found may be one of a text not checked.
+    if only.is_none() && skipped.is_empty() {
         for d in known.iter().filter(|d| !seen.contains(d)) {
             failed = true;
             println!(
