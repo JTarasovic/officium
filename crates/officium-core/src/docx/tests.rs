@@ -194,3 +194,31 @@ fn an_unknown_paper_is_an_error() {
     service["paper"] = "a4".into();
     assert!(docx(&service).is_err());
 }
+
+#[test]
+fn the_acknowledgments_keep_with_the_end_of_the_service() {
+    let parts = parts(&docx(&sample::service("letter")).unwrap());
+    let doc = roxmltree::Document::parse(part(&parts, "word/document.xml")).unwrap();
+    let paras: Vec<_> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name((W_NS, "p")))
+        .map(|p| {
+            let style = p
+                .descendants()
+                .find(|n| n.has_tag_name((W_NS, "pStyle")))
+                .map(|n| attr(n, "val"))
+                .unwrap_or_default();
+            let keep = p.descendants().any(|n| n.has_tag_name((W_NS, "keepNext")));
+            (style, keep)
+        })
+        .collect();
+    let first = paras
+        .iter()
+        .position(|(s, _)| s == ACKNOWLEDGMENT)
+        .expect("an acknowledgment");
+    // The paragraph before keeps with it, and each but the last with the next.
+    assert!(paras[first - 1].1, "{:?}", paras[first - 1]);
+    let (last, rest) = paras[first..].split_last().unwrap();
+    assert!(rest.iter().all(|(_, keep)| *keep), "{rest:?}");
+    assert!(!last.1);
+}

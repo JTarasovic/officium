@@ -131,7 +131,7 @@
 #align(center, text(style: "italic", data.day))
 #v(0.6em)
 
-#for b in data.blocks {
+#let block-of(b) = {
   if b.kind == "heading" { heading(b.text) }
   else if b.kind == "subheading" { subheading(b.text) }
   else if b.kind == "rubric" { rubric(b.text) }
@@ -145,8 +145,16 @@
   else { panic("unknown block: " + b.kind) }
 }
 
-#if data.acknowledgments.len() > 0 {
-  v(1.4em)
-  set text(0.8em, style: "italic")
-  for a in data.acknowledgments { par(a) }
+// The last block keeps with the acknowledgments, so they never stand alone
+// on a page.
+#let kept = data.acknowledgments.len() > 0
+#for (i, b) in data.blocks.enumerate() {
+  if kept and i == data.blocks.len() - 1 { block(sticky: true, block-of(b)) } else { block-of(b) }
+}
+
+#if kept {
+  block(above: 1.4em, breakable: false, {
+    set text(0.8em, style: "italic")
+    for a in data.acknowledgments { par(a) }
+  })
 }

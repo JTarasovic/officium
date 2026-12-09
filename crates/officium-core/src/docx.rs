@@ -38,11 +38,17 @@ pub fn docx(service: &serde_json::Value) -> Result<Vec<u8>, Error> {
 
     let mut doc = Body::default();
     doc.title(&data);
-    for b in &data.blocks {
+    // The last block keeps with the acknowledgments, so they never stand
+    // alone on a page.
+    let acks = data.acknowledgments.len();
+    let last = data.blocks.len().saturating_sub(1);
+    for (i, b) in data.blocks.iter().enumerate() {
+        doc.keep = acks > 0 && i == last;
         doc.block(b);
     }
-    for a in &data.acknowledgments {
-        doc.p(ACKNOWLEDGMENT, false, |o| run(o, a, None));
+    doc.keep = false;
+    for (i, a) in data.acknowledgments.iter().enumerate() {
+        doc.p(ACKNOWLEDGMENT, i + 1 < acks, |o| run(o, a, None));
     }
 
     let parts: [(&str, String); 8] = [
@@ -50,7 +56,7 @@ pub fn docx(service: &serde_json::Value) -> Result<Vec<u8>, Error> {
         ("_rels/.rels", ROOT_RELS.to_owned()),
         ("docProps/core.xml", core(&data.title)),
         ("word/_rels/document.xml.rels", DOCUMENT_RELS.to_owned()),
-        ("word/document.xml", document(&doc.0, &page)),
+        ("word/document.xml", document(&doc.xml, &page)),
         ("word/styles.xml", styles(&page)),
         ("word/settings.xml", SETTINGS.to_owned()),
         ("word/footer1.xml", FOOTER.to_owned()),
@@ -159,14 +165,18 @@ const CANTICLE: Verses = Verses {
 
 /// The document's body, as WordprocessingML.
 #[derive(Default)]
-struct Body(String);
+struct Body {
+    xml: String,
+    /// Keeps every paragraph on the page with the next.
+    keep: bool,
+}
 
 impl Body {
     /// A paragraph in `style`: `keep` keeps it on the page with the next.
     fn p(&mut self, style: &str, keep: bool, runs: impl FnOnce(&mut String)) {
-        let o = &mut self.0;
+        let o = &mut self.xml;
         let _ = write!(o, r#"<w:p><w:pPr><w:pStyle w:val="{style}"/>"#);
-        if keep {
+        if keep || self.keep {
             o.push_str("<w:keepNext/>");
         }
         o.push_str("</w:pPr>");
