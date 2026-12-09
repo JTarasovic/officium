@@ -64,5 +64,6 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: mise run "$TASK"
+        shell: bash
         env:
           TASK: ${{ matrix.task }}
