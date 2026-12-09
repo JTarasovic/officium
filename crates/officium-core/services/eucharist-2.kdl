@@ -6,7 +6,16 @@
 
 title "The Holy Eucharist: Rite Two"
 
-heading "The Word of God"
+// A Penitential Order (pp. 351–353), "for use at the beginning of the
+// Liturgy": in Lent by a common custom, not a rubric.
+choose beginning label="The service begins with" {
+    option word label="The Word of God" {
+        heading "The Word of God"
+    }
+    option penitential label="A Penitential Order" when=lent {
+        heading "A Penitential Order"
+    }
+}
 hymn opening label="A hymn, psalm, or anthem may be sung"
 
 rubric "The people standing, the Celebrant says"
@@ -33,13 +42,20 @@ choose acclamation label="Opening acclamation" {
     }
 }
 
-choose purity label="The Collect for Purity" {
+include "penitential-order-2" when="beginning=penitential"
+
+choose purity label="The Collect for Purity" unless="beginning=penitential" {
     option said label="Said" {
         rubric "The Celebrant says"
         text "Almighty God, to you all hearts are open, all desires known, and from you no secrets are hid: Cleanse the thoughts of our hearts by the inspiration of your Holy Spirit, that we may perfectly love you, and worthily magnify your holy Name; through Christ our Lord. Amen."
     }
     option omitted label="Omitted"
 }
+
+// "When this Order is used at the beginning of the Liturgy, the service
+// continues with the Gloria in excelsis, the Kyrie eleison, or the
+// Trisagion" (p. 353).
+heading "The Word of God" when="beginning=penitential"
 
 // "Gloria in excelsis, or the hymn used in place of it, is sung or said from
 // Christmas Day through the Feast of the Epiphany; on Sundays from Easter
@@ -220,7 +236,10 @@ choose prayers label="The Prayers of the People" {
 choose officiant {
     option priest {
         choose confession label="Confession of Sin" {
-            option said label="Said" {
+            // "A Confession of Sin is said here if it has not been said
+            // earlier": in the Penitential Order, or with Form VI of the
+            // Prayers of the People.
+            option said label="Said" unless="beginning=penitential prayers=form-6" {
                 subheading "Confession of Sin"
                 rubric "The Deacon or Celebrant says"
                 text "Let us confess our sins against God and our neighbor."
@@ -254,8 +273,7 @@ choose officiant {
                     }
                 }
             }
-            // "On occasion, the Confession may be omitted", or it was said
-            // earlier, in the Penitential Order.
+            // "On occasion, the Confession may be omitted."
             option omitted label="Omitted"
         }
 
@@ -816,7 +834,7 @@ choose officiant {
     // "In the absence of a priest, all that is described above, except for
     // the blessing, may be said by a deacon, or, if there is no deacon, by a
     // lay reader" (p. 407). A Confession of Sin is then the Penitential
-    // Order's, before the service.
+    // Order's, at the beginning.
     option lay {
         choose conclusion
     }

@@ -1135,5 +1135,113 @@ fn a_shared_part_is_read_where_it_is_included() {
         "{e}"
     );
     let e = error("title \"T\"\nchoose p {\n    include \"prayers-of-the-people\" when=lent\n}\n");
-    assert!(e.message.contains("no property `when`"), "{e}");
+    assert!(e.message.contains("has no `when`"), "{e}");
+    // Elsewhere, a part may apply on some days only.
+    let t = Template::parse("title \"T\"\ninclude \"penitential-order-2\" when=lent\n").unwrap();
+    let said =
+        |date: &str| texts(&t.build(&tags(date), &choices(&[("officiant", "priest")]), &Marks));
+    assert!(
+        said("2027-03-07")
+            .iter()
+            .any(|l| l.starts_with("Let us confess"))
+    );
+    assert!(said("2027-06-13").is_empty());
+}
+
+#[test]
+fn a_condition_can_name_a_choice_made_before() {
+    let t = Template::parse(
+        "title \"T\"\ntext \"p\" when=\"officiant=priest\"\nchoose a { option x; option y z; }\ntext \"y\" when=\"a=y\"\ntext \"z\" when=\"a=z\"\ntext \"not x\" unless=\"a=x\"\n",
+    )
+    .unwrap();
+    let got = |pairs: &[(&str, &str)]| {
+        texts(&t.build(&tags("2027-06-13"), &choices(pairs), &Marks)).join(",")
+    };
+    assert_eq!(got(&[("officiant", "priest")]), "p");
+    assert_eq!(got(&[("officiant", "lay"), ("a", "y")]), "y,not x");
+    // An option answering to several names: the one the user named.
+    assert_eq!(got(&[("officiant", "lay"), ("a", "z")]), "z,not x");
+
+    let e = error("title \"T\"\ntext \"t\" when=\"a=x\"\nchoose a { option x; }\n");
+    assert!(e.message.contains("no choice `a` before this"), "{e}");
+    let e = error("title \"T\"\nchoose a { option x; }\ntext \"t\" when=\"a=w\"\n");
+    assert!(e.message.contains("`a` has no option `w`"), "{e}");
+    let e = error("title \"T\"\ntext \"t\" when=\"officiant=bishop\"\n");
+    assert!(e.message.contains("no option `bishop`"), "{e}");
+}
+
+#[test]
+fn the_penitential_order_begins_the_eucharist_in_lent() {
+    let t = eucharist();
+    let build = |date: &str, officiant: &str, pairs: &[(&str, &str)]| {
+        let mut all = vec![("officiant", officiant)];
+        all.extend_from_slice(pairs);
+        t.build(&tags(date), &choices(&all), &Marks)
+    };
+    let listed = |s: &Service, name: &str| s.choices.iter().any(|c| c.name == name);
+    // The Fourth Sunday in Lent.
+    let s = build("2027-03-07", "priest", &[]);
+    assert_eq!(chosen(&s, "beginning"), "penitential");
+    assert_eq!(chosen(&s, "acclamation"), "lent");
+    assert_eq!(chosen(&s, "decalogue"), "omitted");
+    assert_eq!(chosen(&s, "penitential-sentence"), "mark");
+    // Said here, the Confession isn't said again after the Prayers.
+    assert_eq!(chosen(&s, "confession"), "omitted");
+    // The Collect for Purity is left out: the Kyrie follows.
+    assert!(!listed(&s, "purity"));
+    let said = texts(&s);
+    let at = |l: &str| said.iter().position(|s| s.starts_with(l)).unwrap();
+    assert_eq!(said[0], "A Penitential Order");
+    assert!(at("[Hymn") < at("Bless the Lord who forgives"));
+    assert!(at("Bless the Lord who forgives") < at("Mark 12:29"));
+    assert!(at("Mark 12:29") < at("Let us confess"));
+    assert!(at("Let us confess") < at("Almighty God have mercy on you"));
+    assert!(at("Almighty God have mercy on you") < at("The Word of God"));
+    assert!(at("The Word of God") < at("Lord, have mercy."));
+    assert!(!said.iter().any(|l| l == "Confession of Sin"));
+    assert!(!said.iter().any(|l| l.starts_with("Hear the commandments")));
+
+    // The Decalogue, another sentence, and a deacon's words.
+    let s = build(
+        "2027-03-07",
+        "deacon",
+        &[("decalogue", "said"), ("penitential-sentence", "hebrews")],
+    );
+    let said = texts(&s);
+    let at = |l: &str| said.iter().position(|s| s.starts_with(l)).unwrap();
+    assert!(at("Hear the commandments") < at("Hebrews 4:14"));
+    assert!(at("You shall not covet") < at("Let us confess"));
+    assert!(
+        said.iter()
+            .any(|l| l.starts_with("Almighty God have mercy on us"))
+    );
+
+    // Outside Lent, the usual entrance, and the Confession after the Prayers.
+    let s = build("2027-06-13", "priest", &[]);
+    assert_eq!(chosen(&s, "beginning"), "word");
+    assert_eq!(chosen(&s, "confession"), "said");
+    assert!(listed(&s, "purity"));
+    assert!(!listed(&s, "decalogue"));
+    assert_eq!(texts(&s)[0], "The Word of God");
+    // Either, by choice.
+    let s = build("2027-06-13", "priest", &[("beginning", "penitential")]);
+    assert_eq!(chosen(&s, "confession"), "omitted");
+    let s = build("2027-03-07", "priest", &[("beginning", "word")]);
+    assert_eq!(chosen(&s, "confession"), "said");
+    assert!(listed(&s, "purity"));
+}
+
+#[test]
+fn form_vi_has_its_own_confession() {
+    let t = eucharist();
+    let build = |pairs: &[(&str, &str)]| {
+        let mut all = vec![("officiant", "priest")];
+        all.extend_from_slice(pairs);
+        t.build(&tags("2027-06-13"), &choices(&all), &Marks)
+    };
+    let s = build(&[("prayers", "form-6")]);
+    assert_eq!(chosen(&s, "confession"), "omitted");
+    // Said again only if the user says so.
+    let s = build(&[("prayers", "form-6"), ("confession", "said")]);
+    assert!(texts(&s).iter().any(|l| l == "Confession of Sin"));
 }

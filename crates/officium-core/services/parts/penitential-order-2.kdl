@@ -1,0 +1,86 @@
+// A Penitential Order: Rite Two, BCP 1979 pp. 351–353, with the Decalogue
+// (p. 350), "for use at the beginning of the Liturgy": what follows the
+// opening acclamation, which the Eucharist prints as its own. The text is
+// checked against the printed book (`cargo xtask check`,
+// crates/officium-core/data/bcp/README.md). The format: docs/services.md.
+
+// "The Decalogue may be said, the people kneeling."
+choose decalogue label="The Decalogue" {
+    option omitted label="Not said"
+    option said label="Said" {
+        rubric "The Decalogue may be said, the people kneeling."
+        text """
+            Hear the commandments of God to his people:
+            I am the Lord your God who brought you out of bondage.
+            You shall have no other gods but me.
+            """
+        people "Amen. Lord have mercy."
+        text "You shall not make for yourself any idol."
+        people "Amen. Lord have mercy."
+        text "You shall not invoke with malice the Name of the Lord your God."
+        people "Amen. Lord have mercy."
+        text "Remember the Sabbath Day and keep it holy."
+        people "Amen. Lord have mercy."
+        text "Honor your father and your mother."
+        people "Amen. Lord have mercy."
+        text "You shall not commit murder."
+        people "Amen. Lord have mercy."
+        text "You shall not commit adultery."
+        people "Amen. Lord have mercy."
+        text "You shall not steal."
+        people "Amen. Lord have mercy."
+        text "You shall not be a false witness."
+        people "Amen. Lord have mercy."
+        text "You shall not covet anything that belongs to your neighbor."
+        people "Amen. Lord have mercy."
+    }
+}
+
+// "The Celebrant may read one of the following sentences".
+choose penitential-sentence label="Sentence of Scripture" {
+    option mark label="Mark 12:29–31" {
+        sentence "Jesus said, “The first commandment is this: Hear, O Israel: The Lord our God is the only Lord. Love the Lord your God with all your heart, with all your soul, with all your mind, and with all your strength. The second is this: Love your neighbor as yourself. There is no other commandment greater than these.”" cite="Mark 12:29–31"
+    }
+    option john label="1 John 1:8, 9" {
+        sentence "If we say that we have no sin, we deceive ourselves, and the truth is not in us. But if we confess our sins, God, who is faithful and just, will forgive our sins and cleanse us from all unrighteousness." cite="1 John 1:8, 9"
+    }
+    option hebrews label="Hebrews 4:14, 16" {
+        sentence "Since we have a great high priest who has passed through the heavens, Jesus, the Son of God, let us with confidence draw near to the throne of grace, that we may receive mercy and find grace to help in time of need." cite="Hebrews 4:14, 16"
+    }
+    option none label="None"
+}
+
+rubric "The Deacon or Celebrant then says"
+text "Let us confess our sins against God and our neighbor."
+rubric "Silence may be kept."
+rubric "Minister and People"
+people """
+    Most merciful God,
+    we confess that we have sinned against you
+    in thought, word, and deed,
+    by what we have done,
+    and by what we have left undone.
+    We have not loved you with our whole heart;
+    we have not loved our neighbors as ourselves.
+    We are truly sorry and we humbly repent.
+    For the sake of your Son Jesus Christ,
+    have mercy on us and forgive us;
+    that we may delight in your will,
+    and walk in your ways,
+    to the glory of your Name. Amen.
+    """
+choose officiant {
+    option priest {
+        rubric "The Bishop when present, or the Priest, stands and says"
+        text "Almighty God have mercy on you, forgive you all your sins through our Lord Jesus Christ, strengthen you in all goodness, and by the power of the Holy Spirit keep you in eternal life. Amen."
+    }
+    // "A deacon or lay person using the preceding form substitutes “us” for
+    // “you” and “our” for “your.”"
+    option deacon lay {
+        text "Almighty God have mercy on us, forgive us all our sins through our Lord Jesus Christ, strengthen us in all goodness, and by the power of the Holy Spirit keep us in eternal life. Amen."
+    }
+}
+
+// "When this Order is used at the beginning of the Liturgy, the service
+// continues with the Gloria in excelsis, the Kyrie eleison, or the
+// Trisagion": the Eucharist leaves out the Collect for Purity.

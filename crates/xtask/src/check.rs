@@ -202,27 +202,24 @@ fn service(
     bcponline: &'static [&'static str],
     spans: &[(&str, &str)],
 ) -> Corpus {
-    service_as_printed(name, template, wikisource, bcponline, spans, false, &[])
+    let t = officium_core::service::Template::parse(template).expect("the template parses");
+    service_as_printed(name, &t.texts(false), wikisource, bcponline, spans, &[])
 }
 
-/// A service's own text, its smaller headings too if `subheadings`, and in
-/// the book's order: the texts at `last` (where `texts` has them: an
-/// option's "Label: Option", each beginning so), which the book prints after
-/// the service, follow the rest in that order.
+/// A service's texts (as `Template::texts` gives them) in the book's order:
+/// those at `last` (an option's "Label: Option", each beginning so), which
+/// the book prints after the service, follow the rest in that order.
 fn service_as_printed(
     name: &'static str,
-    template: &str,
+    texts: &[(String, String)],
     wikisource: std::ops::RangeInclusive<u32>,
     bcponline: &'static [&'static str],
     spans: &[(&str, &str)],
-    subheadings: bool,
     last: &[&str],
 ) -> Corpus {
-    use officium_core::service::Template;
-    let t = Template::parse(template).expect("the template parses");
     Corpus {
         name,
-        ours: in_order(&t.texts(subheadings), last),
+        ours: in_order(texts, last),
         breaks: false,
         speakers: true,
         italics: false,
@@ -279,6 +276,32 @@ fn prayers_of_the_people() -> Corpus {
                 "Lord, hear the prayers".into(),
                 "and reigns for ever and ever".into(),
             ),
+        ],
+    }
+}
+
+/// A Penitential Order, Rite Two (`services/parts/`), its rubrics with it:
+/// the Decalogue (p. 350), then from the rubric that offers it, after the
+/// opening acclamation, which the Eucharist's check has, to the absolution.
+fn penitential_order_2() -> Corpus {
+    let texts = officium_core::service::Template::part_texts("penitential-order-2")
+        .expect("the part parses");
+    Corpus {
+        name: "penitential order, rite two",
+        // A deacon's absolution, which the book doesn't print, last.
+        ours: in_order(&texts, &["officiant:"]),
+        breaks: false,
+        speakers: false,
+        italics: true,
+        numbered: false,
+        wikisource: 350..=353,
+        bcponline: &["HE/decaloguec.html", "HE/penord2.html"],
+        spans: vec![
+            (
+                "Hear the commandments".into(),
+                "belongs to your neighbor".into(),
+            ),
+            ("The Decalogue may be said".into(), "in eternal life".into()),
         ],
     }
 }
@@ -391,9 +414,22 @@ fn compline() -> Corpus {
 /// and D, without the bidding to the Lord's Prayer the book prints again
 /// after each; the Offertory Sentences and the Proper Prefaces.
 fn eucharist_2() -> Corpus {
+    use officium_core::service::{Template, services};
+    let t = Template::parse(services::EUCHARIST_2).expect("the template parses");
+    // Without the headings when the Penitential Order begins the service:
+    // its title, short, and the Word of God's again, after it.
+    let unchecked = [
+        "The service begins with: A Penitential Order",
+        "The Word of God",
+    ];
+    let texts: Vec<_> = t
+        .texts(true)
+        .into_iter()
+        .filter(|(at, _)| !unchecked.contains(&at.as_str()))
+        .collect();
     service_as_printed(
         "eucharist, rite two",
-        officium_core::service::services::EUCHARIST_2,
+        &texts,
         355..=382,
         &[
             "HE/he2.html",
@@ -408,7 +444,6 @@ fn eucharist_2() -> Corpus {
             ("Eucharistic Prayer D", "Holy Spirit, for ever and ever"),
             ("Offer to God a sacrifice", "a dwelling place eternal"),
         ],
-        true,
         &[
             "Eucharistic Prayer: B",
             "Eucharistic Prayer: C",
@@ -604,7 +639,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 13] {
+fn corpora() -> [Corpus; 14] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -617,6 +652,7 @@ fn corpora() -> [Corpus; 13] {
         evening_prayer_1(),
         evening_prayer(),
         compline(),
+        penitential_order_2(),
         eucharist_2(),
         prayers_of_the_people(),
     ]

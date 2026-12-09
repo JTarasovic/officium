@@ -32,7 +32,7 @@ impl std::error::Error for Error {}
 
 /// When a part applies: any one of `when`'s alternatives holds (each a set
 /// of tags that must all hold; no `when` holds always), and none of
-/// `unless`'s.
+/// `unless`'s. A tag is the day's, or a choice made before: `name=option`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Cond {
     pub(super) when: Option<Vec<Vec<String>>>,
@@ -40,8 +40,8 @@ pub(super) struct Cond {
 }
 
 impl Cond {
-    pub(super) fn holds(&self, day: &tags::Tags) -> bool {
-        let all = |alt: &Vec<String>| alt.iter().all(|t| day.contains(t.as_str()));
+    pub(super) fn holds(&self, tags: &tags::Tags) -> bool {
+        let all = |alt: &Vec<String>| alt.iter().all(|t| tags.contains(t.as_str()));
         self.when.as_ref().is_none_or(|w| w.iter().any(all)) && !self.unless.iter().any(all)
     }
 }
@@ -52,8 +52,8 @@ pub(super) enum Node {
     Choose(Choose, Cond),
     /// A slot, and what follows it only when it's filled.
     Slot(Slot, Cond, Vec<Node>),
-    /// A part shared by several services (`services/parts/`), by its name.
-    Part(Vec<Node>),
+    /// A part shared by several services (`services/parts/`).
+    Part(Vec<Node>, Cond),
 }
 
 /// Text written in the template itself.
@@ -314,17 +314,23 @@ impl Parser<'_> {
     }
 
     /// `include "<name>"`: reads the shared part's nodes, each with `each`,
-    /// where the `include` is. Returns the part's name.
+    /// where the `include` is. Returns when it applies: in a `choose`, where
+    /// its options have their own, always.
     fn include(
         &mut self,
         node: &KdlNode,
+        in_choose: bool,
         each: &mut dyn FnMut(&mut Self, &KdlNode) -> Result<(), Error>,
-    ) -> Result<String, Error> {
+    ) -> Result<Cond, Error> {
         self.no_children(node)?;
-        if let Some(e) = node.entries().iter().find(|e| e.name().is_some()) {
-            let prop = e.name().map(|n| n.value()).unwrap_or_default();
-            return Err(self.err(node, format!("`include` has no property `{prop}`")));
+        let props = self.props(node, &[])?;
+        if in_choose && let Some(prop) = props.keys().next() {
+            return Err(self.err(
+                node,
+                format!("`include` in a `choose` has no `{prop}`: its options have their own"),
+            ));
         }
+        let cond = self.cond(node, &props)?;
         let name = self.one_arg(node)?;
         let src = super::services::part(&name)
             .ok_or_else(|| self.err(node, format!("no such part `{name}`")))?;
@@ -343,7 +349,7 @@ impl Parser<'_> {
         let read = doc.and_then(|doc| doc.nodes().iter().try_for_each(|n| each(self, n)));
         self.src = outer;
         self.parts.pop();
-        read.map(|()| name)
+        read.map(|()| cond)
     }
 
     /// A node of a body, or a shared part's, read into `out`.
@@ -353,8 +359,8 @@ impl Parser<'_> {
             return Ok(());
         }
         let mut nodes = Vec::new();
-        self.include(node, &mut |p, n| p.push_node(n, &mut nodes))?;
-        out.push(Node::Part(nodes));
+        let cond = self.include(node, false, &mut |p, n| p.push_node(n, &mut nodes))?;
+        out.push(Node::Part(nodes, cond));
         Ok(())
     }
 
@@ -448,7 +454,9 @@ impl Parser<'_> {
             for alt in s.split_whitespace() {
                 let mut all = Vec::new();
                 for t in alt.split('+') {
-                    if !tags::is_known(t) {
+                    if let Some((choice, option)) = t.split_once('=') {
+                        self.choice_tag(node, choice, option)?;
+                    } else if !tags::is_known(t) {
                         return Err(self.err(node, format!("no such tag `{t}` (docs/services.md)")));
                     }
                     all.push(t.to_owned());
@@ -464,6 +472,31 @@ impl Parser<'_> {
             when: parse("when")?,
             unless: parse("unless")?.unwrap_or_default(),
         })
+    }
+
+    /// A tag `choice=option` names a choice defined before it, or the
+    /// officiant, and one of its options.
+    fn choice_tag(&self, node: &KdlNode, choice: &str, option: &str) -> Result<(), Error> {
+        let known = match self.chooses.get(choice) {
+            Some(c) => c
+                .options
+                .iter()
+                .any(|o| o.ids.iter().any(|id| id == option)),
+            None if choice == "officiant" => ["priest", "deacon", "lay"].contains(&option),
+            None => {
+                return Err(self.err(
+                    node,
+                    format!("`{choice}={option}`: no choice `{choice}` before this"),
+                ));
+            }
+        };
+        if !known {
+            return Err(self.err(
+                node,
+                format!("`{choice}={option}`: `{choice}` has no option `{option}`"),
+            ));
+        }
+        Ok(())
     }
 
     fn body(&mut self, node: &KdlNode) -> Result<Vec<Node>, Error> {
@@ -701,7 +734,7 @@ impl Parser<'_> {
         match child.name().value() {
             "option" => {}
             "include" => {
-                self.include(child, &mut |p, n| p.option(n, true, options, seen))?;
+                self.include(child, true, &mut |p, n| p.option(n, true, options, seen))?;
                 return Ok(());
             }
             _ => return Err(self.err(child, "a `choose` holds only `option`s")),

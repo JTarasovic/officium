@@ -398,7 +398,7 @@ impl Template {
                         }
                         walk(then, with, at, depth, out)
                     }
-                    Node::Part(nodes) => {
+                    Node::Part(nodes, _) => {
                         if with.parts {
                             walk(nodes, with, at, depth, out)
                         }
@@ -414,8 +414,13 @@ impl Template {
 
     /// The service for a day with these tags, choices and slots.
     pub fn build(&self, day: &Tags, choices: &Choices, fill: &dyn Fill) -> Service {
+        // The officiant's tag holds throughout; the others' once they're met.
+        let mut tags = day.clone();
+        if let Some(o) = choices.get("officiant") {
+            tags.insert(format!("officiant={o}"));
+        }
         let mut b = Builder {
-            day,
+            tags,
             choices,
             fill,
             out: Service {
@@ -440,7 +445,8 @@ struct Walk {
 }
 
 struct Builder<'a> {
-    day: &'a Tags,
+    /// The day's tags, and `name=option` for each choice made so far.
+    tags: Tags,
     choices: &'a Choices,
     fill: &'a dyn Fill,
     out: Service,
@@ -454,7 +460,7 @@ impl Builder<'_> {
     }
 
     fn holds(&self, cond: &Cond) -> bool {
-        cond.holds(self.day)
+        cond.holds(&self.tags)
     }
 
     fn node(&mut self, node: &Node) {
@@ -504,6 +510,13 @@ impl Builder<'_> {
                     .get(&c.name)
                     .and_then(|want| c.options.iter().find(|o| o.ids.contains(want)))
                     .unwrap_or(default);
+                // The tag is the option the user named, if it's this one: an
+                // option may answer to several.
+                let id = match self.choices.get(&c.name) {
+                    Some(want) if chosen.ids.contains(want) => want,
+                    _ => &chosen.ids[0],
+                };
+                self.tags.insert(format!("{}={id}", c.name));
                 if !self.out.choices.iter().any(|m| m.name == c.name) {
                     self.out.choices.push(Choice {
                         name: c.name.clone(),
@@ -519,7 +532,7 @@ impl Builder<'_> {
                 }
                 self.nodes(&chosen.body);
             }
-            Node::Part(nodes) => self.nodes(nodes),
+            Node::Part(nodes, cond) if self.holds(cond) => self.nodes(nodes),
             _ => {}
         }
     }
@@ -611,10 +624,16 @@ pub mod services {
     pub const EUCHARIST_2: &str = include_str!("../../services/eucharist-2.kdl");
 
     /// The parts several services share, by name: `include "<name>"`.
-    pub const PARTS: &[(&str, &str)] = &[(
-        "prayers-of-the-people",
-        include_str!("../../services/parts/prayers-of-the-people.kdl"),
-    )];
+    pub const PARTS: &[(&str, &str)] = &[
+        (
+            "penitential-order-2",
+            include_str!("../../services/parts/penitential-order-2.kdl"),
+        ),
+        (
+            "prayers-of-the-people",
+            include_str!("../../services/parts/prayers-of-the-people.kdl"),
+        ),
+    ];
 
     /// A shared part's text, by its name.
     pub fn part(name: &str) -> Option<&'static str> {
