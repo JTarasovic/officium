@@ -349,9 +349,79 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// A psalm as the lectionary appoints it: `"146"`, `"[100]"` (which may be
+/// left out), `"21:1–7(8–14)"` (the verses in parentheses may be). All of
+/// it is printed.
+pub fn cited_psalm(cited: &str) -> Vec<Block> {
+    let bare = cited.trim_matches(['[', ']']);
+    let (n, verses) = match bare.split_once(':') {
+        Some((n, v)) => (n, Some(v)),
+        None => (bare, None),
+    };
+    let Some(p) = n.parse().ok().and_then(psalm) else {
+        return Vec::new();
+    };
+    let Some(verses) = verses else {
+        return p.blocks();
+    };
+    let ranges = verse_ranges(verses);
+    let wanted = |v: u32| ranges.iter().any(|r| r.contains(&v));
+    let mut blocks = Vec::new();
+    for (part, block) in p.parts.iter().zip(p.blocks()) {
+        if !part.verses.iter().any(|v| v.n.is_some_and(wanted)) {
+            continue;
+        }
+        if let Block::Psalm {
+            title,
+            latin,
+            people,
+            ..
+        } = block
+        {
+            blocks.push(Block::Psalm {
+                title,
+                latin,
+                cite: Some(format!("{n}:{verses}")),
+                people,
+                verses: part
+                    .verses
+                    .iter()
+                    .filter(|v| v.n.is_some_and(wanted))
+                    .cloned()
+                    .collect(),
+            });
+        }
+    }
+    blocks
+}
+
+/// `"1–7(8–14)31–38"`: every range, those in parentheses too.
+fn verse_ranges(s: &str) -> Vec<std::ops::RangeInclusive<u32>> {
+    s.split(['(', ')', ','])
+        .filter_map(|r| {
+            let r = r.trim();
+            let (a, b) = r.split_once(['–', '-']).unwrap_or((r, r));
+            Some(a.trim().parse().ok()?..=b.trim().parse().ok()?)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn psalms_in_part() {
+        let b = cited_psalm("21:1–7(8–14)");
+        let Block::Psalm { verses, cite, .. } = &b[0] else {
+            panic!()
+        };
+        assert_eq!(verses.len(), 14);
+        assert_eq!(cite.as_deref(), Some("21:1–7(8–14)"));
+        // Psalm 119:1–24: three of its parts.
+        assert_eq!(cited_psalm("119:1–24").len(), 3);
+        assert_eq!(cited_psalm("[100]").len(), 1);
+    }
 
     #[test]
     fn the_texts_parse() {

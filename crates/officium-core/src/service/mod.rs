@@ -456,9 +456,7 @@ impl Builder<'_> {
             T::BookCanticle(n) => crate::texts::canticle(*n)
                 .expect("checked when parsed")
                 .blocks(),
-            T::BookPsalm(n) => crate::texts::psalm(*n)
-                .expect("checked when parsed")
-                .blocks(),
+            T::BookPsalm(cited) => crate::texts::cited_psalm(cited),
             _ => vec![self.block(b)],
         }
     }
@@ -526,6 +524,8 @@ pub mod services {
     pub const MORNING_PRAYER_2: &str = include_str!("../../services/morning-prayer-2.kdl");
     /// Daily Evening Prayer: Rite Two.
     pub const EVENING_PRAYER_2: &str = include_str!("../../services/evening-prayer-2.kdl");
+    /// An Order of Service for Noonday.
+    pub const NOONDAY: &str = include_str!("../../services/noonday.kdl");
 }
 
 #[cfg(test)]

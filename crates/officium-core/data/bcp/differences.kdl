@@ -181,3 +181,13 @@ difference "bcponline" "O Gracious Light: O Gracious Light (Phos hilaron)" ours=
 difference "bcponline" "Daily Evening Prayer: Rite Two" ours="." theirs=";" why="bcponline's reading; the book prints \"earth.\" (p. 120)"
 difference "bcponline" "Suffrages: B" ours="" theirs="_ _" why="bcponline's longer blank for the name (p. 122)"
 difference "bcponline" "Prayer for mission: O God, you manifest in your servants" ours="Spirit" theirs="spirit" why="bcponline's reading; the book prints \"the Spirit of love\" (p. 125)"
+
+// Noonday: the forms the rubrics make, and the check's blind spots.
+difference "wikisource" "An Order of Service for Noonday" ours="Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." theirs="" why="The Gloria in Lent, without the Alleluia the book adds after it \"Except in Lent\" (p. 103)"
+difference "bcponline" "An Order of Service for Noonday" ours="Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen." theirs="" why="The Gloria in Lent, without the Alleluia the book adds after it \"Except in Lent\" (p. 103)"
+difference "wikisource" "An Order of Service for Noonday" ours="Christ, have mercy" theirs="" why="The people's response, which the book sets in italics (p. 106) and the check takes for a rubric"
+difference "bcponline" "An Order of Service for Noonday" ours="Christ, have mercy." theirs="" why="The people's response, which the book sets in italics (p. 106) and the check takes for a rubric"
+
+// Noonday, settled against the scans: the witness is wrong.
+difference "bcponline" "The Collect: Lord Jesus Christ, you said to your apostles" ours="own" theirs="" why="p. 107 prints \"my own peace I leave with you\""
+difference "bcponline" "The Collect: Lord Jesus Christ, you said to your apostles" ours="City" theirs="city" why="p. 107 prints \"that heavenly City\""
