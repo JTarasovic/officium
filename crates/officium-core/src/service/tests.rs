@@ -579,3 +579,64 @@ fn noonday() {
     assert!(!t.iter().any(|l| l.ends_with("Alleluia.")), "not in Lent");
     assert!(t.iter().any(|l| l == "[Collect]"));
 }
+
+#[test]
+fn compline() {
+    let t = Template::parse(services::COMPLINE).expect("parses");
+    assert_eq!(t.title, "An Order for Compline");
+    // A Tuesday after Pentecost: the first collect, the antiphon without
+    // its Alleluias.
+    let s = t.build(&tags("2027-06-15"), &Choices::new(), &Marks);
+    for psalm in ["psalm-4", "psalm-31", "psalm-91", "psalm-134"] {
+        assert_eq!(chosen(&s, psalm), "said");
+    }
+    assert_eq!(chosen(&s, "confession"), "said");
+    assert_eq!(chosen(&s, "reading"), "jeremiah");
+    assert_eq!(chosen(&s, "compline-collect"), "light");
+    assert_eq!(chosen(&s, "prayer"), "keep-watch");
+    let said = texts(&s);
+    let psalms: Vec<&String> = said.iter().filter(|l| l.starts_with("Psalm ")).collect();
+    assert_eq!(psalms, ["Psalm 4", "Psalm 31", "Psalm 91", "Psalm 134"]);
+    assert!(said.iter().any(|l| l == "The Song of Simeon"));
+    let antiphons = |texts: &[String]| {
+        texts
+            .iter()
+            .filter(|l| l.starts_with("Guide us waking"))
+            .map(|l| l.ends_with("Alleluia, alleluia, alleluia."))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(antiphons(&said), [false, false]);
+    let slots: Vec<&String> = said.iter().filter(|l| l.starts_with('[')).collect();
+    assert_eq!(
+        slots,
+        ["[Hymn { name: \"evening\", label: \"A hymn suitable for the evening may be sung\" }]"]
+    );
+    // A Saturday in Eastertide: the collect for Saturdays, the Alleluias.
+    let s = t.build(&tags("2027-04-10"), &Choices::new(), &Marks);
+    assert_eq!(chosen(&s, "compline-collect"), "saturdays");
+    assert_eq!(antiphons(&texts(&s)), [true, true]);
+    // Psalm 31's first six verses alone.
+    let s = t.build(
+        &tags("2027-06-15"),
+        &choices(&[
+            ("psalm-4", "none"),
+            ("psalm-91", "none"),
+            ("psalm-134", "none"),
+        ]),
+        &Marks,
+    );
+    let psalms: Vec<_> = s
+        .blocks
+        .iter()
+        .filter_map(|b| match b {
+            Block::Psalm {
+                title: Some(t),
+                cite,
+                verses,
+                ..
+            } if t.starts_with("Psalm") => Some((t.as_str(), cite.as_deref(), verses.len())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(psalms, [("Psalm 31", Some("31:1–6"), 6)]);
+}

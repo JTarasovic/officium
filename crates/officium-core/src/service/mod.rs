@@ -526,6 +526,8 @@ pub mod services {
     pub const EVENING_PRAYER_2: &str = include_str!("../../services/evening-prayer-2.kdl");
     /// An Order of Service for Noonday.
     pub const NOONDAY: &str = include_str!("../../services/noonday.kdl");
+    /// An Order for Compline.
+    pub const COMPLINE: &str = include_str!("../../services/compline.kdl");
 }
 
 #[cfg(test)]

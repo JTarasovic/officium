@@ -15,11 +15,17 @@ pub enum Kind {
     MorningPrayer,
     EveningPrayer,
     Noonday,
+    Compline,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 3] = [Kind::MorningPrayer, Kind::Noonday, Kind::EveningPrayer];
+    pub const ALL: [Kind; 4] = [
+        Kind::MorningPrayer,
+        Kind::Noonday,
+        Kind::EveningPrayer,
+        Kind::Compline,
+    ];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
     pub fn name(self) -> &'static str {
@@ -27,6 +33,7 @@ impl Kind {
             Kind::MorningPrayer => "Morning Prayer, Rite Two",
             Kind::EveningPrayer => "Evening Prayer, Rite Two",
             Kind::Noonday => "Noonday",
+            Kind::Compline => "Compline",
         }
     }
 
@@ -36,6 +43,7 @@ impl Kind {
             Kind::MorningPrayer => "morning-prayer",
             Kind::EveningPrayer => "evening-prayer",
             Kind::Noonday => "noonday",
+            Kind::Compline => "compline",
         }
     }
 
@@ -44,14 +52,15 @@ impl Kind {
             Kind::MorningPrayer => services::MORNING_PRAYER_2,
             Kind::EveningPrayer => services::EVENING_PRAYER_2,
             Kind::Noonday => services::NOONDAY,
+            Kind::Compline => services::COMPLINE,
         }
     }
 
-    /// The office whose lessons it reads. Noonday reads none of the
-    /// lectionary's.
+    /// The office whose lessons it reads. Noonday and Compline read none
+    /// of the lectionary's.
     fn office(self) -> Office {
         match self {
-            Kind::MorningPrayer | Kind::Noonday => Office::Morning,
+            Kind::MorningPrayer | Kind::Noonday | Kind::Compline => Office::Morning,
             Kind::EveningPrayer => Office::Evening,
         }
     }

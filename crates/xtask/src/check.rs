@@ -256,6 +256,23 @@ fn noonday() -> Corpus {
     )
 }
 
+/// Compline: to its psalms, which are the Psalter's (checked there); from
+/// the Gloria after them to the antiphon; then from the antiphon repeated
+/// after the Song of Simeon (a canticle, checked there).
+fn compline() -> Corpus {
+    service(
+        "compline",
+        officium_core::service::services::COMPLINE,
+        127..=135,
+        &["DailyOffice/compline.html"],
+        &[
+            ("An Order for Compline", "selections may be substituted"),
+            ("At the end of the Psalms", "In Easter Season, add"),
+            ("All repeat the Antiphon", "bless us and keep us"),
+        ],
+    )
+}
+
 /// The Psalter's headings, which aren't the psalms' text: "Book Two",
 /// "Second Day: Morning Prayer".
 fn furniture(l: &Line) -> bool {
@@ -430,7 +447,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 7] {
+fn corpora() -> [Corpus; 8] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -439,6 +456,7 @@ fn corpora() -> [Corpus; 7] {
         morning_prayer(),
         noonday(),
         evening_prayer(),
+        compline(),
     ]
 }
 
