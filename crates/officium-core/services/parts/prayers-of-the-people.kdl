@@ -1,0 +1,268 @@
+// The Prayers of the People, Forms I–VI (BCP pp. 383–393), and the Collect
+// at the Prayers (pp. 394–395): the options of a service's `choose`, as
+// both rites of the Eucharist offer them. A bar in the book's margin marks
+// a petition that may be left out: all are printed here.
+
+option form-1 label="Form I" {
+    subheading "Form I"
+    rubric "Deacon or other leader"
+    text "With all our heart and with all our mind, let us pray to the Lord, saying, “Lord, have mercy.”"
+    // "loving kindness", unhyphenated, as the book prints it.
+    text "For the peace from above, for the loving kindness of God, and for the salvation of our souls, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For the peace of the world, for the welfare of the holy Church of God, and for the unity of all peoples, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For our Bishop, and for all the clergy and people, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For our President, for the leaders of the nations, and for all in authority, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For this city (town, village, ______), for every city and community, and for those who live in them, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For seasonable weather, and for an abundance of the fruits of the earth, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For the good earth which God has given us, and for the wisdom and will to conserve it, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For those who travel on land, on water, or in the air [or through outer space], let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For the aged and infirm, for the widowed and orphans, and for the sick and the suffering, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For ______, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For the poor and the oppressed, for the unemployed and the destitute, for prisoners and captives, and for all who remember and care for them, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For all who have died in the hope of the resurrection, and for all the departed, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For deliverance from all danger, violence, oppression, and degradation, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "For the absolution and remission of our sins and offenses, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "That we may end our lives in faith and hope, without suffering and without reproach, let us pray to the Lord."
+    people "Lord, have mercy."
+    text "Defend us, deliver us, and in thy compassion protect us, O Lord, by thy grace."
+    people "Lord, have mercy."
+    text "In the communion of [______ and of all the] saints, let us commend ourselves, and one another, and all our life, to Christ our God."
+    people "To thee, O Lord our God."
+    rubric "Silence"
+    rubric "The Celebrant adds a concluding Collect."
+    // The Collect at the Prayers (pp. 394–395), the same after every form
+    // that ends with one. The Celebrant may choose another: one for the
+    // season or occasion, for a need of the congregation, or for the
+    // mission of the Church.
+    choose concluding-collect label="The concluding Collect" {
+        option "1" label="1. Lord, hear the prayers of thy people" {
+            text "Lord, hear the prayers of thy people; and what we have asked faithfully, grant that we may obtain effectually, to the glory of thy Name; through Jesus Christ our Lord. Amen."
+        }
+        option "2" label="2. Heavenly Father, you have promised" {
+            text "Heavenly Father, you have promised to hear what we ask in the Name of your Son: Accept and fulfill our petitions, we pray, not as we ask in our ignorance, nor as we deserve in our sinfulness, but as you know and love us in your Son Jesus Christ our Lord. Amen."
+        }
+        option "3" label="3. Almighty and eternal God, ruler of all things" {
+            text "Almighty and eternal God, ruler of all things in heaven and earth: Mercifully accept the prayers of your people, and strengthen us to do your will; through Jesus Christ our Lord. Amen."
+        }
+        option "4" label="4. Almighty God, to whom our needs are known" {
+            text "Almighty God, to whom our needs are known before we ask: Help us to ask only what accords with your will; and those good things which we dare not, or in our blindness cannot ask, grant us for the sake of your Son Jesus Christ our Lord. Amen."
+        }
+        option "5" label="5. O Lord our God, accept the fervent prayers" {
+            text "O Lord our God, accept the fervent prayers of your people; in the multitude of your mercies, look with compassion upon us and all who turn to you for help; for you are gracious, O lover of souls, and to you we give glory, Father, Son, and Holy Spirit, now and for ever. Amen."
+        }
+        option "6" label="6. Lord Jesus Christ, you said to your apostles" {
+            text "Lord Jesus Christ, you said to your apostles, “Peace I give to you; my own peace I leave with you:” Regard not our sins, but the faith of your Church, and give to us the peace and unity of that heavenly City, where with the Father and the Holy Spirit you live and reign, now and for ever. Amen."
+        }
+        option "7" label="7. Hasten, O Father, the coming of thy kingdom" {
+            text "Hasten, O Father, the coming of thy kingdom; and grant that we thy servants, who now live by faith, may with joy behold thy Son at his coming in glorious majesty; even Jesus Christ, our only Mediator and Advocate. Amen."
+        }
+        option "8" label="8. Almighty God, by your Holy Spirit" {
+            text "Almighty God, by your Holy Spirit you have made us one with your saints in heaven and on earth: Grant that in our earthly pilgrimage we may always be supported by this fellowship of love and prayer, and know ourselves to be surrounded by their witness to your power and mercy. We ask this for the sake of Jesus Christ, in whom all our intercessions are acceptable through the Spirit, and who lives and reigns for ever and ever. Amen."
+        }
+        option own label="The Celebrant’s own, not printed"
+    }
+}
+
+option form-2 label="Form II" {
+    subheading "Form II"
+    rubric "In the course of the silence after each bidding, the People offer their own prayers, either silently or aloud."
+    text "I ask your prayers for God’s people throughout the world; for our Bishop(s) ______; for this gathering; and for all ministers and people."
+    text "Pray for the Church."
+    rubric "Silence"
+    text "I ask your prayers for peace; for goodwill among nations; and for the well-being of all people."
+    text "Pray for justice and peace."
+    rubric "Silence"
+    text "I ask your prayers for the poor, the sick, the hungry, the oppressed, and those in prison."
+    text "Pray for those in any need or trouble."
+    rubric "Silence"
+    text "I ask your prayers for all who seek God, or a deeper knowledge of him."
+    text "Pray that they may find and be found by him."
+    rubric "Silence"
+    text "I ask your prayers for the departed [especially ______]."
+    text "Pray for those who have died."
+    rubric "Silence"
+    rubric "Members of the congregation may ask the prayers or the thanksgivings of those present"
+    text "I ask your prayers for ______."
+    text "I ask your thanksgiving for ______."
+    rubric "Silence"
+    text "Praise God for those in every generation in whom Christ has been honored [especially ______ whom we remember today]."
+    text "Pray that we may have grace to glorify Christ in our own day."
+    rubric "Silence"
+    rubric "The Celebrant adds a concluding Collect."
+    choose concluding-collect
+}
+
+option form-3 label="Form III" {
+    subheading "Form III"
+    rubric "The Leader and People pray responsively"
+    text "Father, we pray for your holy Catholic Church;"
+    people "That we all may be one."
+    text "Grant that every member of the Church may truly and humbly serve you;"
+    people "That your Name may be glorified by all people."
+    text "We pray for all bishops, priests, and deacons;"
+    people "That they may be faithful ministers of your Word and Sacraments."
+    text "We pray for all who govern and hold authority in the nations of the world;"
+    people "That there may be justice and peace on the earth."
+    text "Give us grace to do your will in all that we undertake;"
+    people "That our works may find favor in your sight."
+    text "Have compassion on those who suffer from any grief or trouble;"
+    people "That they may be delivered from their distress."
+    text "Give to the departed eternal rest;"
+    people "Let light perpetual shine upon them."
+    text "We praise you for your saints who have entered into joy;"
+    people "May we also come to share in your heavenly kingdom."
+    text "Let us pray for our own needs and those of others."
+    rubric "Silence"
+    rubric "The People may add their own petitions."
+    rubric "The Celebrant adds a concluding Collect."
+    choose concluding-collect
+}
+
+option form-4 label="Form IV" {
+    subheading "Form IV"
+    rubric "Deacon or other leader"
+    text "Let us pray for the Church and for the world."
+    text "Grant, Almighty God, that all who confess your Name may be united in your truth, live together in your love, and reveal your glory in the world."
+    rubric "Silence"
+    text "Lord, in your mercy"
+    people "Hear our prayer."
+    text "Guide the people of this land, and of all the nations, in the ways of justice and peace; that we may honor one another and serve the common good."
+    rubric "Silence"
+    text "Lord, in your mercy"
+    people "Hear our prayer."
+    text "Give us all a reverence for the earth as your own creation, that we may use its resources rightly in the service of others and to your honor and glory."
+    rubric "Silence"
+    text "Lord, in your mercy"
+    people "Hear our prayer."
+    text "Bless all whose lives are closely linked with ours, and grant that we may serve Christ in them, and love one another as he loves us."
+    rubric "Silence"
+    text "Lord, in your mercy"
+    people "Hear our prayer."
+    text "Comfort and heal all those who suffer in body, mind, or spirit; give them courage and hope in their troubles, and bring them the joy of your salvation."
+    rubric "Silence"
+    text "Lord, in your mercy"
+    people "Hear our prayer."
+    text "We commend to your mercy all who have died, that your will for them may be fulfilled; and we pray that we may share with all your saints in your eternal kingdom."
+    rubric "Silence"
+    text "Lord, in your mercy"
+    people "Hear our prayer."
+    rubric "The Celebrant adds a concluding Collect."
+    choose concluding-collect
+}
+
+option form-5 label="Form V" {
+    subheading "Form V"
+    rubric "Deacon or other leader"
+    text "In peace, let us pray to the Lord, saying, “Lord, have mercy” (or “Kyrie eleison”)."
+    text "For the holy Church of God, that it may be filled with truth and love, and be found without fault at the day of your coming, we pray to you, O Lord."
+    rubric "Here and after every petition the People respond"
+    people "Kyrie eleison."
+    rubric "or"
+    people "Lord, have mercy."
+    text "For N. our Presiding Bishop, for N. (N.) our own Bishop(s), for all bishops and other ministers, and for all the holy people of God, we pray to you, O Lord."
+    text "For all who fear God and believe in you, Lord Christ, that our divisions may cease, and that all may be one as you and the Father are one, we pray to you, O Lord."
+    text "For the mission of the Church, that in faithful witness it may preach the Gospel to the ends of the earth, we pray to you, O Lord."
+    text "For those who do not yet believe, and for those who have lost their faith, that they may receive the light of the Gospel, we pray to you, O Lord."
+    text "For the peace of the world, that a spirit of respect and forbearance may grow among nations and peoples, we pray to you, O Lord."
+    text "For those in positions of public trust [especially ______], that they may serve justice, and promote the dignity and freedom of every person, we pray to you, O Lord."
+    text "For all who live and work in this community [especially ______], we pray to you, O Lord."
+    text "For a blessing upon all human labor, and for the right use of the riches of creation, that the world may be freed from poverty, famine, and disaster, we pray to you, O Lord."
+    text "For the poor, the persecuted, the sick, and all who suffer; for refugees, prisoners, and all who are in danger; that they may be relieved and protected, we pray to you, O Lord."
+    text "For this congregation [for those who are present, and for those who are absent], that we may be delivered from hardness of heart, and show forth your glory in all that we do, we pray to you, O Lord."
+    text "For our enemies and those who wish us harm; and for all whom we have injured or offended, we pray to you, O Lord."
+    text "For ourselves; for the forgiveness of our sins, and for the grace of the Holy Spirit to amend our lives, we pray to you, O Lord."
+    text "For all who have commended themselves to our prayers; for our families, friends, and neighbors; that being freed from anxiety, they may live in joy, peace, and health, we pray to you, O Lord."
+    text "For ______, we pray to you, O Lord."
+    text "For all who have died in the communion of your Church, and those whose faith is known to you alone, that, with all the saints, they may have rest in that place where there is no pain or grief, but life eternal, we pray to you, O Lord."
+    text "Rejoicing in the fellowship of [the ever-blessed Virgin Mary, (blessed N.) and] all the saints, let us commend ourselves, and one another, and all our life to Christ our God."
+    people "To you, O Lord our God."
+    rubric "Silence"
+    rubric "The Celebrant adds a concluding Collect, or the following Doxology"
+    choose form-5-end label="Form V ends with" {
+        option doxology label="The Doxology" {
+            text "For yours is the majesty, O Father, Son, and Holy Spirit; yours is the kingdom and the power and the glory, now and for ever. Amen."
+        }
+        option collect label="A concluding Collect" {
+            choose concluding-collect
+        }
+    }
+}
+
+option form-6 label="Form VI" {
+    subheading "Form VI"
+    rubric "The Leader and People pray responsively"
+    text "In peace, we pray to you, Lord God."
+    rubric "Silence"
+    text "For all people in their daily life and work;"
+    people "For our families, friends, and neighbors, and for those who are alone."
+    text "For this community, the nation, and the world;"
+    people "For all who work for justice, freedom, and peace."
+    text "For the just and proper use of your creation;"
+    people "For the victims of hunger, fear, injustice, and oppression."
+    text "For all who are in danger, sorrow, or any kind of trouble;"
+    people "For those who minister to the sick, the friendless, and the needy."
+    text "For the peace and unity of the Church of God;"
+    people "For all who proclaim the Gospel, and all who seek the Truth."
+    text "For [N. our Presiding Bishop, and N. (N.) our Bishop(s); and for] all bishops and other ministers;"
+    people "For all who serve God in his Church."
+    text "For the special needs and concerns of this congregation."
+    rubric "Silence"
+    rubric "The People may add their own petitions"
+    text "Hear us, Lord;"
+    people "For your mercy is great."
+    text "We thank you, Lord, for all the blessings of this life."
+    rubric "Silence"
+    rubric "The People may add their own thanksgivings"
+    text "We will exalt you, O God our King;"
+    people "And praise your Name for ever and ever."
+    text "We pray for all who have died, that they may have a place in your eternal kingdom."
+    rubric "Silence"
+    rubric "The People may add their own petitions"
+    text "Lord, let your loving-kindness be upon them;"
+    people "Who put their trust in you."
+    text "We pray to you also for the forgiveness of our sins."
+    rubric "Silence may be kept."
+    rubric "Leader and People"
+    people """
+        Have mercy upon us, most merciful Father;
+        in your compassion forgive us our sins,
+        known and unknown,
+        things done and left undone;
+        and so uphold us by your Spirit
+        that we may live and serve you in newness of life,
+        to the honor and glory of your Name;
+        through Jesus Christ our Lord. Amen.
+        """
+    rubric "The Celebrant concludes with an absolution or a suitable Collect."
+    choose form-6-end label="Form VI ends with" {
+        // The absolution of the Confession of Sin (p. 360), in a deacon's
+        // or lay person's words as the Penitential Order gives them (p. 353).
+        option absolution label="An absolution" {
+            choose officiant {
+                option priest {
+                    text "Almighty God have mercy on you, forgive you all your sins through our Lord Jesus Christ, strengthen you in all goodness, and by the power of the Holy Spirit keep you in eternal life. Amen."
+                }
+                option deacon lay {
+                    text "Almighty God have mercy on us, forgive us all our sins through our Lord Jesus Christ, strengthen us in all goodness, and by the power of the Holy Spirit keep us in eternal life. Amen."
+                }
+            }
+        }
+        option collect label="A concluding Collect" {
+            choose concluding-collect
+        }
+    }
+}

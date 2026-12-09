@@ -132,6 +132,22 @@ choose officiant {
 }
 ```
 
+## Shared parts
+
+What several services print alike is written once, in [`crates/officium-core/services/parts/`](../crates/officium-core/services/parts/), and included where it goes: `include "<name>"`. A part of options is read into the `choose` it's included in, after any options of the service's own:
+
+```kdl
+choose prayers label="The Prayers of the People" {
+    include "prayers-of-the-people"
+}
+```
+
+| Part | What it holds |
+|---|---|
+| `prayers-of-the-people` | The Prayers of the People, Forms I–VI (BCP pp. 383–393), each with its concluding collect, chosen from the Collect at the Prayers (pp. 394–395): options |
+
+A part's texts are checked against the book on their own, its rubrics with them. Only the app's parts can be included.
+
 ## When a part applies
 
 Any part (text, slot or `choose`) and any option can take `when` and `unless`. Each names tags of the day, separated by spaces. The part applies when **any** of `when`'s tags holds and **none** of `unless`'s does. `+` joins tags that must all hold: `when="advent lent+friday"` is any day in Advent, or a Friday in Lent.

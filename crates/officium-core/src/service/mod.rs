@@ -298,12 +298,50 @@ impl Template {
     /// Every text written in the template, in order, each option's, with
     /// where it is (the option's label or the heading): what's checked
     /// against the book. Rubrics, citations, slots, and the book's psalms and
-    /// canticles (checked on their own) are left out; and the smaller headings,
-    /// which the book sets in italics in the offices, unless `subheadings`.
+    /// canticles and the shared parts (each checked on its own) are left out;
+    /// and the smaller headings, which the book sets in italics in the
+    /// offices, unless `subheadings`.
     pub fn texts(&self, subheadings: bool) -> Vec<(String, String)> {
+        self.walk_texts(Walk {
+            subheadings,
+            rubrics: false,
+            parts: false,
+        })
+    }
+
+    /// A shared part's texts (`services/parts/`), as `texts` gives a
+    /// service's, with its smaller headings and its rubrics: a part's are the
+    /// book's own, checked with the rest.
+    pub fn part_texts(name: &str) -> Result<Vec<(String, String)>, Error> {
+        let src = services::part(name).ok_or_else(|| Error {
+            line: 1,
+            column: 1,
+            message: format!("no such part `{name}`"),
+        })?;
+        // A part of options is read as a choice's.
+        let options = src
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty() && !l.starts_with("//"))
+            .is_some_and(|l| l.starts_with("option "));
+        let wrapper = if options {
+            format!("title \"{name}\"\nchoose {name} {{\n    include \"{name}\"\n}}\n")
+        } else {
+            format!("title \"{name}\"\ninclude \"{name}\"\n")
+        };
+        let mut texts = Template::parse(&wrapper)?.walk_texts(Walk {
+            subheadings: true,
+            rubrics: true,
+            parts: true,
+        });
+        texts.remove(0);
+        Ok(texts)
+    }
+
+    fn walk_texts(&self, with: Walk) -> Vec<(String, String)> {
         fn walk(
             nodes: &[Node],
-            subheadings: bool,
+            with: Walk,
             at: &mut String,
             depth: usize,
             out: &mut Vec<(String, String)>,
@@ -320,7 +358,8 @@ impl Template {
                         let mut put = |t: &str| out.push((at.clone(), t.to_owned()));
                         match b {
                             T::Heading(t) => put(t),
-                            T::Subheading(t) if subheadings => put(t),
+                            T::Subheading(t) if with.subheadings => put(t),
+                            T::Rubric(t) if with.rubrics => put(t),
                             T::Text { text, .. } => put(text),
                             T::Sentence { text, .. } => put(text),
                             T::Versicles(lines) => lines.iter().for_each(|(_, t)| put(t)),
@@ -344,9 +383,9 @@ impl Template {
                             continue;
                         }
                         let outer = at.clone();
-                        for o in &c.options {
+                        for o in c.options.iter().filter(|o| with.parts || !o.part) {
                             *at = format!("{}: {}", c.label, o.label);
-                            walk(&o.body, subheadings, at, depth + 1, out);
+                            walk(&o.body, with, at, depth + 1, out);
                         }
                         *at = outer;
                     }
@@ -357,14 +396,19 @@ impl Template {
                         {
                             out.push((at.clone(), r.clone()));
                         }
-                        walk(then, subheadings, at, depth, out)
+                        walk(then, with, at, depth, out)
+                    }
+                    Node::Part(nodes) => {
+                        if with.parts {
+                            walk(nodes, with, at, depth, out)
+                        }
                     }
                 }
             }
         }
         let mut out = vec![(self.title.clone(), self.title.clone())];
         let mut at = self.title.clone();
-        walk(&self.body, subheadings, &mut at, 0, &mut out);
+        walk(&self.body, with, &mut at, 0, &mut out);
         out
     }
 
@@ -385,6 +429,14 @@ impl Template {
         b.nodes(&self.body);
         b.out
     }
+}
+
+/// What `Template::walk_texts` gives besides the service's own words.
+#[derive(Clone, Copy)]
+struct Walk {
+    subheadings: bool,
+    rubrics: bool,
+    parts: bool,
 }
 
 struct Builder<'a> {
@@ -467,6 +519,7 @@ impl Builder<'_> {
                 }
                 self.nodes(&chosen.body);
             }
+            Node::Part(nodes) => self.nodes(nodes),
             _ => {}
         }
     }
@@ -556,6 +609,17 @@ pub mod services {
 
     /// The Holy Eucharist: Rite Two.
     pub const EUCHARIST_2: &str = include_str!("../../services/eucharist-2.kdl");
+
+    /// The parts several services share, by name: `include "<name>"`.
+    pub const PARTS: &[(&str, &str)] = &[(
+        "prayers-of-the-people",
+        include_str!("../../services/parts/prayers-of-the-people.kdl"),
+    )];
+
+    /// A shared part's text, by its name.
+    pub fn part(name: &str) -> Option<&'static str> {
+        PARTS.iter().find(|(n, _)| *n == name).map(|(_, src)| *src)
+    }
 }
 
 #[cfg(test)]

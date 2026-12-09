@@ -52,6 +52,8 @@ pub(super) enum Node {
     Choose(Choose, Cond),
     /// A slot, and what follows it only when it's filled.
     Slot(Slot, Cond, Vec<Node>),
+    /// A part shared by several services (`services/parts/`), by its name.
+    Part(Vec<Node>),
 }
 
 /// Text written in the template itself.
@@ -149,6 +151,8 @@ pub(super) struct Opt {
     /// When it's the default.
     pub cond: Cond,
     pub body: Vec<Node>,
+    /// Whether it comes from a shared part (`services/parts/`).
+    pub part: bool,
 }
 
 /// A place filled from the day or by the user.
@@ -244,6 +248,7 @@ impl Template {
         let mut p = Parser {
             src,
             chooses: BTreeMap::new(),
+            parts: Vec::new(),
         };
         let mut title = None;
         let mut body = Vec::new();
@@ -256,7 +261,7 @@ impl Template {
                 p.props(node, &[])?;
                 title = Some(p.one_arg(node)?);
             } else {
-                body.push(p.node(node)?);
+                p.push_node(node, &mut body)?;
             }
         }
         let title = title.ok_or_else(|| at_offset(src, 0, "no title".into()))?;
@@ -291,11 +296,66 @@ struct Parser<'a> {
     src: &'a str,
     /// Each choice defined so far, for a later `choose <name>` that repeats it.
     chooses: BTreeMap<String, Choose>,
+    /// The shared parts being read, the innermost last: `src` is its text.
+    parts: Vec<String>,
 }
 
 impl Parser<'_> {
     fn err(&self, node: &KdlNode, message: impl Into<String>) -> Error {
-        at_offset(self.src, node.span().offset(), message.into())
+        at_offset(self.src, node.span().offset(), self.in_part(message.into()))
+    }
+
+    /// A message about the part being read, if any, says which.
+    fn in_part(&self, message: String) -> String {
+        match self.parts.last() {
+            Some(p) => format!("in the part `{p}` (services/parts/{p}.kdl): {message}"),
+            None => message,
+        }
+    }
+
+    /// `include "<name>"`: reads the shared part's nodes, each with `each`,
+    /// where the `include` is. Returns the part's name.
+    fn include(
+        &mut self,
+        node: &KdlNode,
+        each: &mut dyn FnMut(&mut Self, &KdlNode) -> Result<(), Error>,
+    ) -> Result<String, Error> {
+        self.no_children(node)?;
+        if let Some(e) = node.entries().iter().find(|e| e.name().is_some()) {
+            let prop = e.name().map(|n| n.value()).unwrap_or_default();
+            return Err(self.err(node, format!("`include` has no property `{prop}`")));
+        }
+        let name = self.one_arg(node)?;
+        let src = super::services::part(&name)
+            .ok_or_else(|| self.err(node, format!("no such part `{name}`")))?;
+        if self.parts.contains(&name) {
+            return Err(self.err(node, format!("the part `{name}` includes itself")));
+        }
+        self.parts.push(name.clone());
+        let doc = KdlDocument::parse_v2(src).map_err(|e| {
+            let d = e.diagnostics.first();
+            let message = d
+                .and_then(|d| d.message.clone().or(d.help.clone()))
+                .unwrap_or_else(|| "not valid KDL".into());
+            at_offset(src, d.map_or(0, |d| d.span.offset()), self.in_part(message))
+        });
+        let outer = std::mem::replace(&mut self.src, src);
+        let read = doc.and_then(|doc| doc.nodes().iter().try_for_each(|n| each(self, n)));
+        self.src = outer;
+        self.parts.pop();
+        read.map(|()| name)
+    }
+
+    /// A node of a body, or a shared part's, read into `out`.
+    fn push_node(&mut self, node: &KdlNode, out: &mut Vec<Node>) -> Result<(), Error> {
+        if node.name().value() != "include" {
+            out.push(self.node(node)?);
+            return Ok(());
+        }
+        let mut nodes = Vec::new();
+        self.include(node, &mut |p, n| p.push_node(n, &mut nodes))?;
+        out.push(Node::Part(nodes));
+        Ok(())
     }
 
     fn args<'n>(&self, node: &'n KdlNode) -> Vec<&'n KdlValue> {
@@ -407,9 +467,11 @@ impl Parser<'_> {
     }
 
     fn body(&mut self, node: &KdlNode) -> Result<Vec<Node>, Error> {
-        node.children()
-            .map(|c| c.nodes().iter().map(|n| self.node(n)).collect())
-            .unwrap_or(Ok(Vec::new()))
+        let mut out = Vec::new();
+        for n in node.children().map(|c| c.nodes()).unwrap_or_default() {
+            self.push_node(n, &mut out)?;
+        }
+        Ok(out)
     }
 
     fn node(&mut self, node: &KdlNode) -> Result<Node, Error> {
@@ -613,29 +675,10 @@ impl Parser<'_> {
         let mut options = Vec::new();
         let mut seen = Vec::new();
         for child in children {
-            if child.name().value() != "option" {
-                return Err(self.err(child, "a `choose` holds only `option`s"));
-            }
-            let props = self.props(child, &["label"])?;
-            let ids = self.string_args(child)?;
-            if ids.is_empty() {
-                return Err(self.err(child, "an `option` needs a name"));
-            }
-            for id in &ids {
-                if seen.contains(id) {
-                    return Err(self.err(child, format!("a second option `{id}`")));
-                }
-                seen.push(id.clone());
-            }
-            let label = self
-                .text_prop(child, &props, "label")?
-                .unwrap_or_else(|| ids[0].clone());
-            options.push(Opt {
-                cond: self.cond(child, &props)?,
-                body: self.body(child)?,
-                ids,
-                label,
-            });
+            self.option(child, false, &mut options, &mut seen)?;
+        }
+        if options.is_empty() {
+            return Err(self.err(node, format!("`choose {name}` has no options")));
         }
         let c = Choose {
             name: name.clone(),
@@ -645,5 +688,45 @@ impl Parser<'_> {
         };
         self.chooses.entry(name).or_insert_with(|| c.clone());
         Ok(Node::Choose(c, cond))
+    }
+
+    /// An `option` of a `choose`, or a shared part's options.
+    fn option(
+        &mut self,
+        child: &KdlNode,
+        part: bool,
+        options: &mut Vec<Opt>,
+        seen: &mut Vec<String>,
+    ) -> Result<(), Error> {
+        match child.name().value() {
+            "option" => {}
+            "include" => {
+                self.include(child, &mut |p, n| p.option(n, true, options, seen))?;
+                return Ok(());
+            }
+            _ => return Err(self.err(child, "a `choose` holds only `option`s")),
+        }
+        let props = self.props(child, &["label"])?;
+        let ids = self.string_args(child)?;
+        if ids.is_empty() {
+            return Err(self.err(child, "an `option` needs a name"));
+        }
+        for id in &ids {
+            if seen.contains(id) {
+                return Err(self.err(child, format!("a second option `{id}`")));
+            }
+            seen.push(id.clone());
+        }
+        let label = self
+            .text_prop(child, &props, "label")?
+            .unwrap_or_else(|| ids[0].clone());
+        options.push(Opt {
+            cond: self.cond(child, &props)?,
+            body: self.body(child)?,
+            ids,
+            label,
+            part,
+        });
+        Ok(())
     }
 }
