@@ -797,6 +797,8 @@ pub mod services {
     /// The Holy Eucharist: Rite Two.
     pub const EUCHARIST_2: &str = include_str!("../../services/eucharist-2.kdl");
 
+    /// The Burial of the Dead: Rite One.
+    pub const BURIAL_1: &str = include_str!("../../services/burial-1.kdl");
     /// The Burial of the Dead: Rite Two.
     pub const BURIAL_2: &str = include_str!("../../services/burial-2.kdl");
 

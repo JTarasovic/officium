@@ -24,11 +24,12 @@ pub enum Kind {
     EucharistRiteTwo,
     EucharistRiteOne,
     BurialRiteTwo,
+    BurialRiteOne,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 9] = [
+    pub const ALL: [Kind; 10] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
@@ -38,6 +39,7 @@ impl Kind {
         Kind::EucharistRiteTwo,
         Kind::EucharistRiteOne,
         Kind::BurialRiteTwo,
+        Kind::BurialRiteOne,
     ];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
@@ -52,6 +54,7 @@ impl Kind {
             Kind::EucharistRiteTwo => "Holy Eucharist, Rite Two",
             Kind::EucharistRiteOne => "Holy Eucharist, Rite One",
             Kind::BurialRiteTwo => "Burial, Rite Two",
+            Kind::BurialRiteOne => "Burial, Rite One",
         }
     }
 
@@ -67,6 +70,7 @@ impl Kind {
             Kind::EucharistRiteTwo => "eucharist",
             Kind::EucharistRiteOne => "eucharist-rite-one",
             Kind::BurialRiteTwo => "burial",
+            Kind::BurialRiteOne => "burial-rite-one",
         }
     }
 
@@ -81,6 +85,7 @@ impl Kind {
             Kind::EucharistRiteTwo => services::EUCHARIST_2,
             Kind::EucharistRiteOne => services::EUCHARIST_1,
             Kind::BurialRiteTwo => services::BURIAL_2,
+            Kind::BurialRiteOne => services::BURIAL_1,
         }
     }
 
@@ -94,7 +99,8 @@ impl Kind {
             | Kind::Compline
             | Kind::EucharistRiteTwo
             | Kind::EucharistRiteOne
-            | Kind::BurialRiteTwo => Office::Morning,
+            | Kind::BurialRiteTwo
+            | Kind::BurialRiteOne => Office::Morning,
             Kind::EveningPrayer | Kind::EveningPrayerRiteOne => Office::Evening,
         }
     }
@@ -371,8 +377,12 @@ mod tests {
     }
 
     fn burial(choices: &[(&str, &str)], officiant: &str) -> Service {
+        burial_in(Kind::BurialRiteTwo, choices, officiant)
+    }
+
+    fn burial_in(kind: Kind, choices: &[(&str, &str)], officiant: &str) -> Service {
         let mut order = st_john();
-        order.kind = Kind::BurialRiteTwo;
+        order.kind = kind;
         order.choices.insert("officiant".into(), officiant.into());
         for (c, o) in choices {
             order.choices.insert((*c).into(), (*o).into());
@@ -459,6 +469,65 @@ mod tests {
         let s = burial(&[("eucharist", "with")], "lay");
         assert!(s.choices.iter().all(|c| c.name != "eucharist"));
         assert!(!lines(&s).join("\n").contains("The Holy Communion"));
+    }
+
+    #[test]
+    fn the_burial_in_rite_one_prints_its_psalms_and_names_a_saint() {
+        let rite_one = |c: &[(&str, &str)]| burial_in(Kind::BurialRiteOne, c, "priest");
+        let s = rite_one(&[("deceased", "woman"), ("psalm-1", "psalm-121")]);
+        assert_eq!(s.title, "The Burial of the Dead: Rite One");
+        let text = lines(&s).join("\n");
+        assert!(
+            text.contains("on behalf of thy servant Margaret, and grant her an entrance"),
+            "{text}"
+        );
+        assert!(
+            text.contains("with all thy saints, to receive the crown of life"),
+            "{text}"
+        );
+        assert!(!text.contains("with blessed"), "{text}");
+        // The psalm as the book prints it, not the Psalter's.
+        let psalm = |s: &Service, starts: &str| {
+            s.blocks.iter().find_map(|b| match b {
+                Block::Psalm {
+                    title,
+                    latin,
+                    verses,
+                    ..
+                } if format!("{verses:?}").contains(starts) => Some((title.clone(), latin.clone())),
+                _ => None,
+            })
+        };
+        assert_eq!(
+            psalm(&s, "I will lift up mine eyes unto the hills"),
+            Some((Some("Psalm 121".into()), Some("Levavi oculos".into())))
+        );
+        // Without the Eucharist, the Lord's Prayer before the prayers.
+        assert!(psalm(&s, "Our Father, who art in heaven").is_some());
+
+        // At a child's burial, Psalm 23 after the New Testament.
+        let s = rite_one(&[("collect", "child")]);
+        assert_eq!(chosen(&s, "psalm-2"), "psalm-23");
+        assert_eq!(s.cited[&Lection::Gospel], "John 6:37-40");
+
+        // With the Eucharist: Rite One's Holy Communion and the preface of
+        // the dead, and no Lord's Prayer before the prayers.
+        let s = rite_one(&[("eucharist", "with"), ("saint", "named")]);
+        assert_eq!(chosen(&s, "preface"), "dead");
+        assert!(s.people.iter().any(|p| p.name == "saint"));
+        let text = lines(&s).join("\n");
+        assert!(
+            text.contains("with blessed N. and all thy saints"),
+            "{text}"
+        );
+        assert!(text.contains("Almighty God, we thank thee that in thy great love"));
+        // The Communion's own, not a second before the prayers.
+        let ours = |s: &Service| {
+            format!("{:?}", s.blocks)
+                .matches("Our Father, who art in heaven")
+                .count()
+        };
+        assert_eq!(ours(&s), 1);
     }
 
     #[test]

@@ -547,6 +547,53 @@ fn eucharist_1() -> Corpus {
 /// Committal's dismissals. The Peace and the Holy Communion at the Eucharist
 /// are the Eucharist's, checked with it; Christ our Passover is Morning
 /// Prayer's.
+fn burial_1() -> Corpus {
+    let t = officium_core::service::Template::parse(officium_core::service::services::BURIAL_1)
+        .expect("the template parses");
+    let peace = [
+        "The Peace",
+        "All stand. The Celebrant says to the people",
+        "The peace of the Lord be always with you.",
+        "And with thy spirit.",
+        "Then the Ministers and People may greet one another in the name of the Lord.",
+    ];
+    // The book doesn't print the Creed, nor the Lord's Prayer but at the
+    // Committal; it prints the saint's name in brackets, in one prayer.
+    let mut committal = false;
+    let texts: Vec<_> = t
+        .texts_and_rubrics()
+        .into_iter()
+        .skip(1)
+        .filter(|(at, text)| !(at == "The Peace" && peace.contains(&text.as_str())))
+        .filter(|(at, _)| !at.ends_with("Pascha nostrum") && !at.ends_with(": A saint named"))
+        .filter(|(at, text)| !(at == "The Apostles’ Creed: Said" && text.starts_with("I believe")))
+        .filter(|(at, text)| {
+            committal |= at.starts_with("The Committal");
+            committal || !text.starts_with("Our Father")
+        })
+        .collect();
+    Corpus {
+        name: "burial, rite one",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: true,
+        italics: true,
+        numbered: false,
+        wikisource: 469..=487,
+        bcponline: &["PastoralOffices/BurialI.html"],
+        // Without the book's lists of the readings, which are choices.
+        spans: [
+            ("All stand while one or more", "concludes the Readings"),
+            ("Psalm 42", "both alike"),
+            ("Psalm 23", "death of his saints"),
+            ("The Gospel", "Glory be to thee, O Lord"),
+            ("At the end of the Gospel", "well pleasing in his sight"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .to_vec(),
+    }
+}
+
 fn burial_2() -> Corpus {
     let t = officium_core::service::Template::parse(officium_core::service::services::BURIAL_2)
         .expect("the template parses");
@@ -780,7 +827,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 18] {
+fn corpora() -> [Corpus; 19] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -799,6 +846,7 @@ fn corpora() -> [Corpus; 18] {
         penitential_order_2(),
         eucharist_2(),
         prayers_of_the_people(),
+        burial_1(),
         burial_2(),
     ]
 }
@@ -808,8 +856,7 @@ fn corpora() -> [Corpus; 18] {
 /// Burial). They're fetched with the rest, so that each text's pull request is
 /// checked offline as the others are. A text's pages come off these lists
 /// when its corpus lists them.
-const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 4] =
-    [298..=314, 422..=438, 468..=490, 504..=507];
+const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 3] = [298..=314, 422..=438, 504..=507];
 const COMING_BCPONLINE: &[&str] = &[
     "Baptism/concernbaptism.html",
     "Baptism/holybaptism.html",
@@ -820,7 +867,6 @@ const COMING_BCPONLINE: &[&str] = &[
     "PastoralOffices/an_order_for_marriage.html",
     "PastoralOffices/adddirectmarriage.html",
     "PastoralOffices/concernburial1.html",
-    "PastoralOffices/BurialI.html",
     "PastoralOffices/concernburial2.html",
     "PastoralOffices/burialorder.html",
 ];
