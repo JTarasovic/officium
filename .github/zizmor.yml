@@ -1,0 +1,7 @@
+rules:
+  # release.yml publishes on v* tags, and restores caches to build them. A tag
+  # can restore only main's caches (and its own): main saves them from
+  # reviewed code, and a branch's or a pull request's are out of a tag's reach.
+  cache-poisoning:
+    ignore:
+      - release.yml
