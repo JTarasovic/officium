@@ -39,7 +39,9 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  # Fetch the pages afresh, save them, and check against them.
+  # Fetch the pages afresh, save them, and check against them. A page that
+  # can't be fetched keeps the copy saved before, with a warning: the fetch
+  # fails only for a page with no copy at all, and what it got is saved anyway.
   refresh:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -55,14 +57,25 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - run: cargo xtask fetch
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/witnesses
+          key: witnesses-
+          restore-keys: witnesses-
 
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: fetch
+        run: cargo xtask fetch
+
+      - if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/witnesses
           key: witnesses-${{ github.run_id }}
 
-      - run: cargo xtask check --offline
+      # Against what's saved, even when a page is missing: the texts it doesn't
+      # need are checked all the same, and the rest warned of.
+      - if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
+        run: cargo xtask check --offline
 
   # Check against the latest pages saved: no network.
   check:
