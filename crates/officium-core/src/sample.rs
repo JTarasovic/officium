@@ -26,12 +26,15 @@ pub fn morning_prayer_from(date: Date, paper: &str, bibles: Chain) -> (Value, Ve
 /// report when it's shown or exported. The offices have a lay officiant; the
 /// Eucharist a priest, and readings typed in as a parish might (not a day's);
 /// the Burial a priest, for a woman, named, with the Eucharist; Marriage a
-/// priest, the couple named, with the Eucharist.
+/// priest, the couple named, with the Eucharist; Holy Baptism a priest, for
+/// an infant girl, named, with the Eucharist and readings at Baptism (p.
+/// 928).
 pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
     let eucharist = matches!(kind, Kind::EucharistRiteTwo | Kind::EucharistRiteOne);
     let burial = matches!(kind, Kind::BurialRiteTwo | Kind::BurialRiteOne);
     let marriage = kind == Kind::Marriage;
-    let priest = eucharist || burial || marriage;
+    let baptism = kind == Kind::Baptism;
+    let priest = eucharist || burial || marriage || baptism;
     let mut order = Order::new(date, if priest { "priest" } else { "lay" });
     order.kind = kind;
     if burial {
@@ -60,6 +63,30 @@ pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value
             );
         }
         order.choices.insert("eucharist".into(), "with".into());
+    }
+    if baptism {
+        order.people.insert(
+            "candidates".into(),
+            Named {
+                name: "Emma".into(),
+                full: String::new(),
+            },
+        );
+        for (choice, option) in [
+            ("candidates", "woman"),
+            ("presented", "infants"),
+            ("eucharist", "with"),
+        ] {
+            order.choices.insert(choice.into(), option.into());
+        }
+        order.readings = [
+            (Lection::First, "Ezekiel 36:24-28"),
+            (Lection::Psalm, "Psalm 23"),
+            (Lection::Second, "Romans 6:3-5"),
+            (Lection::Gospel, "Mark 1:9-11"),
+        ]
+        .map(|(l, s)| (l, s.to_owned()))
+        .into();
     }
     if eucharist {
         order.readings = [

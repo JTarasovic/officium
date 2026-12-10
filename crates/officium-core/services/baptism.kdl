@@ -1,0 +1,382 @@
+// Holy Baptism, BCP 1979 pp. 299–311, with what the Additional Directions
+// (pp. 312–313) let a service choose. Not here: the Consecration of the
+// Chrism and, with a bishop, Confirmation, Reception and Reaffirmation (pp.
+// 303, 307, 309–310); Conditional and Emergency Baptism (pp. 313–314). The
+// text is checked against the printed book with the Prayer Book's others
+// (`cargo xtask check`, crates/officium-core/data/bcp/README.md). The
+// format: docs/services.md.
+
+title "Holy Baptism"
+
+// The book prints the candidates as several ("these persons", "them"): one
+// is "this person", "him" or "her". The book's *N.* is each one's name, as
+// each is presented, baptized and sealed: for several, left blank.
+person candidates label="The candidates" forms="several man woman"
+
+// "Sponsors of adults and older children present their candidates ...
+// Sponsors of infants, commonly called godparents, present their candidates,
+// make promises in their own names, and also take vows on behalf of their
+// candidates" (p. 298).
+choose presented label="Who is presented" {
+    option both label="Adults and older children, and infants and younger children"
+    option adults label="Adults and older children"
+    option infants label="Infants and younger children"
+}
+
+// "Holy Baptism is appropriately administered within the Eucharist as the
+// chief service on a Sunday or other feast" (p. 298). A deacon presides only
+// as the bishop authorizes, and doesn't celebrate (p. 312).
+choose eucharist label="The Holy Eucharist" when="officiant=priest" {
+    option with label="With the Holy Eucharist"
+    option without label="Without the Eucharist"
+}
+
+rubric "A hymn, psalm, or anthem may be sung."
+hymn opening label="A hymn, psalm, or anthem is sung"
+rubric "The people standing, the Celebrant says"
+choose acclamation label="Opening acclamation" {
+    option blessed label="Blessed be God: Father, Son, and Holy Spirit" {
+        versicles {
+            celebrant "Blessed be God: Father, Son, and Holy Spirit."
+            people "And blessed be his kingdom, now and for ever. Amen."
+        }
+    }
+    // "In place of the above, from Easter Day through the Day of Pentecost".
+    option easter label="Alleluia. Christ is risen." when=easter {
+        versicles {
+            celebrant "Alleluia. Christ is risen."
+            people "The Lord is risen indeed. Alleluia."
+        }
+    }
+    // "In Lent and on other penitential occasions".
+    option lent label="Bless the Lord who forgives all our sins" when=lent {
+        versicles {
+            celebrant "Bless the Lord who forgives all our sins;"
+            people "His mercy endures for ever."
+        }
+    }
+}
+rubric "The Celebrant then continues"
+versicles {
+    celebrant "There is one Body and one Spirit;"
+    people "There is one hope in God’s call to us;"
+    celebrant "One Lord, one Faith, one Baptism;"
+    people "One God and Father of all."
+}
+versicles {
+    celebrant "The Lord be with you."
+    people "And also with you."
+    celebrant "Let us pray."
+}
+
+subheading "The Collect of the Day"
+// "At the principal service on a Sunday or other feast, the Collect and
+// Lessons are properly those of the Day. On other occasions they are
+// selected from “At Baptism.”"
+choose collect label="The Collect" {
+    option day label="The Collect of the Day" when="sunday major-feast" {
+        collect
+    }
+    option baptism label="At Baptism" {
+        collect at-baptism
+    }
+}
+
+subheading "The Lessons"
+rubric "The people sit. One or two Lessons, as appointed, are read, the Reader first saying"
+// The ending after each Reading, and the silence; the Psalm, hymn, or
+// anthem that "may follow each Reading".
+reading first {
+    choose ending label="After each Reading" {
+        option word label="The Word of the Lord" {
+            versicles {
+                reader "The Word of the Lord."
+                people "Thanks be to God."
+            }
+        }
+        option here-ends label="Here ends the Reading" {
+            text "Here ends the Reading."
+        }
+        option epistle label="Here ends the Epistle" {
+            text "Here ends the Epistle."
+        }
+        option none label="Nothing"
+    }
+    rubric "Silence may follow."
+}
+reading psalm
+reading second {
+    choose ending
+    rubric "Silence may follow."
+}
+hymn sequence label="A Psalm, hymn, or anthem may follow each Reading"
+rubric "Then, all standing, the Deacon or a Priest reads the Gospel, first saying"
+reading gospel response="Glory to you, Lord Christ." {
+    rubric "After the Gospel, the Reader says"
+    versicles {
+        reader "The Gospel of the Lord."
+        people "Praise to you, Lord Christ."
+    }
+}
+
+// "Or the Sermon may be preached after the Peace."
+choose sermon-at label="The Sermon" {
+    option gospel label="After the Gospel"
+    option peace label="After the Peace"
+}
+subheading "The Sermon" when="sermon-at=gospel"
+sermon when="sermon-at=gospel"
+
+heading "Presentation and Examination of the Candidates"
+rubric "The Celebrant says"
+text "{candidates: The Candidates|The Candidate|The Candidate = The Candidate(s)} for Holy Baptism will now be presented."
+
+subheading "Adults and Older Children" unless="presented=infants"
+rubric "The candidates who are able to answer for themselves are presented individually by their Sponsors, as follows" unless="presented=infants"
+versicles unless="presented=infants" {
+    sponsor "I present {candidates} to receive the Sacrament of Baptism."
+}
+rubric "The Celebrant asks each candidate when presented" unless="presented=infants"
+versicles unless="presented=infants" {
+    celebrant "Do you desire to be baptized?"
+    candidate "I do."
+}
+
+subheading "Infants and Younger Children" unless="presented=adults"
+rubric "Then the candidates unable to answer for themselves are presented individually by their Parents and Godparents, as follows" unless="presented=adults"
+rubric "Parents and Godparents" unless="presented=adults"
+text "I present {candidates} to receive the Sacrament of Baptism." unless="presented=adults"
+rubric "When all have been presented the Celebrant asks the parents and godparents" unless="presented=adults"
+text "Will you be responsible for seeing that the child you present is brought up in the Christian faith and life?" unless="presented=adults"
+rubric "Parents and Godparents" unless="presented=adults"
+text "I will, with God’s help." unless="presented=adults"
+versicles unless="presented=adults" {
+    celebrant "Will you by your prayers and witness help this child to grow into the full stature of Christ?"
+}
+rubric "Parents and Godparents" unless="presented=adults"
+text "I will, with God’s help." unless="presented=adults"
+
+rubric "Then the Celebrant asks the following questions of the candidates who can speak for themselves, and of the parents and godparents who speak on behalf of the infants and younger children"
+versicles {
+    question "Do you renounce Satan and all the spiritual forces of wickedness that rebel against God?"
+    answer "I renounce them."
+}
+versicles {
+    question "Do you renounce the evil powers of this world which corrupt and destroy the creatures of God?"
+    answer "I renounce them."
+}
+versicles {
+    question "Do you renounce all sinful desires that draw you from the love of God?"
+    answer "I renounce them."
+}
+versicles {
+    question "Do you turn to Jesus Christ and accept him as your Savior?"
+    answer "I do."
+}
+versicles {
+    question "Do you put your whole trust in his grace and love?"
+    answer "I do."
+}
+versicles {
+    question "Do you promise to follow and obey him as your Lord?"
+    answer "I do."
+}
+
+rubric "After all have been presented, the Celebrant addresses the congregation, saying"
+text "Will you who witness these vows do all in your power to support {candidates: these persons|this person|this person} in {candidates: their|his|her} life in Christ?"
+versicles {
+    people "We will."
+}
+rubric "The Celebrant then says these or similar words"
+text "Let us join with {candidates: those|him|her} who {candidates: are|is|is} committing {candidates: themselves|himself|herself} to Christ and renew our own baptismal covenant."
+
+heading "The Baptismal Covenant"
+versicles {
+    celebrant "Do you believe in God the Father?"
+}
+canticle people=#true """
+    I believe in God, the Father almighty,
+        creator of heaven and earth.
+    """
+versicles {
+    celebrant "Do you believe in Jesus Christ, the Son of God?"
+}
+canticle people=#true """
+    I believe in Jesus Christ, his only Son, our Lord.
+        He was conceived by the power of the Holy Spirit
+            and born of the Virgin Mary.
+        He suffered under Pontius Pilate,
+            was crucified, died, and was buried.
+        He descended to the dead.
+        On the third day he rose again.
+        He ascended into heaven,
+            and is seated at the right hand of the Father.
+        He will come again to judge the living and the dead.
+    """
+versicles {
+    celebrant "Do you believe in God the Holy Spirit?"
+}
+canticle people=#true """
+    I believe in the Holy Spirit,
+        the holy catholic Church,
+        the communion of saints,
+        the forgiveness of sins,
+        the resurrection of the body,
+        and the life everlasting.
+    """
+versicles {
+    celebrant "Will you continue in the apostles’ teaching and fellowship, in the breaking of bread, and in the prayers?"
+    people "I will, with God’s help."
+}
+versicles {
+    celebrant "Will you persevere in resisting evil, and, whenever you fall into sin, repent and return to the Lord?"
+    people "I will, with God’s help."
+}
+versicles {
+    celebrant "Will you proclaim by word and example the Good News of God in Christ?"
+    people "I will, with God’s help."
+}
+versicles {
+    celebrant "Will you seek and serve Christ in all persons, loving your neighbor as yourself?"
+    people "I will, with God’s help."
+}
+versicles {
+    celebrant "Will you strive for justice and peace among all people, and respect the dignity of every human being?"
+    people "I will, with God’s help."
+}
+
+subheading "Prayers for the Candidates"
+rubric "The Celebrant then says to the congregation"
+// Without the bracketed words, for those who have renewed their commitment
+// at Confirmation, Reception or Reaffirmation.
+text "Let us now pray for {candidates: these persons|this person|this person} who {candidates: are|is|is} to receive the Sacrament of new birth."
+rubric "A Person appointed leads the following petitions"
+versicles {
+    leader "Deliver {candidates: them|him|her}, O Lord, from the way of sin and death."
+    people "Lord, hear our prayer."
+}
+versicles {
+    leader "Open {candidates: their hearts|his heart|her heart} to your grace and truth."
+    people "Lord, hear our prayer."
+}
+versicles {
+    leader "Fill {candidates: them|him|her} with your holy and life-giving Spirit."
+    people "Lord, hear our prayer."
+}
+versicles {
+    leader "Keep {candidates: them|him|her} in the faith and communion of your holy Church."
+    people "Lord, hear our prayer."
+}
+versicles {
+    leader "Teach {candidates: them|him|her} to love others in the power of the Spirit."
+    people "Lord, hear our prayer."
+}
+versicles {
+    leader "Send {candidates: them|him|her} into the world in witness to your love."
+    people "Lord, hear our prayer."
+}
+// The book prints this "them" in roman, the others in italics (p. 306): a
+// form all the same.
+versicles {
+    leader "Bring {candidates: them|him|her} to the fullness of your peace and glory."
+    people "Lord, hear our prayer."
+}
+rubric "The Celebrant says"
+text "Grant, O Lord, that all who are baptized into the death of Jesus Christ your Son may live in the power of his resurrection and look for him to come again in glory; who lives and reigns now and for ever. Amen."
+
+subheading "Thanksgiving over the Water"
+rubric "The Celebrant blesses the water, first saying"
+versicles {
+    celebrant "The Lord be with you."
+    people "And also with you."
+    celebrant "Let us give thanks to the Lord our God."
+    people "It is right to give him thanks and praise."
+}
+text "We thank you, Almighty God, for the gift of water. Over it the Holy Spirit moved in the beginning of creation. Through it you led the children of Israel out of their bondage in Egypt into the land of promise. In it your Son Jesus received the baptism of John and was anointed by the Holy Spirit as the Messiah, the Christ, to lead us, through his death and resurrection, from the bondage of sin into everlasting life."
+text "We thank you, Father, for the water of Baptism. In it we are buried with Christ in his death. By it we share in his resurrection. Through it we are reborn by the Holy Spirit. Therefore in joyful obedience to your Son, we bring into his fellowship those who come to him in faith, baptizing them in the Name of the Father, and of the Son, and of the Holy Spirit."
+rubric "At the following words, the Celebrant touches the water"
+text "Now sanctify this water, we pray you, by the power of your Holy Spirit, that those who here are cleansed from sin and born again may continue for ever in the risen life of Jesus Christ our Savior."
+text "To him, to you, and to the Holy Spirit, be all honor and glory, now and for ever. Amen."
+
+heading "The Baptism"
+rubric "Each candidate is presented by name to the Celebrant, or to an assisting priest or deacon, who then immerses, or pours water upon, the candidate, saying"
+text "{candidates}, I baptize you in the Name of the Father, and of the Son, and of the Holy Spirit. Amen."
+// "If ... the ministry of a bishop or priest cannot be obtained, the bishop
+// may specially authorize a deacon to preside. In that case, the deacon
+// omits the prayer over the candidates, page 308, and the formula and action
+// which follow" (p. 312).
+rubric "When this action has been completed for all candidates, the Bishop or Priest, at a place in full sight of the congregation, prays over them, saying" when="officiant=priest"
+text "Let us pray." when="officiant=priest"
+text "Heavenly Father, we thank you that by water and the Holy Spirit you have bestowed upon {candidates: these|this|this} your {candidates: servants|servant|servant} the forgiveness of sin, and have raised {candidates: them|him|her} to the new life of grace. Sustain {candidates: them|him|her}, O Lord, in your Holy Spirit. Give {candidates: them|him|her} an inquiring and discerning heart, the courage to will and to persevere, a spirit to know and to love you, and the gift of joy and wonder in all your works. Amen." when="officiant=priest"
+rubric "Then the Bishop or Priest places a hand on the person’s head, marking on the forehead the sign of the cross [using Chrism if desired] and saying to each one" when="officiant=priest"
+text "{candidates}, you are sealed by the Holy Spirit in Baptism and marked as Christ’s own for ever. Amen." when="officiant=priest"
+rubric "Or this action may be done immediately after the administration of the water and before the preceding prayer." when="officiant=priest"
+rubric "When all have been baptized, the Celebrant says"
+text "Let us welcome the newly baptized."
+rubric "Celebrant and People"
+people "We receive you into the household of God. Confess the faith of Christ crucified, proclaim his resurrection, and share with us in his eternal priesthood."
+
+rubric "If Confirmation, Reception, or the Reaffirmation of Baptismal Vows is not to follow, the Peace is now exchanged"
+versicles {
+    celebrant "The peace of the Lord be always with you."
+    people "And also with you."
+}
+
+subheading "The Sermon" when="sermon-at=peace"
+sermon when="sermon-at=peace"
+
+subheading "At the Eucharist" when="eucharist=with"
+rubric "The service then continues with the Prayers of the People or the Offertory of the Eucharist, at which the Bishop, when present, should be the principal Celebrant." when="eucharist=with"
+choose prayers label="The Prayers of the People" when="eucharist=with" {
+    option none label="None: the Offertory follows"
+    include "prayers-of-the-people"
+}
+// "Except on Principal Feasts, the Proper Preface of Baptism may be used."
+include "holy-communion-2" when="eucharist=with" unless=principal-feast preface=baptism
+include "holy-communion-2" when="eucharist=with+principal-feast"
+include "after-communion-2" when="eucharist=with"
+
+// "If there is no celebration of the Eucharist".
+rubric "If there is no celebration of the Eucharist, the service continues with the Lord’s Prayer" unless="eucharist=with"
+choose lords-prayer label="The Lord’s Prayer" unless="eucharist=with" {
+    option traditional label="Traditional" {
+        canticle people=#true """
+            Our Father, who art in heaven,
+                hallowed be thy Name,
+                thy kingdom come,
+                thy will be done,
+                on earth as it is in heaven.
+            Give us this day our daily bread.
+            And forgive us our trespasses,
+                as we forgive those
+                who trespass against us.
+            And lead us not into temptation,
+                but deliver us from evil.
+            For thine is the kingdom,
+                and the power, and the glory,
+                for ever and ever. Amen.
+            """
+    }
+    option contemporary label="Contemporary" {
+        canticle people=#true """
+            Our Father in heaven,
+                hallowed be your Name,
+                your kingdom come,
+                your will be done,
+                on earth as in heaven.
+            Give us today our daily bread.
+            Forgive us our sins
+                as we forgive those
+                who sin against us.
+            Save us from the time of trial,
+                and deliver us from evil.
+            For the kingdom, the power,
+                and the glory are yours,
+                now and for ever. Amen.
+            """
+    }
+}
+rubric "The Celebrant then says" unless="eucharist=with"
+text "All praise and thanks to you, most merciful Father, for adopting us as your own children, for incorporating us into your holy Church, and for making us worthy to share in the inheritance of the saints in light; through Jesus Christ your Son our Lord, who lives and reigns with you and the Holy Spirit, one God, for ever and ever. Amen." unless="eucharist=with"
+rubric "Alms may be received and presented, and other prayers may be added, concluding with this prayer" unless="eucharist=with"
+text "Almighty God, the Father of our Lord Jesus Christ, from whom every family in heaven and earth is named, grant you to be strengthened with might by his Holy Spirit, that, Christ dwelling in your hearts by faith, you may be filled with all the fullness of God. Amen." unless="eucharist=with"

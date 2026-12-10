@@ -610,8 +610,13 @@ mod tests {
                 missing.is_empty(),
                 "{language:?}: no collect for {missing:?}"
             );
+            // And those for Various Occasions a service names.
+            let occasions = ["at-baptism"];
             assert_eq!(
-                collects_in(language).len(),
+                collects_in(language)
+                    .iter()
+                    .filter(|c| !occasions.contains(&c.id.as_str()))
+                    .count(),
                 ids.len(),
                 "{language:?}: a collect for no day"
             );

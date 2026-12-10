@@ -124,6 +124,13 @@ pub enum Role {
     Celebrant,
     Versicle,
     Response,
+    /// Holy Baptism's: who answer for themselves and who present them, the
+    /// examination's question and answer, and who leads the petitions.
+    Candidate,
+    Sponsor,
+    Question,
+    Answer,
+    Leader,
 }
 
 impl Block {
@@ -145,7 +152,7 @@ impl Block {
 }
 
 impl Role {
-    const ALL: [(&'static str, Role); 8] = [
+    const ALL: [(&'static str, Role); 13] = [
         ("officiant", Role::Officiant),
         ("people", Role::People),
         ("reader", Role::Reader),
@@ -154,6 +161,11 @@ impl Role {
         ("celebrant", Role::Celebrant),
         ("v", Role::Versicle),
         ("r", Role::Response),
+        ("candidate", Role::Candidate),
+        ("sponsor", Role::Sponsor),
+        ("question", Role::Question),
+        ("answer", Role::Answer),
+        ("leader", Role::Leader),
     ];
 
     /// The label printed beside the line.
@@ -167,6 +179,11 @@ impl Role {
             Role::Celebrant => "Celebrant",
             Role::Versicle => "V.",
             Role::Response => "R.",
+            Role::Candidate => "Candidate",
+            Role::Sponsor => "Sponsor",
+            Role::Question => "Question",
+            Role::Answer => "Answer",
+            Role::Leader => "Leader",
         }
     }
 
@@ -207,6 +224,9 @@ pub enum Slot {
     Lesson(Reading),
     /// The collect of the day, in the language of the service.
     Collect(Language),
+    /// A collect the service names rather than the day's, one for Various
+    /// Occasions: `collect at-baptism`.
+    NamedCollect(String),
     /// A hymn, if one is chosen at this point: its name is the point's.
     Hymn { name: String, label: String },
     /// The sermon, if there is one.
@@ -870,10 +890,11 @@ impl Parser<'_> {
                 [] => Slot::Collect(Language::Contemporary),
                 [l] if l == "contemporary" => Slot::Collect(Language::Contemporary),
                 [l] if l == "traditional" => Slot::Collect(Language::Traditional),
+                [id] if crate::texts::collect(id).is_some() => Slot::NamedCollect(id.clone()),
                 _ => {
                     return Err(self.err(
                         node,
-                        "`collect` is `contemporary` (the default) or `traditional`",
+                        "`collect` is `contemporary` (the default), `traditional`, or a collect's name (`at-baptism`)",
                     ));
                 }
             },

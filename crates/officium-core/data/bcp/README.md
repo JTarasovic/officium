@@ -4,7 +4,7 @@ The BCP 1979's Psalter, canticles and collects, in KDL: the format of the servic
 
 - `psalter.kdl`: the 150 psalms (pp. 585–808), with their Latin titles and their parts (Psalm 119's twenty-two, the two of Psalms 18, 37, 78, 89, 105, 106 and 107)
 - `canticles.kdl`: the canticles of Morning and Evening Prayer, 1–7 in Rite One (pp. 47–53) and 8–21 in Rite Two (pp. 85–96)
-- `collects.kdl`: the contemporary collects of the church year and the Holy Days (pp. 211–246), each under its day's name (`advent-1`, `st-john`), with the alternatives printed "or this"
+- `collects.kdl`: the contemporary collects of the church year and the Holy Days (pp. 211–246), each under its day's name (`advent-1`, `st-john`), with the alternatives printed "or this"; and of those for Various Occasions, At Baptism (p. 254), which Holy Baptism names (`at-baptism`)
 - `collects-traditional.kdl`: the traditional collects (pp. 159–210), the same way and under the same names
 
 A psalm or canticle is written as the book prints it: a line ending in `*` ends a verse's first half, indented lines are its second half, a psalm's verses begin with their numbers, and a blank line starts a new stanza.

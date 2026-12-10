@@ -1,6 +1,6 @@
 # Writing a service
 
-A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl), in Rite One [`evening-prayer-1.kdl`](../crates/officium-core/services/evening-prayer-1.kdl), Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl), Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) and the Holy Eucharist, Rite Two, [`eucharist-2.kdl`](../crates/officium-core/services/eucharist-2.kdl), in Rite One [`eucharist-1.kdl`](../crates/officium-core/services/eucharist-1.kdl), and the Burial of the Dead, Rite Two, [`burial-2.kdl`](../crates/officium-core/services/burial-2.kdl), in Rite One [`burial-1.kdl`](../crates/officium-core/services/burial-1.kdl), and the Celebration and Blessing of a Marriage, [`marriage.kdl`](../crates/officium-core/services/marriage.kdl), beside it.
+A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl), in Rite One [`evening-prayer-1.kdl`](../crates/officium-core/services/evening-prayer-1.kdl), Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl), Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) and the Holy Eucharist, Rite Two, [`eucharist-2.kdl`](../crates/officium-core/services/eucharist-2.kdl), in Rite One [`eucharist-1.kdl`](../crates/officium-core/services/eucharist-1.kdl), Holy Baptism [`baptism.kdl`](../crates/officium-core/services/baptism.kdl), and the Burial of the Dead, Rite Two, [`burial-2.kdl`](../crates/officium-core/services/burial-2.kdl), in Rite One [`burial-1.kdl`](../crates/officium-core/services/burial-1.kdl), and the Celebration and Blessing of a Marriage, [`marriage.kdl`](../crates/officium-core/services/marriage.kdl), beside it.
 
 A parish can write its own service the same way, from text it has the rights to.
 
@@ -45,7 +45,7 @@ people """
 
 A line of `text` or `people` is a line as printed. A long line wraps with a hanging indent, and a text of one line is a paragraph. An officiant's text that ends in "Amen." gets the people's Amen, in bold.
 
-In `versicles`, `who` is `officiant`, `people`, `reader`, `priest`, `deacon`, `celebrant`, `v` (printed "V.") or `r` ("R."). The people's lines, `people` and `r`, are in bold.
+In `versicles`, `who` is `officiant`, `people`, `reader`, `priest`, `deacon`, `celebrant`, `v` (printed "V.") or `r` ("R."); or Holy Baptism's `sponsor`, `candidate`, `question`, `answer` and `leader`. The people's lines, `people` and `r`, are in bold.
 
 ### Canticles
 
@@ -71,6 +71,7 @@ The title is optional. `people=#true` sets the whole canticle in bold (the Glori
 | `psalms morning` / `psalms evening` | The psalms appointed for the office |
 | `lesson first` / `lesson second` / `lesson third` | The lessons read at the office, in order (below) |
 | `collect` / `collect traditional` | The collect of the day, contemporary (BCP pp. 211–246) or traditional (pp. 159–210) |
+| `collect at-baptism` | A collect for Various Occasions, by its name: At Baptism (p. 254) |
 | `hymn <name> label="…"` | A hymn, if one is chosen at this point: number and title |
 | `sermon` | The sermon, if there is one |
 | `reading first` / `reading psalm` / `reading second` / `reading gospel` | A reading of the Eucharist's, as the user cited it (below) |
@@ -187,6 +188,7 @@ include "penitential-order-2" when="beginning=penitential"
 
 | Part | What it holds |
 |---|---|
+| `after-communion-2` | After Communion in the Holy Eucharist: Rite Two (BCP pp. 365–366): the postcommunion prayer, the blessing and the dismissal: in the Eucharist, and after a pastoral office |
 | `decalogue-1` | The Decalogue: Traditional (BCP pp. 317–318), in Rite One's Eucharist and its Penitential Order |
 | `holy-communion-1` | The Holy Communion: Rite One (BCP pp. 333–338), from the Offertory to the ministration of Communion, with Eucharistic Prayer II, the Offertory Sentences and the Proper Prefaces (pp. 340–349): in the Eucharist, and after a pastoral office |
 | `holy-communion-2` | The Holy Communion: Rite Two (BCP pp. 361–365), from the Offertory to the ministration of Communion, with Eucharistic Prayers B, C and D, the Offertory Sentences and the Proper Prefaces (pp. 367–382): in the Eucharist, and after a pastoral office |
@@ -200,7 +202,7 @@ include "penitential-order-2" when="beginning=penitential"
 include "holy-communion-2" preface=baptism
 ```
 
-The user can still choose another.
+The user can still choose another. Where the default depends on the day, the part is included twice, `when` and `unless` keeping one: Holy Baptism has the preface of Baptism, but on a Principal Feast the day's.
 
 A part may include another, as the Penitential Order does the Decalogue. A part's texts are checked against the book on their own, its rubrics with them, but for those of a part it includes, checked on theirs. A part the book prints within a service, as the Holy Communion is in the Eucharist, is checked with that service instead. Only the app's parts can be included.
 

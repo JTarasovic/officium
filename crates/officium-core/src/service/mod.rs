@@ -801,11 +801,17 @@ pub mod services {
     pub const BURIAL_1: &str = include_str!("../../services/burial-1.kdl");
     /// The Burial of the Dead: Rite Two.
     pub const BURIAL_2: &str = include_str!("../../services/burial-2.kdl");
+    /// Holy Baptism.
+    pub const BAPTISM: &str = include_str!("../../services/baptism.kdl");
     /// The Celebration and Blessing of a Marriage.
     pub const MARRIAGE: &str = include_str!("../../services/marriage.kdl");
 
     /// The parts several services share, by name: `include "<name>"`.
     pub const PARTS: &[(&str, &str)] = &[
+        (
+            "after-communion-2",
+            include_str!("../../services/parts/after-communion-2.kdl"),
+        ),
         (
             "decalogue-1",
             include_str!("../../services/parts/decalogue-1.kdl"),
