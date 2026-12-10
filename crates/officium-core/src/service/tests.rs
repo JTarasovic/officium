@@ -1539,7 +1539,7 @@ fn a_person_is_named_and_their_forms_chosen() {
         texts(&s),
         [
             "Grant that your servant N., N.N., our brother (sister), may rest; receive him.",
-            "N., N.N.."
+            "N., N.N."
         ]
     );
     assert_eq!(chosen(&s, "deceased"), "printed");
@@ -1606,6 +1606,51 @@ fn a_person_is_declared_before_their_texts() {
         ("person who\ntext \"{who\"", "no `}` after it"),
     ] {
         let e = error(&format!("title \"T\"\n{src}\n"));
+        assert!(e.message.contains(wrong), "{src}: {e}");
+    }
+}
+
+#[test]
+fn a_choice_gives_a_text_its_forms_and_a_reading_its_citation() {
+    let t = Template::parse(
+        "title \"T\"\nchoose c { option a; option b; option none; }\ntext \"To {c: the ground|the deep|its place}.\"\nreading first cite=\"{c: Isaiah 40:1-11|John 1:1-5|}\"\n",
+    )
+    .unwrap();
+    let build = |c: &str| t.build(&tags("2027-06-13"), &choices(&[("c", c)]), &Marks);
+    let s = build("a");
+    assert_eq!(texts(&s)[0], "To the ground.");
+    assert_eq!(s.cited[&Lection::First], "Isaiah 40:1-11");
+    let s = build("b");
+    assert_eq!(texts(&s)[0], "To the deep.");
+    assert_eq!(s.cited[&Lection::First], "John 1:1-5");
+    // An empty form: no citation, but the user may type one.
+    let s = build("none");
+    assert!(s.cited.is_empty());
+    assert_eq!(s.readings, [Lection::First]);
+    // What's checked is the first option's.
+    assert!(t.texts(false).iter().any(|(_, t)| t == "To the ground."));
+
+    for (src, wrong) in [
+        (
+            "text \"{c: x|y}\"",
+            "`c` has 3 options: a form for each, not 2",
+        ),
+        (
+            "reading first cite=\"Nothing 1:1\"",
+            "can't read `Nothing 1:1`",
+        ),
+        (
+            "reading first cite=\"{c: Isaiah 1:1|Nothing 1:1|}\"",
+            "can't read `Nothing 1:1`",
+        ),
+        (
+            "reading first cite=\"Isaiah {c: 1|2|3}:1\"",
+            "`cite` is a citation, or a choice's",
+        ),
+    ] {
+        let e = error(&format!(
+            "title \"T\"\nchoose c {{ option a; option b; option none; }}\n{src}\n"
+        ));
         assert!(e.message.contains(wrong), "{src}: {e}");
     }
 }

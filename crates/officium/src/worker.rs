@@ -319,7 +319,19 @@ fn show(
         .iter()
         .map(|(name, label)| (name.clone(), hymn_place(name, label)))
         .collect();
-    let readings: Vec<Lection> = service.readings.clone();
+    // A reading the template chose is read unless another is typed.
+    let readings: Vec<(Lection, String)> = service
+        .readings
+        .iter()
+        .map(|l| {
+            let placeholder = match (service.cited.get(l), l) {
+                (Some(c), _) => format!("{c}, as chosen: type another to read it instead"),
+                (None, Lection::Psalm) => "Psalm 23, or 119:1–8".into(),
+                (None, _) => "Isaiah 40:1–11".into(),
+            };
+            (*l, placeholder)
+        })
+        .collect();
     let order = job.order.clone();
     let _ = ui.upgrade_in_event_loop(move |ui| {
         ui.set_busy(false);
@@ -390,14 +402,15 @@ fn show(
             && current
                 .iter()
                 .zip(&readings)
-                .all(|(r, l)| r.name == l.name());
+                .all(|(r, (l, p))| r.name == l.name() && r.placeholder == p.as_str());
         if !same {
             let rows: Vec<ReadingRow> = readings
                 .iter()
-                .map(|l| ReadingRow {
+                .map(|(l, placeholder)| ReadingRow {
                     name: l.name().into(),
                     label: l.title().into(),
                     citation: order.readings.get(l).cloned().unwrap_or_default().into(),
+                    placeholder: placeholder.into(),
                 })
                 .collect();
             ui.set_readings(ModelRc::new(VecModel::from(rows)));

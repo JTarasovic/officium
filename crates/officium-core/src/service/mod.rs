@@ -255,6 +255,9 @@ pub struct Service {
     pub readings: Vec<Lection>,
     /// The people it met, in order.
     pub people: Vec<Person>,
+    /// The citations the template chose for readings it met (`cite=`),
+    /// read unless the user types others.
+    pub cited: BTreeMap<Lection, String>,
 }
 
 impl Service {
@@ -343,6 +346,18 @@ impl Template {
             rubrics: false,
             parts: false,
             own: parts,
+        })
+    }
+
+    /// As `texts`, with the smaller headings and the rubrics: what's checked
+    /// of a service whose book sets words in its texts in italics, as the
+    /// pastoral offices do *N.* and *him*, and so can't leave italics out.
+    pub fn texts_and_rubrics(&self) -> Vec<(String, String)> {
+        self.walk_texts(Walk {
+            subheadings: true,
+            rubrics: true,
+            parts: false,
+            own: &[],
         })
     }
 
@@ -469,6 +484,7 @@ impl Template {
             defaults: Choices::new(),
             full: &self.full,
             forms: BTreeMap::new(),
+            picked: BTreeMap::new(),
             out: Service {
                 title: self.title.clone(),
                 blocks: Vec::new(),
@@ -476,6 +492,7 @@ impl Template {
                 hymns: Vec::new(),
                 readings: Vec::new(),
                 people: Vec::new(),
+                cited: BTreeMap::new(),
             },
         };
         b.nodes(&self.body);
@@ -517,6 +534,8 @@ struct Builder<'a> {
     /// Each person met, and the form chosen for them, by its place among
     /// theirs: none for the book's.
     forms: BTreeMap<String, Option<usize>>,
+    /// Each choice made, and the option's place among its options.
+    picked: BTreeMap<String, usize>,
     out: Service,
 }
 
@@ -533,7 +552,12 @@ impl people::People for Builder<'_> {
     }
 
     fn form(&self, who: &str) -> Option<usize> {
-        self.forms.get(who).copied().flatten()
+        match self.forms.get(who) {
+            Some(f) => *f,
+            // A choice's: its first option's, as the book prints it, if it
+            // wasn't made.
+            None => self.picked.get(who).copied().filter(|&i| i > 0),
+        }
     }
 }
 
@@ -560,10 +584,31 @@ impl Builder<'_> {
                 {
                     self.out.hymns.push((name.clone(), label.clone()));
                 }
-                if let Slot::Reading { which, .. } = s
+                // A reading's citation may be a choice's.
+                let resolved;
+                let s = match s {
+                    Slot::Reading {
+                        which,
+                        response,
+                        cite: Some(c),
+                    } => {
+                        let c = people::fill(c, self);
+                        resolved = Slot::Reading {
+                            which: *which,
+                            response: response.clone(),
+                            cite: (!c.is_empty()).then_some(c),
+                        };
+                        &resolved
+                    }
+                    _ => s,
+                };
+                if let Slot::Reading { which, cite, .. } = s
                     && !self.out.readings.contains(which)
                 {
                     self.out.readings.push(*which);
+                    if let Some(c) = cite {
+                        self.out.cited.insert(*which, c.clone());
+                    }
                 }
                 let chosen: Choices = self
                     .out
@@ -650,6 +695,9 @@ impl Builder<'_> {
                 default: default.ids[0].clone(),
                 chosen: chosen.ids[0].clone(),
             });
+        }
+        if let Some(i) = c.options.iter().position(|o| std::ptr::eq(o, chosen)) {
+            self.picked.insert(c.name.clone(), i);
         }
         chosen
     }
@@ -748,6 +796,9 @@ pub mod services {
     pub const EUCHARIST_1: &str = include_str!("../../services/eucharist-1.kdl");
     /// The Holy Eucharist: Rite Two.
     pub const EUCHARIST_2: &str = include_str!("../../services/eucharist-2.kdl");
+
+    /// The Burial of the Dead: Rite Two.
+    pub const BURIAL_2: &str = include_str!("../../services/burial-2.kdl");
 
     /// The parts several services share, by name: `include "<name>"`.
     pub const PARTS: &[(&str, &str)] = &[

@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::bible::Chain;
 use crate::calendar::Date;
 use crate::order::{Kind, Order};
-use crate::service::Lection;
+use crate::service::{Lection, Named};
 
 /// Morning Prayer for `date`, as the office template's data. `paper` is
 /// `"letter"` or `"half-letter"`.
@@ -24,11 +24,25 @@ pub fn morning_prayer_from(date: Date, paper: &str, bibles: Chain) -> (Value, Ve
 
 /// A service for `date`, its lessons from `bibles`, and the FUMS tokens to
 /// report when it's shown or exported. The offices have a lay officiant; the
-/// Eucharist a priest, and readings typed in as a parish might (not a day's).
+/// Eucharist a priest, and readings typed in as a parish might (not a day's);
+/// the Burial a priest, for a woman, named, with the Eucharist.
 pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
     let eucharist = matches!(kind, Kind::EucharistRiteTwo | Kind::EucharistRiteOne);
-    let mut order = Order::new(date, if eucharist { "priest" } else { "lay" });
+    let burial = kind == Kind::BurialRiteTwo;
+    let mut order = Order::new(date, if eucharist || burial { "priest" } else { "lay" });
     order.kind = kind;
+    if burial {
+        order.people.insert(
+            "deceased".into(),
+            Named {
+                name: "Margaret".into(),
+                full: String::new(),
+            },
+        );
+        for (choice, option) in [("deceased", "woman"), ("eucharist", "with")] {
+            order.choices.insert(choice.into(), option.into());
+        }
+    }
     if eucharist {
         order.readings = [
             (Lection::First, "Isaiah 55:1-11"),
