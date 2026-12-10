@@ -14,7 +14,7 @@ use officium_core::{Typeset, docx};
 use slint::{Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel, Weak};
 
 use crate::strings;
-use crate::ui::{AppWindow, ChoiceRow, HymnRow, ReadingRow};
+use crate::ui::{AppWindow, ChoiceRow, HymnRow, PersonRow, ReadingRow};
 
 /// The pixels per point a page is drawn at until the room it's shown in is known.
 const SCALE: f32 = 2.0;
@@ -271,8 +271,8 @@ fn hymn_place(name: &str, label: &str) -> String {
     }
 }
 
-/// Puts a built service in the window: the preview, the day, its choices
-/// and hymn places. Rows already shown are left alone, so typing in them
+/// Puts a built service in the window: the preview, the day, its people,
+/// choices and hymn places. Rows already shown are left alone, so typing in them
 /// isn't interrupted.
 fn show(
     ui: &Weak<AppWindow>,
@@ -287,14 +287,31 @@ fn show(
         .split_once(": ")
         .map(|(_, o)| o.to_owned())
         .unwrap_or_default();
+    let choice = |c: &officium_core::service::Choice| {
+        let (ids, labels): (Vec<_>, Vec<_>) = c.options.iter().cloned().unzip();
+        let index = ids.iter().position(|i| *i == c.chosen).unwrap_or(0);
+        (c.name.clone(), c.label.clone(), labels, ids, index as i32)
+    };
+    // A person's forms are shown with their name, not among the choices.
+    let is_person = |name: &str| service.people.iter().any(|p| p.name == name);
     let choices: Vec<_> = service
         .choices
         .iter()
-        .filter(|c| c.name != "officiant")
-        .map(|c| {
-            let (ids, labels): (Vec<_>, Vec<_>) = c.options.iter().cloned().unzip();
-            let index = ids.iter().position(|i| *i == c.chosen).unwrap_or(0);
-            (c.name.clone(), c.label.clone(), labels, ids, index as i32)
+        .filter(|c| c.name != "officiant" && !is_person(&c.name))
+        .map(choice)
+        .collect();
+    let people: Vec<_> = service
+        .people
+        .iter()
+        .map(|p| {
+            let forms = service
+                .choices
+                .iter()
+                .find(|c| c.name == p.name)
+                .map(choice)
+                .map(|(_, _, labels, ids, index)| (labels, ids, index))
+                .unwrap_or_default();
+            (p.clone(), forms)
         })
         .collect();
     let hymns: Vec<(String, String)> = service
@@ -335,6 +352,37 @@ fn show(
                 })
                 .collect();
             ui.set_choices(ModelRc::new(VecModel::from(rows)));
+        }
+
+        let current = ui.get_people();
+        let same = current.row_count() == people.len()
+            && current
+                .iter()
+                .zip(&people)
+                .all(|(r, (p, (_, ids, index)))| {
+                    r.name == p.name.as_str()
+                        && r.has_full == p.full
+                        && r.index == *index
+                        && r.ids.iter().map(String::from).eq(ids.iter().cloned())
+                });
+        if !same {
+            let rows: Vec<PersonRow> = people
+                .into_iter()
+                .map(|(p, (labels, ids, index))| {
+                    let named = order.people.get(&p.name).cloned().unwrap_or_default();
+                    PersonRow {
+                        name: p.name.into(),
+                        label: p.label.into(),
+                        given: named.name.into(),
+                        full: named.full.into(),
+                        has_full: p.full,
+                        labels: strings(labels),
+                        ids: strings(ids),
+                        index,
+                    }
+                })
+                .collect();
+            ui.set_people(ModelRc::new(VecModel::from(rows)));
         }
 
         let current = ui.get_readings();

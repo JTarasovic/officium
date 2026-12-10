@@ -12,7 +12,7 @@ use std::time::Duration;
 use officium_core::bible::api::Cache;
 use officium_core::calendar::Date;
 use officium_core::order::{Hymn, Kind, Order};
-use officium_core::service::Lection;
+use officium_core::service::{Lection, Named};
 use officium_core::settings::{Kept, Settings};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
@@ -239,6 +239,17 @@ fn main() -> Result<(), Box<dyn Error>> {
             a.borrow_mut().order.readings.insert(l, citation.into());
             after_a_pause(&a);
         }
+    });
+    let a = app.clone();
+    ui.on_person_edited(move |person, name, full| {
+        a.borrow_mut().order.people.insert(
+            person.into(),
+            Named {
+                name: name.into(),
+                full: full.into(),
+            },
+        );
+        after_a_pause(&a);
     });
     let a = app.clone();
     ui.on_hymn_edited(move |name, number, title| {

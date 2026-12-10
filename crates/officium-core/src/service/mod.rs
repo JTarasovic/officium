@@ -2,10 +2,11 @@
 //! that turns it, a day and the user's choices into the blocks the
 //! typesetting reads.
 
+mod people;
 mod tags;
 mod template;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -199,6 +200,32 @@ fn parse_verses(text: &str, numbered: bool) -> Result<Vec<Verse>, String> {
 /// on the choice named `lessons`.
 pub trait Fill {
     fn fill(&self, slot: &Slot, chosen: &Choices) -> Vec<Block>;
+
+    /// A person's name (`person`), as the user gave it: none given, the
+    /// text prints *N.*
+    fn name(&self, _person: &str) -> Named {
+        Named::default()
+    }
+}
+
+/// A person's name as the user gave it, each part blank if not.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Named {
+    /// What the texts say for *N.*: "Mary".
+    pub name: String,
+    /// For *N.N.*: "Mary Smith". Left blank, the name.
+    pub full: String,
+}
+
+/// Someone a service is for, met while building it: a name for the user to
+/// give. The forms their texts take, if any, are the choice of the same
+/// name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Person {
+    pub name: String,
+    pub label: String,
+    /// Whether the texts print their full name too.
+    pub full: bool,
 }
 
 /// A choice met while building a service, for the user to change.
@@ -226,6 +253,8 @@ pub struct Service {
     pub hymns: Vec<(String, String)>,
     /// The readings it met that the user types in, in order.
     pub readings: Vec<Lection>,
+    /// The people it met, in order.
+    pub people: Vec<Person>,
 }
 
 impl Service {
@@ -364,7 +393,9 @@ impl Template {
                         {
                             *at = t.clone();
                         }
-                        let mut put = |t: &str| out.push((at.clone(), t.to_owned()));
+                        // As the book prints it: *N.*, and its forms.
+                        let mut put =
+                            |t: &str| out.push((at.clone(), people::fill(t, &people::AsPrinted)));
                         match b {
                             T::Heading(t) => put(t),
                             T::Subheading(t) if with.subheadings => put(t),
@@ -407,6 +438,7 @@ impl Template {
                         }
                         walk(then, with, at, depth, out)
                     }
+                    Node::Person(..) => {}
                     Node::Part(p, _) => {
                         if with.own.contains(&p.name.as_str()) {
                             walk(&p.nodes, with, at, depth, out)
@@ -435,12 +467,15 @@ impl Template {
             choices,
             fill,
             defaults: Choices::new(),
+            full: &self.full,
+            forms: BTreeMap::new(),
             out: Service {
                 title: self.title.clone(),
                 blocks: Vec::new(),
                 choices: Vec::new(),
                 hymns: Vec::new(),
                 readings: Vec::new(),
+                people: Vec::new(),
             },
         };
         b.nodes(&self.body);
@@ -477,7 +512,29 @@ struct Builder<'a> {
     fill: &'a dyn Fill,
     /// The defaults the `include`s of the parts being built set.
     defaults: Choices,
+    /// The people whose full names the texts print.
+    full: &'a BTreeSet<String>,
+    /// Each person met, and the form chosen for them, by its place among
+    /// theirs: none for the book's.
+    forms: BTreeMap<String, Option<usize>>,
     out: Service,
+}
+
+impl people::People for Builder<'_> {
+    fn name(&self, who: &str, full: bool) -> String {
+        let n = self.fill.name(who);
+        let name = if full && !n.full.trim().is_empty() {
+            n.full
+        } else {
+            n.name
+        };
+        // On one line, as the window has it.
+        name.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    fn form(&self, who: &str) -> Option<usize> {
+        self.forms.get(who).copied().flatten()
+    }
 }
 
 impl Builder<'_> {
@@ -521,49 +578,24 @@ impl Builder<'_> {
                 }
             }
             Node::Choose(c, cond) if self.holds(cond) => {
-                // The option the part's `include` sets, else the first the day
-                // calls for, else the first for any day, else the first.
-                let default = self
-                    .defaults
-                    .get(&c.name)
-                    .and_then(|d| c.options.iter().find(|o| o.ids.contains(d)))
-                    .or_else(|| {
-                        c.options
-                            .iter()
-                            .find(|o| o.cond.when.is_some() && self.holds(&o.cond))
-                    })
-                    .or_else(|| {
-                        c.options
-                            .iter()
-                            .find(|o| o.cond.when.is_none() && self.holds(&o.cond))
-                    })
-                    .unwrap_or(&c.options[0]);
-                let chosen = self
-                    .choices
-                    .get(&c.name)
-                    .and_then(|want| c.options.iter().find(|o| o.ids.contains(want)))
-                    .unwrap_or(default);
-                // The tag is the option the user named, if it's this one: an
-                // option may answer to several.
-                let id = match self.choices.get(&c.name) {
-                    Some(want) if chosen.ids.contains(want) => want,
-                    _ => &chosen.ids[0],
-                };
-                self.tags.insert(format!("{}={id}", c.name));
-                if !self.out.choices.iter().any(|m| m.name == c.name) {
-                    self.out.choices.push(Choice {
-                        name: c.name.clone(),
-                        label: c.label.clone(),
-                        options: c
-                            .options
-                            .iter()
-                            .map(|o| (o.ids[0].clone(), o.label.clone()))
-                            .collect(),
-                        default: default.ids[0].clone(),
-                        chosen: chosen.ids[0].clone(),
+                let chosen = self.choose(c);
+                self.nodes(&chosen.body);
+            }
+            Node::Person(p, cond) if self.holds(cond) => {
+                if !self.out.people.iter().any(|m| m.name == p.name) {
+                    self.out.people.push(Person {
+                        name: p.name.clone(),
+                        label: p.label.clone(),
+                        full: self.full.contains(&p.name),
                     });
                 }
-                self.nodes(&chosen.body);
+                if let Some(c) = &p.forms {
+                    let chosen = self.choose(c);
+                    // The first option is the book's.
+                    let i = c.options.iter().position(|o| std::ptr::eq(o, chosen));
+                    self.forms
+                        .insert(p.name.clone(), i.and_then(|i| i.checked_sub(1)));
+                }
             }
             Node::Part(p, cond) if self.holds(cond) => {
                 let outer = self.defaults.clone();
@@ -573,6 +605,53 @@ impl Builder<'_> {
             }
             _ => {}
         }
+    }
+
+    /// Makes a choice: the user's, else its default. Returns the option.
+    fn choose<'c>(&mut self, c: &'c template::Choose) -> &'c template::Opt {
+        // The option the part's `include` sets, else the first the day
+        // calls for, else the first for any day, else the first.
+        let default = self
+            .defaults
+            .get(&c.name)
+            .and_then(|d| c.options.iter().find(|o| o.ids.contains(d)))
+            .or_else(|| {
+                c.options
+                    .iter()
+                    .find(|o| o.cond.when.is_some() && self.holds(&o.cond))
+            })
+            .or_else(|| {
+                c.options
+                    .iter()
+                    .find(|o| o.cond.when.is_none() && self.holds(&o.cond))
+            })
+            .unwrap_or(&c.options[0]);
+        let chosen = self
+            .choices
+            .get(&c.name)
+            .and_then(|want| c.options.iter().find(|o| o.ids.contains(want)))
+            .unwrap_or(default);
+        // The tag is the option the user named, if it's this one: an
+        // option may answer to several.
+        let id = match self.choices.get(&c.name) {
+            Some(want) if chosen.ids.contains(want) => want,
+            _ => &chosen.ids[0],
+        };
+        self.tags.insert(format!("{}={id}", c.name));
+        if !self.out.choices.iter().any(|m| m.name == c.name) {
+            self.out.choices.push(Choice {
+                name: c.name.clone(),
+                label: c.label.clone(),
+                options: c
+                    .options
+                    .iter()
+                    .map(|o| (o.ids[0].clone(), o.label.clone()))
+                    .collect(),
+                default: default.ids[0].clone(),
+                chosen: chosen.ids[0].clone(),
+            });
+        }
+        chosen
     }
 
     fn blocks(&self, b: &template::Block) -> Vec<Block> {
@@ -588,13 +667,15 @@ impl Builder<'_> {
 
     fn block(&self, b: &template::Block) -> Block {
         use template::Block as T;
+        // Its people's names and forms.
+        let fill = |t: &str| people::fill(t, self);
         match b {
             T::BookCanticle(_) | T::BookPsalm(_) => unreachable!("expanded in blocks()"),
-            T::Heading(t) => Block::Heading { text: t.clone() },
-            T::Subheading(t) => Block::Subheading { text: t.clone() },
-            T::Rubric(t) => Block::Rubric { text: t.clone() },
+            T::Heading(t) => Block::Heading { text: fill(t) },
+            T::Subheading(t) => Block::Subheading { text: fill(t) },
+            T::Rubric(t) => Block::Rubric { text: fill(t) },
             T::Text { text, people } => {
-                let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+                let mut lines: Vec<String> = fill(text).lines().map(str::to_owned).collect();
                 // An officiant's prayer ends with the people's Amen.
                 let mut amen = false;
                 if !people
@@ -612,9 +693,10 @@ impl Builder<'_> {
             }
             T::Sentence { text, cite } => {
                 // A closing sentence ends with the people's Amen.
+                let text = fill(text);
                 let (text, amen) = match text.strip_suffix(" Amen.") {
                     Some(t) => (t.to_owned(), true),
-                    None => (text.clone(), false),
+                    None => (text, false),
                 };
                 Block::Sentence {
                     text,
@@ -627,17 +709,21 @@ impl Builder<'_> {
                     .iter()
                     .map(|(role, text)| Versicle {
                         who: role.label().to_owned(),
-                        text: text.clone(),
+                        text: fill(text),
                         people: role.is_people(),
                     })
                     .collect(),
             },
             T::Canticle(c) => Block::Psalm {
-                title: c.title.clone(),
+                title: c.title.as_deref().map(fill),
                 latin: c.latin.clone(),
                 cite: c.cite.clone(),
                 people: c.people,
-                verses: verses(&c.text).expect("checked when parsed"),
+                // A name that unsettles the verses (an asterisk) is left as
+                // the book prints it.
+                verses: verses(&fill(&c.text))
+                    .or_else(|_| verses(&people::fill(&c.text, &people::AsPrinted)))
+                    .expect("checked when parsed"),
             },
         }
     }
