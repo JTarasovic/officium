@@ -739,7 +739,9 @@ fn corpora() -> [Corpus; 17] {
 }
 
 /// Fetches every witness page the check reads, each once, afresh: what the
-/// Texts workflow's scheduled run saves for the offline checks.
+/// Texts workflow's scheduled run saves for the offline checks. A page that
+/// can't be fetched keeps its saved copy; it fails only for a page with none,
+/// after fetching the rest.
 pub fn fetch() -> Result<(), String> {
     let corpora = corpora();
     let pages: BTreeSet<u32> = corpora.iter().flat_map(|c| c.wikisource.clone()).collect();
@@ -747,16 +749,29 @@ pub fn fetch() -> Result<(), String> {
         .iter()
         .flat_map(|c| c.bcponline.iter().copied())
         .collect();
-    fetch::wikisource(pages.iter().copied())?;
-    for path in &paths {
-        fetch::bcponline(path)?;
+    let mut lost = Vec::new();
+    if let Err(e) = fetch::wikisource(pages.iter().copied()) {
+        lost.push(e);
     }
+    for path in &paths {
+        if let Err(e) = fetch::bcponline(path) {
+            lost.push(e);
+        }
+    }
+    let kept = match fetch::kept() {
+        0 => String::new(),
+        n => format!(" ({n} kept the copies saved before)"),
+    };
     eprintln!(
-        "fetched Wikisource's {} pages and bcponline's {}",
+        "fetched Wikisource's {} pages and bcponline's {}{kept}",
         pages.len(),
         paths.len()
     );
-    Ok(())
+    if lost.is_empty() {
+        Ok(())
+    } else {
+        Err(lost.join("\n"))
+    }
 }
 
 pub fn run(only: Option<&str>) -> Result<(), String> {
@@ -789,13 +804,7 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
             // A text whose pages aren't saved yet, as when it's new: the
             // scheduled run that saves them checks it.
             Err(e) if fetch::is_offline() => {
-                // An annotation in GitHub Actions.
-                let warning = if std::env::var_os("GITHUB_ACTIONS").is_some() {
-                    "::warning::"
-                } else {
-                    "warning: "
-                };
-                eprintln!("{warning}{} isn't checked: {e}", c.name);
+                fetch::warn(&format!("{} isn't checked: {e}", c.name));
                 skipped.push(c.name);
                 continue;
             }

@@ -19,7 +19,7 @@ The E-text keeps the words but not the printed lines, so the layout (the asteris
 
 `cargo xtask check` compares every text, word by word and line by line (and each service's own text, in `services/`, word by word), with two transcriptions of the printed book: Wikisource's (*Book of common prayer (TEC, 1979).pdf*, page by page) and bcponline's. It fetches them into `target/witnesses/` (they're never committed) and fails on any difference that isn't settled in `differences.kdl`, which lists where a witness is wrong and why. `--refresh` fetches them again; `--offline` never fetches.
 
-In CI the pages are fetched only by the Texts workflow's scheduled run, twice a week (`cargo xtask fetch`), and saved to the Actions cache; pull requests and pushes check offline against the latest saved. To check against fresh pages now: `gh workflow run texts.yml`.
+In CI the pages are fetched only by the Texts workflow's scheduled run, twice a week (`cargo xtask fetch`), and saved to the Actions cache; pull requests and pushes check offline against the latest saved. A page that can't be fetched again keeps the copy saved before, with a warning (and a site that doesn't answer isn't asked for the rest of its pages): `fetch` fails only for a page with no copy at all, after fetching the rest. To check against fresh pages now: `gh workflow run texts.yml`.
 
 Where the three disagree, the scans of the printed book on Wikisource settle it (the PDF's pages are the book's).
 
