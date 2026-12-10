@@ -36,6 +36,13 @@ run = "cargo test --workspace --locked"
 description = "THIRD-PARTY-NOTICES.txt against Cargo.lock; fails on a license not in about.toml"
 run = "cargo xtask notices --check"
 
+# For a version bump (AGENTS.md): the new version's section, from the pull
+# requests merged since the last tag (cliff.toml)
+[tasks.changelog]
+description = "Write a new version's section into CHANGELOG.md: mise run changelog 0.4.0"
+usage = 'arg "<version>" help="The new version, as in Cargo.toml"'
+run = "mise x git-cliff@2.14.2 -- git-cliff --unreleased --tag v{{usage.version}} --prepend CHANGELOG.md"
+
 [tasks.icons]
 description = "The app's icons in packaging/icons/, from its SVGs"
 run = "cargo xtask icons"
