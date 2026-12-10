@@ -1,0 +1,89 @@
+// After Communion in the Holy Eucharist: Rite Two (BCP pp. 365–366): the
+// postcommunion prayer, the blessing and the dismissal; in the Eucharist,
+// and after a pastoral office. Checked with the Eucharist.
+
+rubric "After Communion, the Celebrant says"
+text "Let us pray."
+rubric "Celebrant and People"
+choose postcommunion label="Postcommunion prayer" {
+    option eternal-god label="Eternal God, heavenly Father" {
+        people """
+            Eternal God, heavenly Father,
+            you have graciously accepted us as living members
+            of your Son our Savior Jesus Christ,
+            and you have fed us with spiritual food
+            in the Sacrament of his Body and Blood.
+            Send us now into the world in peace,
+            and grant us strength and courage
+            to love and serve you
+            with gladness and singleness of heart;
+            through Christ our Lord. Amen.
+            """
+    }
+    option almighty label="Almighty and everliving God" {
+        people """
+            Almighty and everliving God,
+            we thank you for feeding us with the spiritual food
+            of the most precious Body and Blood
+            of your Son our Savior Jesus Christ;
+            and for assuring us in these holy mysteries
+            that we are living members of the Body of your Son,
+            and heirs of your eternal kingdom.
+            And now, Father, send us out
+            to do the work you have given us to do,
+            to love and serve you
+            as faithful witnesses of Christ our Lord.
+            To him, to you, and to the Holy Spirit,
+            be honor and glory, now and for ever. Amen.
+            """
+    }
+}
+
+rubric "The Bishop when present, or the Priest, may bless the people."
+hymn closing label="A hymn may be sung"
+
+// "From the Easter Vigil through the Day of Pentecost “Alleluia,
+// alleluia” may be added to any of the dismissals."
+rubric "The Deacon, or the Celebrant, dismisses them"
+choose dismissal label="Dismissal" {
+    option forth label="Let us go forth in the name of Christ" {
+        versicles unless=easter {
+            deacon "Let us go forth in the name of Christ."
+            people "Thanks be to God."
+        }
+        versicles when=easter {
+            deacon "Let us go forth in the name of Christ. Alleluia, alleluia."
+            people "Thanks be to God. Alleluia, alleluia."
+        }
+    }
+    option peace label="Go in peace to love and serve the Lord" {
+        versicles unless=easter {
+            deacon "Go in peace to love and serve the Lord."
+            people "Thanks be to God."
+        }
+        versicles when=easter {
+            deacon "Go in peace to love and serve the Lord. Alleluia, alleluia."
+            people "Thanks be to God. Alleluia, alleluia."
+        }
+    }
+    option world label="Let us go forth into the world, rejoicing in the power of the Spirit" {
+        versicles unless=easter {
+            deacon "Let us go forth into the world, rejoicing in the power of the Spirit."
+            people "Thanks be to God."
+        }
+        versicles when=easter {
+            deacon "Let us go forth into the world, rejoicing in the power of the Spirit. Alleluia, alleluia."
+            people "Thanks be to God. Alleluia, alleluia."
+        }
+    }
+    option bless label="Let us bless the Lord" {
+        versicles unless=easter {
+            deacon "Let us bless the Lord."
+            people "Thanks be to God."
+        }
+        versicles when=easter {
+            deacon "Let us bless the Lord. Alleluia, alleluia."
+            people "Thanks be to God. Alleluia, alleluia."
+        }
+    }
+}

@@ -73,6 +73,10 @@ impl Fill for Propers {
                     .expect("every day has a collect (texts tests)");
                 vec![Block::prayer(&c.text)]
             }
+            Slot::NamedCollect(id) => {
+                let c = texts::collect(id).expect("checked when parsed");
+                vec![Block::prayer(&c.text)]
+            }
             Slot::Hymn { .. } | Slot::Sermon | Slot::Reading { .. } => Vec::new(),
         }
     }

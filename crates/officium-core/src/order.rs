@@ -23,6 +23,7 @@ pub enum Kind {
     Compline,
     EucharistRiteTwo,
     EucharistRiteOne,
+    Baptism,
     BurialRiteTwo,
     BurialRiteOne,
     Marriage,
@@ -30,7 +31,7 @@ pub enum Kind {
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 11] = [
+    pub const ALL: [Kind; 12] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
@@ -39,6 +40,7 @@ impl Kind {
         Kind::Compline,
         Kind::EucharistRiteTwo,
         Kind::EucharistRiteOne,
+        Kind::Baptism,
         Kind::BurialRiteTwo,
         Kind::BurialRiteOne,
         Kind::Marriage,
@@ -55,6 +57,7 @@ impl Kind {
             Kind::Compline => "Compline",
             Kind::EucharistRiteTwo => "Holy Eucharist, Rite Two",
             Kind::EucharistRiteOne => "Holy Eucharist, Rite One",
+            Kind::Baptism => "Holy Baptism",
             Kind::BurialRiteTwo => "Burial, Rite Two",
             Kind::BurialRiteOne => "Burial, Rite One",
             Kind::Marriage => "Marriage",
@@ -72,6 +75,7 @@ impl Kind {
             Kind::Compline => "compline",
             Kind::EucharistRiteTwo => "eucharist",
             Kind::EucharistRiteOne => "eucharist-rite-one",
+            Kind::Baptism => "baptism",
             Kind::BurialRiteTwo => "burial",
             Kind::BurialRiteOne => "burial-rite-one",
             Kind::Marriage => "marriage",
@@ -88,6 +92,7 @@ impl Kind {
             Kind::Compline => services::COMPLINE,
             Kind::EucharistRiteTwo => services::EUCHARIST_2,
             Kind::EucharistRiteOne => services::EUCHARIST_1,
+            Kind::Baptism => services::BAPTISM,
             Kind::BurialRiteTwo => services::BURIAL_2,
             Kind::BurialRiteOne => services::BURIAL_1,
             Kind::Marriage => services::MARRIAGE,
@@ -104,6 +109,7 @@ impl Kind {
             | Kind::Compline
             | Kind::EucharistRiteTwo
             | Kind::EucharistRiteOne
+            | Kind::Baptism
             | Kind::BurialRiteTwo
             | Kind::BurialRiteOne
             | Kind::Marriage => Office::Morning,
@@ -620,6 +626,107 @@ mod tests {
         assert!(!text.contains("The Blessing of the Marriage"), "{text}");
         assert!(!text.contains("Bless, O Lord"));
         assert!(!text.contains("The Holy Communion"));
+    }
+
+    fn baptism(date: Date, choices: &[(&str, &str)], officiant: &str) -> Service {
+        let mut order = Order::new(date, officiant);
+        order.kind = Kind::Baptism;
+        for (c, o) in choices {
+            order.choices.insert((*c).into(), (*o).into());
+        }
+        order.people.insert(
+            "candidates".into(),
+            Named {
+                name: "Emma".into(),
+                full: String::new(),
+            },
+        );
+        order.service(Chain::citations_only())
+    }
+
+    #[test]
+    fn a_baptism_presents_and_baptizes_the_candidates() {
+        // Saint John's Day, a feast: its collect.
+        let st_john = Date::new(2026, 12, 28).unwrap();
+        // As the book prints it: several, adults and infants, with the
+        // Eucharist and the preface of Baptism.
+        let s = baptism(st_john, &[], "priest");
+        assert_eq!(s.title, "Holy Baptism");
+        assert_eq!(chosen(&s, "collect"), "day");
+        assert_eq!(chosen(&s, "preface"), "baptism");
+        let text = lines(&s).join("\n");
+        let all = format!("{:?}", s.blocks);
+        assert!(text.contains("The Candidate(s) for Holy Baptism will now be presented."));
+        assert!(all.contains("Adults and Older Children"), "{all}");
+        assert!(all.contains("Infants and Younger Children"));
+        assert!(all.contains("I present Emma to receive the Sacrament of Baptism."));
+        assert!(text.contains("support these persons in their life in Christ"));
+        assert!(text.contains("Let us join with those who are committing themselves to Christ"));
+        assert!(all.contains("Deliver them, O Lord"));
+        assert!(text.contains("upon these your servants the forgiveness of sin"));
+        assert!(text.contains("Emma, I baptize you in the Name of the Father"));
+        assert!(!text.contains("If there is no celebration of the Eucharist"));
+        // The Eucharist to its end.
+        assert!(all.contains("Eternal God, heavenly Father"));
+        assert!(all.contains("Let us go forth in the name of Christ."));
+        // The Sermon after the Gospel.
+        let at = |text: &str, what: &str| text.find(what).unwrap_or_else(|| panic!("no {what}"));
+        assert!(at(&all, "The Sermon") < at(&all, "Presentation and Examination"));
+
+        // One infant, a girl, on a weekday: the collect At Baptism; the
+        // Sermon after the Peace.
+        let weekday = Date::new(2027, 1, 13).unwrap();
+        let s = baptism(
+            weekday,
+            &[
+                ("candidates", "woman"),
+                ("presented", "infants"),
+                ("sermon-at", "peace"),
+            ],
+            "priest",
+        );
+        assert_eq!(chosen(&s, "collect"), "baptism");
+        let text = lines(&s).join("\n");
+        let all = format!("{:?}", s.blocks);
+        assert!(text.contains("Almighty God, by our baptism into the death and resurrection"));
+        assert!(text.contains("The Candidate for Holy Baptism will now be presented."));
+        assert!(!all.contains("Adults and Older Children"));
+        assert!(!all.contains("Do you desire to be baptized?"));
+        assert!(text.contains("Will you be responsible for seeing that the child you present"));
+        assert!(text.contains("support this person in her life in Christ"));
+        assert!(text.contains("Let us join with her who is committing herself to Christ"));
+        assert!(text.contains("pray for this person who is to receive the Sacrament"));
+        assert!(all.contains("Open her heart to your grace and truth."));
+        assert!(all.contains("Bring her to the fullness of your peace and glory."));
+        assert!(
+            text.contains("upon this your servant the forgiveness of sin, and have raised her")
+        );
+        assert!(text.contains("Emma, you are sealed by the Holy Spirit in Baptism"));
+        assert!(at(&all, "The Sermon") > at(&all, "We receive you into the household of God"));
+
+        // The day of Pentecost, a Principal Feast: its own preface.
+        let s = baptism(Date::new(2027, 5, 16).unwrap(), &[], "priest");
+        assert_eq!(chosen(&s, "preface"), "pentecost");
+
+        // A deacon: no prayer over the candidates, no sealing, no Eucharist,
+        // but the ending without it, its Lord's Prayer once.
+        let s = baptism(weekday, &[("eucharist", "with")], "deacon");
+        assert!(s.choices.iter().all(|c| c.name != "eucharist"));
+        let text = lines(&s).join("\n");
+        assert!(text.contains("Emma, I baptize you"));
+        assert!(
+            !text.contains("Heavenly Father, we thank you that by water"),
+            "{text}"
+        );
+        assert!(!text.contains("you are sealed"));
+        assert!(text.contains("If there is no celebration of the Eucharist"));
+        assert!(!text.contains("The Holy Communion"));
+        assert_eq!(
+            format!("{:?}", s.blocks)
+                .matches("Our Father, who art in heaven")
+                .count(),
+            1
+        );
     }
 
     #[test]

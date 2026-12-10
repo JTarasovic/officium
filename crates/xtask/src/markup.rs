@@ -109,13 +109,16 @@ pub fn html(src: &str) -> Vec<Line> {
         s.replace_range(i..j, "<p class=\"rubric\"");
     }
     s = wrap_between(&s, "<p class=\"rubric\">", "</p>", "<p><em>", "</em></p>");
-    s = wrap_between(
-        &s,
-        "<td class=\"vrpeople\">",
-        "</td>",
-        "<td><em>",
-        "</em></td>",
-    );
+    // Holy Baptism's speakers are in classes of their own.
+    for class in ["vrpeople", "rubric", "padrubric", "qanda", "padqanda"] {
+        s = wrap_between(
+            &s,
+            &format!("<td class=\"{class}\">"),
+            "</td>",
+            "<td><em>",
+            "</em></td>",
+        );
+    }
     s = wrap_between(&s, "<span class=\"pslatin\">", "</span>", "<em>", "</em>");
     // A line break followed by a deep indent is the printed column's wrap.
     let mut t = String::new();
@@ -261,9 +264,14 @@ fn lines(s: &str, page: Option<u32>) -> Vec<Line> {
         if italic {
             text.push(ROMAN);
         }
-        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        // A space just inside the italics ("I present<em> N.</em>") is
+        // moved out of them, not lost.
         let text = text
             .replace(&format!("{ITALIC}{ROMAN}"), "")
+            .replace(ITALIC, &format!(" {ITALIC}"))
+            .replace(ROMAN, &format!("{ROMAN} "));
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let text = text
             .replace(&format!("{ITALIC} "), &ITALIC.to_string())
             .replace(&format!(" {ROMAN}"), &ROMAN.to_string())
             .replace(&format!("{INDENT} "), &INDENT.to_string());
