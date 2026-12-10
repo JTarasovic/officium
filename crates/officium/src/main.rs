@@ -242,6 +242,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui.set_usual_lessons(a.lessons);
         ui.set_has_settings(a.settings.is_some());
         ui.set_has_folder(a.folder().is_some());
+        ui.set_starting(strings(parish::starting()));
         ui.set_has_key(a.key.is_some());
         ui.set_key_status(key_status(None, a.key.is_some()).into());
     }
@@ -285,6 +286,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     ui.on_service_changed(move |i| {
         let Some(ui) = weak.upgrade() else { return };
         choose_service(&ui, &mut a.borrow_mut(), i.max(0) as usize);
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_new_service(move |index| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut a = a.borrow_mut();
+        let Some(folder) = a.folder() else { return };
+        match parish::start(&folder, index as usize) {
+            Ok(path) => {
+                relist(&ui, &mut a);
+                if let Some(i) = a.parish.iter().position(|l| l.path == path) {
+                    choose_service(&ui, &mut a, Kind::ALL.len() + i);
+                }
+            }
+            Err(e) => ui.set_service_error(e.into()),
+        }
     });
     let (weak, a) = (ui.as_weak(), app.clone());
     ui.on_add_service(move || {

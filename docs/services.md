@@ -256,7 +256,7 @@ A service a parish writes is used like one of officium's: built for a day, with 
 | macOS | `~/Library/Application Support/officium/services` |
 | Linux | `~/.config/officium/services` (or under `$XDG_CONFIG_HOME`) |
 
-Under the list of services, **Add…** copies a template into the folder and chooses it, **Open folder** opens the folder to edit or remove one, and **Reload** reads them all again after an edit. The window lists each by its `title`, after officium's own. A template is read afresh each time it's chosen.
+Under the list of services, **New…** writes a template to start from into the folder (below) and chooses it, **Add…** copies one of yours there and chooses it, **Open folder** opens the folder to edit or remove one, and **Reload** reads them all again after an edit. The window lists each by its `title`, after officium's own. A template is read afresh each time it's chosen.
 
 **A mistake** in a template is reported with the file, line and column, as ``carols.kdl, line 12, column 1: no such tag `lenten` (docs/services.md)``. The window lists that template as needing fixing and stays on the service before; fix it and choose Reload.
 
@@ -268,4 +268,6 @@ office evening
 source "The bidding prayer is the parish's own, used by permission."
 ```
 
-A good start is one of officium's own services, from [`crates/officium-core/services/`](../crates/officium-core/services/), saved under a new name and changed. Only officium's shared parts can be included, not a file of the parish's.
+**A template to start from.** Where the book gives the order of a service but not its words, **New…** has it as a template: An Order for Burial (pp. 506–507), its directions printed as rubrics, with places for the readings, the hymns and the homily, the Creed and the Lord's Prayer, and the Holy Communion before the commendation if there is one. Write the parish's words after each direction, and take out the directions you'd rather not print. The template is [`crates/officium-core/services/starting/`](../crates/officium-core/services/starting/).
+
+Another good start is one of officium's own services, from [`crates/officium-core/services/`](../crates/officium-core/services/), saved under a new name and changed. Only officium's shared parts can be included, not a file of the parish's.

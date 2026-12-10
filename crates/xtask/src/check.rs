@@ -25,8 +25,9 @@ struct Corpus {
     /// Whether what's in italics counts: not among the collects, where it's
     /// directions and the proper prefaces.
     italics: bool,
-    /// Whether the witnesses number the texts, on lines of their own, as
-    /// ours don't: the collects at the Prayers of the People.
+    /// Whether the witnesses number the texts, as ours don't: on lines of
+    /// their own, the collects at the Prayers of the People; before them, An
+    /// Order for Burial's directions ("1. The body is received").
     numbered: bool,
     wikisource: std::ops::RangeInclusive<u32>,
     bcponline: &'static [&'static str],
@@ -632,7 +633,9 @@ fn burial_2() -> Corpus {
         .collect();
     Corpus {
         name: "burial, rite two",
-        ours: in_order(&texts, &[]),
+        // The Consecration of a Grave, said before the Committal, which
+        // the book prints after it.
+        ours: in_order(&texts, &["The Consecration of a Grave:"]),
         breaks: false,
         speakers: true,
         italics: true,
@@ -643,10 +646,79 @@ fn burial_2() -> Corpus {
         spans: [
             ("All stand while one or more", "The Liturgy of the Word"),
             ("The Gospel", "Glory to you, Lord Christ"),
-            ("At the end of the Gospel", "well-pleasing in his sight"),
+            (
+                "At the end of the Gospel",
+                "may come to your heavenly kingdom",
+            ),
         ]
         .map(|(a, b)| (a.to_owned(), b.to_owned()))
         .to_vec(),
+    }
+}
+
+/// The Additional Prayers of the Burial of the Dead, Rite Two
+/// (`services/parts/`).
+fn burial_prayers_2() -> Corpus {
+    let texts =
+        officium_core::service::Template::part_texts("burial-prayers-2").expect("the part parses");
+    Corpus {
+        name: "burial, rite two: additional prayers",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: false,
+        italics: true,
+        numbered: false,
+        wikisource: 503..=505,
+        bcponline: &["PastoralOffices/BurialII.html"],
+        spans: vec![(
+            "Almighty God, with whom still live".into(),
+            "the consolation of your".into(),
+        )],
+    }
+}
+
+/// An Order for Burial (`services/starting/`): its directions, which the
+/// book numbers. The Creed, the Lord's Prayer and the Peace are the Burial
+/// of the Dead's, checked with it; the direction for the Communion, which
+/// comes before the commendation, the book prints last.
+fn order_for_burial() -> Corpus {
+    let (_, src) = officium_core::parish::STARTING
+        .iter()
+        .find(|(name, _)| *name == "order-for-burial")
+        .expect("the template is there");
+    let t = officium_core::service::Template::parse(src).expect("the template parses");
+    let peace = [
+        "The Peace",
+        "All stand. The Celebrant says to the people",
+        "The peace of the Lord be always with you.",
+        "And also with you.",
+        "Then the Ministers and People may greet one another in the name of the Lord.",
+    ];
+    let texts: Vec<_> = t
+        .texts_and_rubrics()
+        .into_iter()
+        .skip(1)
+        .filter(|(at, text)| !(at == "The Peace" && peace.contains(&text.as_str())))
+        .filter(|(at, _)| {
+            !at.starts_with("The Apostles’ Creed:") && !at.starts_with("The Lord’s Prayer:")
+        })
+        // The heading, and the people's response to the Gospel, are Rite
+        // Two's.
+        .filter(|(_, text)| text != "The Commendation" && text != "Glory to you, Lord Christ.")
+        .collect();
+    Corpus {
+        name: "an order for burial",
+        ours: in_order(&texts, &["The Peace"]),
+        breaks: false,
+        speakers: false,
+        italics: true,
+        numbered: true,
+        wikisource: 506..=506,
+        bcponline: &["PastoralOffices/burialorder.html"],
+        spans: vec![(
+            "The body is received".into(),
+            "eucharistic prayers may be used".into(),
+        )],
     }
 }
 
@@ -756,6 +828,19 @@ fn numbering(l: &Line) -> bool {
     let t = l.text.replace([ITALIC, ROMAN], "");
     let t = t.trim();
     !t.is_empty() && t.chars().all(|c| c.is_ascii_digit())
+}
+
+/// The line without the number before its words: "1. The body".
+fn unnumbered(mut l: Line) -> Line {
+    let t = l.text.trim_start();
+    let digits = t.chars().take_while(char::is_ascii_digit).count();
+    if digits > 0
+        && let Some(rest) = t[digits..].strip_prefix('.')
+        && rest.starts_with(char::is_whitespace)
+    {
+        l.text = rest.trim_start().to_owned();
+    }
+    l
 }
 
 /// The lines without the names of who says them: a line of its own
@@ -940,7 +1025,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 21] {
+fn corpora() -> [Corpus; 23] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -961,6 +1046,8 @@ fn corpora() -> [Corpus; 21] {
         prayers_of_the_people(),
         burial_1(),
         burial_2(),
+        burial_prayers_2(),
+        order_for_burial(),
         marriage(),
         baptism(),
     ]
@@ -969,11 +1056,11 @@ fn corpora() -> [Corpus; 21] {
 /// The witnesses' pages for texts still to be written: the directions
 /// around Holy Baptism and Marriage, their other forms (Conditional and
 /// Emergency Baptism, the Blessing of a Civil Marriage, An Order for
-/// Marriage), and An Order for Burial. They're fetched with the rest, so that each text's pull request is
-/// checked offline as the others are. A text's pages come off these lists
-/// when its corpus lists them.
-const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 5] =
-    [298..=298, 312..=314, 422..=422, 433..=438, 504..=507];
+/// Marriage). They're fetched with the rest, so that each text's pull
+/// request is checked offline as the others are. A text's pages come off
+/// these lists when its corpus lists them.
+const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 4] =
+    [298..=298, 312..=314, 422..=422, 433..=438];
 const COMING_BCPONLINE: &[&str] = &[
     "Baptism/concernbaptism.html",
     "Baptism/adddirectbaptism.html",
@@ -983,7 +1070,6 @@ const COMING_BCPONLINE: &[&str] = &[
     "PastoralOffices/adddirectmarriage.html",
     "PastoralOffices/concernburial1.html",
     "PastoralOffices/concernburial2.html",
-    "PastoralOffices/burialorder.html",
 ];
 
 /// Fetches every witness page the check reads, and those of the texts to
@@ -1078,6 +1164,7 @@ pub fn run(only: Option<&str>) -> Result<(), String> {
             let mut lines: Vec<Line> = lines
                 .into_iter()
                 .filter(|l| !furniture(l) && !(c.numbered && numbering(l)))
+                .map(|l| if c.numbered { unnumbered(l) } else { l })
                 .collect();
             if c.speakers {
                 lines = without_speakers(lines);

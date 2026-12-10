@@ -1,8 +1,9 @@
-// The Burial of the Dead: Rite Two, BCP 1979 pp. 491–503: to the Committal
-// and its dismissals. Not here: the Consecration of a Grave and the
-// Additional Prayers (pp. 503–505), and An Order for Burial (pp. 506–507), an
-// outline rather than a text. The text is checked against the printed book
-// with the Prayer Book's others (`cargo xtask check`,
+// The Burial of the Dead: Rite Two, BCP 1979 pp. 491–505: to the Committal
+// and its dismissals, with the Consecration of a Grave before it, and the
+// Additional Prayers (parts/burial-prayers-2.kdl). An Order for Burial (pp.
+// 506–507), an outline rather than a text, is a template to start from
+// (starting/order-for-burial.kdl). The text is checked against the printed
+// book with the Prayer Book's others (`cargo xtask check`,
 // crates/officium-core/data/bcp/README.md). The format: docs/services.md.
 
 title "The Burial of the Dead: Rite Two"
@@ -323,6 +324,8 @@ choose concluding label="The concluding prayer" {
     option father label="Father of all" {
         text "Father of all, we pray to you for {deceased}, and for all those whom we love but see no longer. Grant to them eternal rest. Let light perpetual shine upon them. May {deceased: his|her} soul and the souls of all the departed, through the mercy of God, rest in peace. Amen."
     }
+    // "Or some other prayer": the Additional Prayers (pp. 503–505).
+    include "burial-prayers-2"
 }
 
 // "At the Eucharist. The service continues with the Peace and the
@@ -425,6 +428,18 @@ choose borne label="As the body is borne from the church" when="ending=commendat
 // chosen.
 choose committal label="The Committal" {
     option printed label="Printed" when="ending=committal" {
+        // "The Priest may use the following prayer, either before the
+        // service of Committal or at some other convenient time": before it.
+        // The book prints it after the Committal (p. 503), and "is (is to
+        // be) buried": before it, the body is yet to be.
+        choose consecration label="The Consecration of a Grave" when="officiant=priest" {
+            option omitted label="Not used"
+            option used label="Before the Committal" {
+                heading "The Consecration of a Grave"
+                rubric "If the grave is in a place that has not previously been set apart for Christian burial, the Priest may use the following prayer, either before the service of Committal or at some other convenient time"
+                text "O God, whose blessed Son was laid in a sepulcher in the garden: Bless, we pray, this grave, and grant that {deceased: he|she} whose body is to be buried here may dwell with Christ in paradise, and may come to your heavenly kingdom; through your Son Jesus Christ our Lord. Amen."
+            }
+        }
         heading "The Committal"
         // "The following anthem or one of those on pages 491–492".
         choose committal-anthem label="At the Committal" {
@@ -508,6 +523,11 @@ choose committal label="The Committal" {
             }
         }
         rubric "Other prayers may be added."
+        // The Additional Prayers (pp. 503–505).
+        choose committal-prayers label="Other prayers at the Committal" {
+            option none label="None"
+            include "burial-prayers-2"
+        }
         rubric "Then may be said"
         versicles {
             celebrant "Rest eternal grant to {deceased: him|her}, O Lord;"

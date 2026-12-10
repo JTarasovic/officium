@@ -845,6 +845,10 @@ pub mod services {
             include_str!("../../services/parts/after-communion-2.kdl"),
         ),
         (
+            "burial-prayers-2",
+            include_str!("../../services/parts/burial-prayers-2.kdl"),
+        ),
+        (
             "decalogue-1",
             include_str!("../../services/parts/decalogue-1.kdl"),
         ),

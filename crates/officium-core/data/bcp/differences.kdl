@@ -593,8 +593,8 @@ difference "bcponline" "The concluding prayer: Lord Jesus Christ, we commend to 
 difference "bcponline" "The concluding prayer: Father of all" ours="" theirs="When there is no Communion, the service continues with the Commendation, or with the Committal. At the Eucharist The service continues with the Peace and the Offertory Preface of the Commemoration of the Dead" why="Rubrics of what follows with or without a Communion: the service prints what's chosen, the Eucharist's preface and its Holy Communion (parts/holy-communion-2.kdl)"
 difference "bcponline" "The Peace" ours="" theirs="If the body is not present, the service continues with the [ blessing and ] dismissal. Unless the Committal follows immediately in the church, the following Commendation is used." why="Rubrics of how the service ends: the service prints what's chosen"
 difference "bcponline" "As the body is borne from the church: Christ is risen from the dead" ours="" theirs="." why="p. 500 prints the rubric without a stop"
-difference "bcponline" "As the body is borne from the church: Christ is risen from the dead" ours="" theirs="or one of these Canticles," why="Between the book's alternatives, of which the service prints the one chosen"
-difference "bcponline" "The Committal: Printed" ours="" theirs="Song of Zechariah, Benedictus The Song of Simeon, Nunc dimittis Christ our Passover, Pascha nostrum The" why="Between the book's alternatives, of which the service prints the one chosen: the canticle chosen is printed"
+difference "bcponline" "As the body is borne from the church: Christ is risen from the dead" ours="" theirs="or one of these Canticles, The Song of Zechariah, Benedictus" why="Between the book's alternatives, of which the service prints the one chosen"
+difference "bcponline" "The Committal: Printed" ours="" theirs="Song of Simeon, Nunc dimittis Christ our Passover, Pascha nostrum The" why="Between the book's alternatives, of which the service prints the one chosen: the canticle chosen is printed"
 difference "bcponline" "The Committal: Printed" ours="" theirs="The following anthem or one of those on pages 491-492 is sung or" why="A rubric pointing to pp. 491–492: the anthem chosen is printed"
 difference "bcponline" "The Committal: Printed" ours="" theirs="*" why="The footnote's mark: the place chosen is printed"
 difference "bcponline" "The Committal: Printed" ours="" theirs="Or the deep, or the elements, or its resting place." why="The footnote: the place chosen is printed, `{resting-place: …}`"
@@ -602,6 +602,15 @@ difference "bcponline" "The Committal: Printed" ours="." theirs="" why="The peri
 difference "bcponline" "The dismissal: Alleluia. Christ is risen." ours="" theirs="or with the following" why="Between the book's alternatives, of which the service prints the one chosen"
 difference "bcponline" "The dismissal: The God of peace" ours="everlasting" theirs="eternal" why="p. 503 prints \"the blood of the everlasting covenant\""
 
+difference "wikisource" "The Consecration of a Grave: Before the Committal" ours="" theirs="(is" why="\"Is (is to be) buried\": the prayer is said before the Committal, where the body is yet to be buried"
+difference "wikisource" "The Consecration of a Grave: Before the Committal" ours="" theirs=")" why="\"Is (is to be) buried\": the prayer is said before the Committal, where the body is yet to be buried"
+difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="" theirs="(is" why="\"Is (is to be) buried\": the prayer is said before the Committal, where the body is yet to be buried"
+difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="" theirs=")" why="\"Is (is to be) buried\": the prayer is said before the Committal, where the body is yet to be buried"
+difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="convenient" theirs="" why="p. 503 prints \"at some other convenient time\""
+difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="" theirs="." why="p. 503 prints no stop after \"convenient time\""
+// The Additional Prayers of Rite Two (pp. 503–505).
+difference "wikisource" "burial-prayers-2: Almighty God, with whom still live the spirits of those who die" ours="," theirs=";" why="p. 503 prints \"everlasting glory, through Jesus Christ\""
+difference "bcponline" "burial-prayers-2: Almighty God, with whom still live the spirits of those who die" ours="," theirs=";" why="p. 503 prints \"everlasting glory, through Jesus Christ\""
 // The Burial of the Dead: Rite One (pp. 469–487), its rubrics with it.
 
 difference "wikisource" "The Burial of the Dead: Rite One" ours="" theirs="At the Burial of an Adult" why="A heading of the book's alternatives: the choice's label"
