@@ -1,0 +1,533 @@
+// The Burial of the Dead: Rite Two, BCP 1979 pp. 491–503: to the Committal
+// and its dismissals. Not here: the Consecration of a Grave and the
+// Additional Prayers (pp. 503–505), and An Order for Burial (pp. 506–507), an
+// outline rather than a text. The text is checked against the printed book
+// with the Prayer Book's others (`cargo xtask check`,
+// crates/officium-core/data/bcp/README.md). The format: docs/services.md.
+
+title "The Burial of the Dead: Rite Two"
+
+// The book prints a man's forms, and "brother (sister)".
+person deceased label="The one who died" forms="man woman"
+
+// "A priest normally presides at the service ... When the services of a
+// priest cannot be obtained, a deacon or lay reader may preside" (p. 490):
+// without the Communion.
+choose eucharist label="The Holy Eucharist" when="officiant=priest" {
+    option without label="Without the Eucharist"
+    option with label="With the Holy Eucharist"
+}
+
+rubric "All stand while one or more of the following anthems are sung or said. A hymn, psalm, or some other suitable anthem may be sung instead."
+choose anthems label="The anthems" {
+    option resurrection label="I am Resurrection and I am Life" {
+        text """
+            I am Resurrection and I am Life, says the Lord.
+            Whoever has faith in me shall have life,
+            even though he die.
+            And everyone who has life,
+            and has committed himself to me in faith,
+            shall not die for ever.
+            """
+        text """
+            As for me, I know that my Redeemer lives
+            and that at the last he will stand upon the earth.
+            After my awaking, he will raise me up;
+            and in my body I shall see God.
+            I myself shall see, and my eyes behold him
+            who is my friend and not a stranger.
+            """
+        text """
+            For none of us has life in himself,
+            and none becomes his own master when he dies.
+            For if we have life, we are alive in the Lord,
+            and if we die, we die in the Lord.
+            So, then, whether we live or die,
+            we are the Lord’s possession.
+            """
+        text """
+            Happy from now on
+            are those who die in the Lord!
+            So it is, says the Spirit,
+            for they rest from their labors.
+            """
+    }
+    option midst label="In the midst of life we are in death" {
+        text """
+            In the midst of life we are in death;
+            from whom can we seek help?
+            From you alone, O Lord,
+            who by our sins are justly angered.
+            """
+        people """
+            Holy God, Holy and Mighty,
+            Holy and merciful Savior,
+            deliver us not into the bitterness of eternal death.
+            """
+        text """
+            Lord, you know the secrets of our hearts;
+            shut not your ears to our prayers,
+            but spare us, O Lord.
+            """
+        people """
+            Holy God, Holy and Mighty,
+            Holy and merciful Savior,
+            deliver us not into the bitterness of eternal death.
+            """
+        text """
+            O worthy and eternal Judge,
+            do not let the pains of death
+            turn us away from you at our last hour.
+            """
+        people """
+            Holy God, Holy and Mighty,
+            Holy and merciful Savior,
+            deliver us not into the bitterness of eternal death.
+            """
+    }
+    option hymn label="A hymn, psalm, or some other suitable anthem" {
+        hymn entrance label="A hymn, psalm, or anthem is sung"
+    }
+}
+
+rubric "When all are in place, the Celebrant may address the congregation, acknowledging briefly the purpose of their gathering, and bidding their prayers for the deceased and the bereaved."
+rubric "The Celebrant then says"
+versicles {
+    celebrant "The Lord be with you."
+    people "And also with you."
+    celebrant "Let us pray."
+}
+rubric "Silence may be kept; after which the Celebrant says one of the following Collects"
+choose collect label="The Collect" {
+    option resurrection label="At the Burial of an Adult: O God, who by the glorious resurrection" {
+        text "O God, who by the glorious resurrection of your Son Jesus Christ destroyed death, and brought life and immortality to light: Grant that your servant {deceased}, being raised with him, may know the strength of his presence, and rejoice in his eternal glory; who with you and the Holy Spirit lives and reigns, one God, for ever and ever. Amen."
+    }
+    option mercies label="At the Burial of an Adult: O God, whose mercies cannot be numbered" {
+        text "O God, whose mercies cannot be numbered: Accept our prayers on behalf of your servant {deceased}, and grant {deceased: him|her} an entrance into the land of light and joy, in the fellowship of your saints; through Jesus Christ our Lord, who lives and reigns with you and the Holy Spirit, one God, now and for ever. Amen."
+    }
+    option grace label="At the Burial of an Adult: O God of grace and glory" {
+        text "O God of grace and glory, we remember before you this day our {deceased: brother|sister = brother (sister)} {deceased}. We thank you for giving {deceased: him|her} to us, {deceased: his|her} family and friends, to know and to love as a companion on our earthly pilgrimage. In your boundless compassion, console us who mourn. Give us faith to see in death the gate of eternal life, so that in quiet confidence we may continue our course on earth, until, by your call, we are reunited with those who have gone before; through Jesus Christ our Lord. Amen."
+    }
+    option child label="At the Burial of a Child" {
+        text "O God, whose beloved Son took children into his arms and blessed them: Give us grace to entrust {deceased}, to your never-failing care and love, and bring us all to your heavenly kingdom; through Jesus Christ our Lord, who lives and reigns with you and the Holy Spirit, one God, now and for ever. Amen."
+        choose mourners-prayer label="For those who mourn" {
+            option added label="Added" {
+                rubric "The Celebrant may add the following prayer"
+                // The book prints "NN." and the forms for more than one.
+                person mourners label="Those who mourn" forms="several man woman"
+                text "Most merciful God, whose wisdom is beyond our understanding, deal graciously with {mourners NN.} in {mourners: their|his|her} grief. Surround {mourners: them|him|her} with your love, that {mourners: they|he|she} may not be overwhelmed by {mourners: their|his|her} loss, but have confidence in your goodness, and strength to meet the days to come; through Jesus Christ our Lord. Amen."
+            }
+            option omitted label="Not added"
+        }
+    }
+}
+
+rubric "The people sit."
+rubric "One or more of the following passages from Holy Scripture is read. If there is to be a Communion, a passage from the Gospel always concludes the Readings."
+heading "The Liturgy of the Word"
+
+// "At the burial of a child, the passages from Lamentations, 1 John, and
+// John 6, together with Psalm 23, are recommended" (p. 490).
+choose old-testament label="From the Old Testament" {
+    option isaiah-25 label="Isaiah 25:6–9: He will swallow up death for ever"
+    option isaiah-61 label="Isaiah 61:1–3: To comfort those who mourn"
+    option lamentations label="Lamentations 3:22–26, 31–33: The Lord is good to those who wait for him" when="collect=child"
+    option wisdom label="Wisdom 3:1–5, 9: The souls of the righteous are in the hands of God"
+    option job label="Job 19:21–27a: I know that my Redeemer lives"
+    option none label="None"
+}
+reading first cite="{old-testament: Isaiah 25:6-9|Isaiah 61:1-3|Lamentations 3:22-26, 31-33|Wisdom 3:1-5, 9|Job 19:21-27|}"
+
+// "A suitable psalm, hymn, or canticle may follow."
+choose psalm-1 label="After the Old Testament" {
+    option none label="Nothing"
+    option psalm-42 label="Psalm 42:1–7" {
+        psalm "42:1-7"
+    }
+    option psalm-46 label="Psalm 46" {
+        psalm 46
+    }
+    option psalm-90 label="Psalm 90:1–12" {
+        psalm "90:1-12"
+    }
+    option psalm-121 label="Psalm 121" {
+        psalm 121
+    }
+    option psalm-130 label="Psalm 130" {
+        psalm 130
+    }
+    option psalm-139 label="Psalm 139:1–11" {
+        psalm "139:1-11"
+    }
+    option typed label="A psalm typed below" {
+        reading psalm
+    }
+    option hymn label="A hymn or canticle" {
+        hymn psalm-1 label="A hymn or canticle is sung"
+    }
+}
+
+choose new-testament label="From the New Testament" {
+    option romans label="Romans 8:14–19, 34–35, 37–39: The glory that shall be revealed"
+    option corinthians-15 label="1 Corinthians 15:20–26, 35–38, 42–44, 53–58: The imperishable body"
+    option corinthians-4 label="2 Corinthians 4:16—5:9: Things that are unseen are eternal"
+    option john-3 label="1 John 3:1–2: We shall be like him" when="collect=child"
+    option revelation-7 label="Revelation 7:9–17: God will wipe away every tear"
+    option revelation-21 label="Revelation 21:2–7: Behold, I make all things new"
+    option none label="None"
+}
+reading second cite="{new-testament: Romans 8:14-19, 34-35, 37-39|1 Corinthians 15:20-26, 35-38, 42-44, 53-58|2 Corinthians 4:16-5:9|1 John 3:1-2|Revelation 7:9-17|Revelation 21:2-7|}"
+
+// "A suitable psalm, hymn, or canticle may follow."
+choose psalm-2 label="After the New Testament" {
+    option none label="Nothing"
+    option psalm-23 label="Psalm 23" when="collect=child" {
+        psalm 23
+    }
+    option psalm-27 label="Psalm 27" {
+        psalm 27
+    }
+    option psalm-106 label="Psalm 106:1–5" {
+        psalm "106:1-5"
+    }
+    option psalm-116 label="Psalm 116" {
+        psalm 116
+    }
+    option hymn label="A hymn or canticle" {
+        hymn psalm-2 label="A hymn or canticle is sung"
+    }
+}
+
+subheading "The Gospel"
+choose gospel label="The Gospel" {
+    option john-5 label="John 5:24–27: He who believes has everlasting life"
+    option john-6 label="John 6:37–40: All that the Father gives me will come to me" when="collect=child"
+    option john-10 label="John 10:11–16: I am the good shepherd"
+    option john-11 label="John 11:21–27: I am the resurrection and the life"
+    option john-14 label="John 14:1–6: In my Father’s house are many rooms"
+    // "If there is to be a Communion, a passage from the Gospel always
+    // concludes the Readings."
+    option none label="None" unless="eucharist=with"
+}
+rubric "Then, all standing, the Deacon or Minister appointed reads the Gospel, first saying" unless="gospel=none"
+reading gospel response="Glory to you, Lord Christ." cite="{gospel: John 5:24-27|John 6:37-40|John 10:11-16|John 11:21-27|John 14:1-6|}" {
+    rubric "At the end of the Gospel, the Reader says"
+    versicles {
+        reader "The Gospel of the Lord."
+        people "Praise to you, Lord Christ."
+    }
+}
+
+rubric "Here there may be a homily by the Celebrant, or a member of the family, or a friend."
+sermon
+
+choose creed label="The Apostles’ Creed" {
+    option said label="Said" {
+        rubric "The Apostles’ Creed may then be said, all standing. The Celebrant may introduce the Creed with these or similar words"
+        text "In the assurance of eternal life given at Baptism, let us proclaim our faith and say,"
+        rubric "Celebrant and People"
+        canticle people=#true """
+            I believe in God, the Father almighty,
+                creator of heaven and earth.
+            I believe in Jesus Christ, his only Son, our Lord.
+                He was conceived by the power of the Holy Spirit
+                and born of the Virgin Mary.
+                He suffered under Pontius Pilate,
+                was crucified, died, and was buried.
+                He descended to the dead.
+                On the third day he rose again.
+                He ascended into heaven,
+                and is seated at the right hand of the Father.
+                He will come again to judge the living and the dead.
+            I believe in the Holy Spirit,
+                the holy catholic Church,
+                the communion of saints,
+                the forgiveness of sins,
+                the resurrection of the body,
+                and the life everlasting. Amen.
+            """
+    }
+    option omitted label="Not said"
+}
+
+// "If there is not to be a Communion, the Lord's Prayer is said here, and
+// the service continues with the Prayers of the People": the Committal's
+// form, as the Eucharist's choice of it is named (parts/holy-communion-2.kdl).
+choose lords-prayer label="The Lord’s Prayer" unless="eucharist=with" {
+    option traditional label="Traditional" {
+        canticle people=#true """
+            Our Father, who art in heaven,
+                hallowed be thy Name,
+                thy kingdom come,
+                thy will be done,
+                on earth as it is in heaven.
+            Give us this day our daily bread.
+            And forgive us our trespasses,
+                as we forgive those
+                who trespass against us.
+            And lead us not into temptation,
+                but deliver us from evil.
+            For thine is the kingdom,
+                and the power, and the glory,
+                for ever and ever. Amen.
+            """
+    }
+    option contemporary label="Contemporary" {
+        canticle people=#true """
+            Our Father in heaven,
+                hallowed be your Name,
+                your kingdom come,
+                your will be done,
+                on earth as in heaven.
+            Give us today our daily bread.
+            Forgive us our sins
+                as we forgive those
+                who sin against us.
+            Save us from the time of trial,
+                and deliver us from evil.
+            For the kingdom, the power,
+                and the glory are yours,
+                now and for ever. Amen.
+            """
+    }
+}
+
+// The book's form, "or else the form on page 465 or 480"; without a
+// Communion, "one or more suitable prayers" may be said instead.
+text "For our {deceased: brother|sister = brother (sister)} {deceased}, let us pray to our Lord Jesus Christ who said, “I am Resurrection and I am Life.”"
+text "Lord, you consoled Martha and Mary in their distress; draw near to us who mourn for {deceased}, and dry the tears of those who weep."
+people "Hear us, Lord."
+text "You wept at the grave of Lazarus, your friend; comfort us in our sorrow."
+people "Hear us, Lord."
+text "You raised the dead to life; give to our {deceased: brother|sister = brother (sister)} eternal life."
+people "Hear us, Lord."
+text "You promised paradise to the thief who repented; bring our {deceased: brother|sister = brother (sister)} to the joys of heaven."
+people "Hear us, Lord."
+// Marked in the margin: for one baptized and a communicant.
+choose baptized label="Our brother (sister) was washed in Baptism" {
+    option said label="Said" {
+        text "Our {deceased: brother|sister = brother (sister)} was washed in Baptism and anointed with the Holy Spirit; give {deceased: him|her} fellowship with all your saints."
+        people "Hear us, Lord."
+        text "{deceased: He|She} was nourished with your Body and Blood; grant {deceased: him|her} a place at the table in your heavenly kingdom."
+        people "Hear us, Lord."
+    }
+    option omitted label="Not said"
+}
+text "Comfort us in our sorrows at the death of our {deceased: brother|sister = brother (sister)}; let our faith be our consolation, and eternal life our hope."
+rubric "Silence may be kept."
+rubric "The Celebrant concludes with one of the following or some other prayer"
+choose concluding label="The concluding prayer" {
+    option reborn label="Lord Jesus Christ, we commend to you" {
+        text "Lord Jesus Christ, we commend to you our {deceased: brother|sister = brother (sister)} {deceased}, who was reborn by water and the Spirit in Holy Baptism. Grant that {deceased: his|her} death may recall to us your victory over death, and be an occasion for us to renew our trust in your Father’s love. Give us, we pray, the faith to follow where you have led the way; and where you live and reign with the Father and the Holy Spirit, to the ages of ages. Amen."
+    }
+    option father label="Father of all" {
+        text "Father of all, we pray to you for {deceased}, and for all those whom we love but see no longer. Grant to them eternal rest. Let light perpetual shine upon them. May {deceased: his|her} soul and the souls of all the departed, through the mercy of God, rest in peace. Amen."
+    }
+}
+
+// "At the Eucharist. The service continues with the Peace and the
+// Offertory": the Eucharist's (pp. 360–366), checked with it.
+subheading "The Peace" when="eucharist=with"
+rubric "All stand. The Celebrant says to the people" when="eucharist=with"
+versicles when="eucharist=with" {
+    celebrant "The peace of the Lord be always with you."
+    people "And also with you."
+}
+rubric "Then the Ministers and People may greet one another in the name of the Lord." when="eucharist=with"
+include "holy-communion-2" when="eucharist=with" preface=dead
+rubric "In place of the usual postcommunion prayer, the following is said" when="eucharist=with"
+text "Almighty God, we thank you that in your great love you have fed us with the spiritual food and drink of the Body and Blood of your Son Jesus Christ, and have given us a foretaste of your heavenly banquet. Grant that this Sacrament may be to us a comfort in affliction, and a pledge of our inheritance in that kingdom where there is no death, neither sorrow nor crying, but the fullness of joy with all your saints; through Jesus Christ our Savior. Amen." when="eucharist=with"
+
+// "If the body is not present, the service continues with the [blessing
+// and] dismissal. Unless the Committal follows immediately in the church,
+// the following Commendation is used."
+choose ending label="The service ends with" {
+    option commendation label="The Commendation" {
+        heading "The Commendation"
+        rubric "The Celebrant and other ministers take their places at the body."
+        rubric "This anthem, or some other suitable anthem, or a hymn, may be sung or said"
+        choose commendation-anthem label="At the Commendation" {
+            option give-rest label="Give rest, O Christ, to your servant with your saints" {
+                text "Give rest, O Christ, to your {deceased: servant|servant = servant(s)} with your saints,"
+                people """
+                    where sorrow and pain are no more,
+                    neither sighing, but life everlasting.
+                    """
+                text "You only are immortal, the creator and maker of mankind; and we are mortal, formed of the earth, and to earth shall we return. For so did you ordain when you created me, saying, “You are dust, and to dust you shall return.” All of us go down to the dust; yet even at the grave we make our song: Alleluia, alleluia, alleluia."
+                people """
+                    Give rest, O Christ, to your {deceased: servant|servant = servant(s)} with your saints,
+                    where sorrow and pain are no more,
+                    neither sighing, but life everlasting.
+                    """
+            }
+            option hymn label="Some other suitable anthem, or a hymn" {
+                hymn commendation label="An anthem or hymn is sung"
+            }
+        }
+        rubric "The Celebrant, facing the body, says"
+        text "Into your hands, O merciful Savior, we commend your servant {deceased}. Acknowledge, we humbly beseech you, a sheep of your own fold, a lamb of your own flock, a sinner of your own redeeming. Receive {deceased: him|her} into the arms of your mercy, into the blessed rest of everlasting peace, and into the glorious company of the saints in light. Amen."
+    }
+    option committal label="The Committal, in the church"
+    option dismissal label="The dismissal: the body is not present"
+}
+
+rubric "The Celebrant, or the Bishop if present, may then bless the people, and a Deacon or other Minister may dismiss them, saying" unless="ending=committal"
+versicles unless="ending=committal" {
+    deacon "Let us go forth in the name of Christ."
+    people "Thanks be to God."
+}
+choose borne label="As the body is borne from the church" when="ending=commendation" {
+    option anthems label="Christ is risen from the dead" {
+        rubric "As the body is borne from the church, a hymn, or one or more of these anthems may be sung or said"
+        text "Christ is risen from the dead, trampling down death by death, and giving life to those in the tomb."
+        text "The Sun of Righteousness is gloriously risen, giving light to those who sat in darkness and in the shadow of death."
+        text "The Lord will guide our feet into the way of peace, having taken away the sin of the world."
+        text "Christ will open the kingdom of heaven to all who believe in his Name, saying, Come, O blessed of my Father; inherit the kingdom prepared for you."
+        text "Into paradise may the angels lead you. At your coming may the martyrs receive you, and bring you into the holy city Jerusalem."
+    }
+    option benedictus label="The Song of Zechariah, Benedictus" {
+        canticle 16
+    }
+    option nunc-dimittis label="The Song of Simeon, Nunc dimittis" {
+        canticle 17
+    }
+    // As in Morning Prayer (p. 83).
+    option pascha-nostrum label="Christ our Passover, Pascha nostrum" {
+        canticle "Christ our Passover" latin="Pascha nostrum" cite="1 Corinthians 5:7-8; Romans 6:9-11; 1 Corinthians 15:20-22" """
+            Alleluia.
+            Christ our Passover has been sacrificed for us; *
+                therefore let us keep the feast,
+            Not with the old leaven, the leaven of malice and evil, *
+                but with the unleavened bread of sincerity and truth. Alleluia.
+
+            Christ being raised from the dead will never die again; *
+                death no longer has dominion over him.
+            The death that he died, he died to sin, once for all; *
+                but the life he lives, he lives to God.
+            So also consider yourselves dead to sin, *
+                and alive to God in Jesus Christ our Lord. Alleluia.
+
+            Christ has been raised from the dead, *
+                the first fruits of those who have fallen asleep.
+            For since by a man came death, *
+                by a man has come also the resurrection of the dead.
+            For as in Adam all die, *
+                so also in Christ shall all be made alive. Alleluia.
+            """
+    }
+    option hymn label="A hymn" {
+        hymn recessional label="A hymn is sung"
+    }
+}
+
+// "If necessary, or if desired, all or part of the service of Committal may
+// be said in the church" (p. 490); else at the grave, printed here too if
+// chosen.
+choose committal label="The Committal" {
+    option printed label="Printed" when="ending=committal" {
+        heading "The Committal"
+        // "The following anthem or one of those on pages 491–492".
+        choose committal-anthem label="At the Committal" {
+            option everyone label="Everyone the Father gives to me" {
+                text """
+                    Everyone the Father gives to me will come to me;
+                    I will never turn away anyone who believes in me.
+                    """
+                text """
+                    He who raised Jesus Christ from the dead
+                    will also give new life to our mortal bodies
+                    through his indwelling Spirit.
+                    """
+                text """
+                    My heart, therefore, is glad, and my spirit rejoices;
+                    my body also shall rest in hope.
+                    """
+                text """
+                    You will show me the path of life;
+                    in your presence there is fullness of joy,
+                    and in your right hand are pleasures for evermore.
+                    """
+            }
+            option again label="The anthems at the beginning of the service" {
+                choose anthems
+            }
+        }
+        // "Or the deep, or the elements, or its resting place."
+        choose resting-place label="The body is committed to" {
+            option ground label="The ground"
+            option deep label="The deep"
+            option elements label="The elements"
+            option place label="Its resting place"
+        }
+        rubric "Then, while earth is cast upon the coffin, the Celebrant says these words"
+        text "In sure and certain hope of the resurrection to eternal life through our Lord Jesus Christ, we commend to Almighty God our {deceased: brother|sister} {deceased}, and we commit {deceased: his|her} body to {resting-place: the ground|the deep|the elements|its resting place}; earth to earth, ashes to ashes, dust to dust. The Lord bless {deceased: him|her} and keep {deceased: him|her}, the Lord make his face to shine upon {deceased: him|her} and be gracious to {deceased: him|her}, the Lord lift up his countenance upon {deceased: him|her} and give {deceased: him|her} peace. Amen."
+        rubric "The Celebrant says"
+        versicles {
+            celebrant "The Lord be with you."
+            people "And also with you."
+            celebrant "Let us pray."
+        }
+        rubric "Celebrant and People"
+        // As after the Creed, the same choice.
+        choose lords-prayer label="The Lord’s Prayer" {
+            option traditional label="Traditional" {
+                canticle people=#true """
+                    Our Father, who art in heaven,
+                        hallowed be thy Name,
+                        thy kingdom come,
+                        thy will be done,
+                        on earth as it is in heaven.
+                    Give us this day our daily bread.
+                    And forgive us our trespasses,
+                        as we forgive those
+                        who trespass against us.
+                    And lead us not into temptation,
+                        but deliver us from evil.
+                    For thine is the kingdom,
+                        and the power, and the glory,
+                        for ever and ever. Amen.
+                    """
+            }
+            option contemporary label="Contemporary" {
+                canticle people=#true """
+                    Our Father in heaven,
+                        hallowed be your Name,
+                        your kingdom come,
+                        your will be done,
+                        on earth as in heaven.
+                    Give us today our daily bread.
+                    Forgive us our sins
+                        as we forgive those
+                        who sin against us.
+                    Save us from the time of trial,
+                        and deliver us from evil.
+                    For the kingdom, the power,
+                        and the glory are yours,
+                        now and for ever. Amen.
+                    """
+            }
+        }
+        rubric "Other prayers may be added."
+        rubric "Then may be said"
+        versicles {
+            celebrant "Rest eternal grant to {deceased: him|her}, O Lord;"
+            people "And let light perpetual shine upon {deceased: him|her}."
+        }
+        text "May {deceased: his|her} soul, and the souls of all the departed, through the mercy of God, rest in peace. Amen."
+        rubric "The Celebrant dismisses the people with these words"
+        choose committal-dismissal label="The dismissal" {
+            option risen label="Alleluia. Christ is risen." {
+                versicles {
+                    celebrant "Alleluia. Christ is risen."
+                    people "The Lord is risen indeed. Alleluia."
+                    celebrant "Let us go forth in the name of Christ."
+                    people "Thanks be to God."
+                }
+            }
+            option god-of-peace label="The God of peace" {
+                text "The God of peace, who brought again from the dead our Lord Jesus Christ, the great Shepherd of the sheep, through the blood of the everlasting covenant: Make you perfect in every good work to do his will, working in you that which is well-pleasing in his sight; through Jesus Christ, to whom be glory for ever and ever. Amen."
+            }
+        }
+    }
+    option omitted label="Not printed"
+}

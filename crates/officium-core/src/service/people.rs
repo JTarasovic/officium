@@ -1,6 +1,7 @@
 //! The people a service is for (`person`), in its texts: `{deceased}` for a
 //! name, `{deceased N.N.}` for a full name, `{deceased: him|her}` for the
-//! forms the text takes from them (docs/services.md).
+//! forms the text takes from them; and `{choice: a|b}`, a form for each of a
+//! choice's options (docs/services.md).
 
 /// The forms a person's text can take (`person … forms="…"`), each with its
 /// label in the window.
@@ -18,10 +19,11 @@ pub(super) const PRINTED: (&str, &str) = ("printed", "As the book prints it");
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Piece<'a> {
     Text(&'a str),
-    /// `{who}`, or `{who N.N.}` for the full name.
+    /// `{who}`, or `{who N.N.}` for the full name, or `{who NN.}` for
+    /// several names: the mark is what the book prints, if no name is given.
     Name {
         who: &'a str,
-        full: bool,
+        mark: &'a str,
     },
     /// `{who: a|b}`: a form for each of the person's, in order, and what
     /// the book prints, if it's none of them (`{who: a|b = c}`).
@@ -66,16 +68,16 @@ fn piece(inner: &str) -> Result<Piece<'_>, String> {
         });
     }
     let inner = inner.trim();
-    let (who, full) = match inner.strip_suffix("N.N.") {
-        Some(who) => (who.trim(), true),
-        None => (inner, false),
-    };
+    let (who, mark) = ["N.N.", "NN."]
+        .iter()
+        .find_map(|m| inner.strip_suffix(m).map(|who| (who.trim(), *m)))
+        .unwrap_or((inner, "N."));
     if who.is_empty() || who.contains(char::is_whitespace) {
         return Err(format!(
             "`{{{inner}}}` names no one: `{{name}}`, `{{name N.N.}}` or `{{name: one|other}}`"
         ));
     }
-    Ok(Piece::Name { who, full })
+    Ok(Piece::Name { who, mark })
 }
 
 /// What fills a text's people: a name, as the user gave it (blank for none),
@@ -107,17 +109,24 @@ pub(super) fn fill(text: &str, people: &dyn People) -> String {
     }
     let pieces = pieces(text).expect("checked when parsed");
     let mut out = String::new();
+    // A sentence that ends with *N.* ends with its stop: "your servant N.
+    // Acknowledge", written `{deceased}. Acknowledge`.
+    let mut stopped = false;
     for p in pieces {
         match p {
-            Piece::Text(t) => out.push_str(t),
-            Piece::Name { who, full } => {
-                let given = people.name(who, full);
-                let given = given.trim();
-                out.push_str(match (given.is_empty(), full) {
-                    (false, _) => given,
-                    (true, false) => "N.",
-                    (true, true) => "N.N.",
+            Piece::Text(t) => {
+                out.push_str(if stopped {
+                    t.strip_prefix('.').unwrap_or(t)
+                } else {
+                    t
                 });
+                stopped = false;
+            }
+            Piece::Name { who, mark } => {
+                let given = people.name(who, mark == "N.N.");
+                let given = given.trim();
+                out.push_str(if given.is_empty() { mark } else { given });
+                stopped = given.is_empty();
             }
             Piece::Forms {
                 who,
@@ -156,16 +165,19 @@ mod tests {
 
     #[test]
     fn a_text_takes_its_peoples_names_and_forms() {
-        let text = "{a}, {a N.N.}: receive {a: him|her}, our {a: brother|sister = brother (sister)}; {b}, {b N.N.}, {b: him|her}, our {b: brother|sister = brother (sister)}.";
+        let text = "{a}, {a N.N.}, {b NN.}: receive {a: him|her}, our {a: brother|sister = brother (sister)}; {b}, {b N.N.}, {b: him|her}, our {b: brother|sister = brother (sister)}.";
         assert_eq!(
             fill(text, &AsPrinted),
-            "N., N.N.: receive him, our brother (sister); N., N.N., him, our brother (sister)."
+            "N., N.N., NN.: receive him, our brother (sister); N., N.N., him, our brother (sister)."
         );
         assert_eq!(
             fill(text, &Given),
-            "Mary, Mary Smith: receive her, our sister; N., N.N., him, our brother (sister)."
+            "Mary, Mary Smith, NN.: receive her, our sister; N., N.N., him, our brother (sister)."
         );
         assert_eq!(fill("No one.", &Given), "No one.");
+        // A name ends a sentence with the stop *N.* has.
+        assert_eq!(fill("For {b}. Amen.", &Given), "For N. Amen.");
+        assert_eq!(fill("For {a}. Amen.", &Given), "For Mary. Amen.");
     }
 
     #[test]

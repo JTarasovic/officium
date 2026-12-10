@@ -6,7 +6,8 @@
 //! Prayer (Rite One with `--rite-one` too); with `--noonday`, Noonday; with
 //! `--compline`, Compline; with `--eucharist`, the Holy Eucharist, Rite Two
 //! (Rite One with `--rite-one` too), a priest celebrating, with readings
-//! typed in.
+//! typed in; with `--burial`, the Burial of the Dead, Rite Two, for a woman,
+//! with the Eucharist.
 //!
 //! With an API.bible key kept (`--example api-key`), the lessons are the
 //! CEV's, and their FUMS tokens are reported for each PDF written.
@@ -23,7 +24,9 @@ use officium_core::{Typeset, sample};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |f: &str| args.iter().any(|a| a == f);
-    let kind = if flag("--eucharist") && flag("--rite-one") {
+    let kind = if flag("--burial") {
+        Kind::BurialRiteTwo
+    } else if flag("--eucharist") && flag("--rite-one") {
         Kind::EucharistRiteOne
     } else if flag("--evening") && flag("--rite-one") {
         Kind::EveningPrayerRiteOne
@@ -43,7 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
     let [from, to, out] = &args[..] else {
         return Err(
-            "usage: morning_prayer FROM TO OUT-DIR [--rite-one] [--evening | --noonday | --compline | --eucharist]".into(),
+            "usage: morning_prayer FROM TO OUT-DIR [--rite-one] [--evening | --noonday | --compline | --eucharist | --burial]".into(),
         );
     };
     let (from, to): (Date, Date) = (from.parse()?, to.parse()?);

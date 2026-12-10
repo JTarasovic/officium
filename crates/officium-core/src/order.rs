@@ -23,11 +23,12 @@ pub enum Kind {
     Compline,
     EucharistRiteTwo,
     EucharistRiteOne,
+    BurialRiteTwo,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 8] = [
+    pub const ALL: [Kind; 9] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
@@ -36,6 +37,7 @@ impl Kind {
         Kind::Compline,
         Kind::EucharistRiteTwo,
         Kind::EucharistRiteOne,
+        Kind::BurialRiteTwo,
     ];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
@@ -49,6 +51,7 @@ impl Kind {
             Kind::Compline => "Compline",
             Kind::EucharistRiteTwo => "Holy Eucharist, Rite Two",
             Kind::EucharistRiteOne => "Holy Eucharist, Rite One",
+            Kind::BurialRiteTwo => "Burial, Rite Two",
         }
     }
 
@@ -63,6 +66,7 @@ impl Kind {
             Kind::Compline => "compline",
             Kind::EucharistRiteTwo => "eucharist",
             Kind::EucharistRiteOne => "eucharist-rite-one",
+            Kind::BurialRiteTwo => "burial",
         }
     }
 
@@ -76,11 +80,12 @@ impl Kind {
             Kind::Compline => services::COMPLINE,
             Kind::EucharistRiteTwo => services::EUCHARIST_2,
             Kind::EucharistRiteOne => services::EUCHARIST_1,
+            Kind::BurialRiteTwo => services::BURIAL_2,
         }
     }
 
-    /// The office whose lessons it reads. Noonday, Compline and the
-    /// Eucharist read none of the office lectionary's.
+    /// The office whose lessons it reads. Noonday, Compline, the Eucharist
+    /// and the Burial read none of the office lectionary's.
     fn office(self) -> Office {
         match self {
             Kind::MorningPrayer
@@ -88,7 +93,8 @@ impl Kind {
             | Kind::Noonday
             | Kind::Compline
             | Kind::EucharistRiteTwo
-            | Kind::EucharistRiteOne => Office::Morning,
+            | Kind::EucharistRiteOne
+            | Kind::BurialRiteTwo => Office::Morning,
             Kind::EveningPrayer | Kind::EveningPrayerRiteOne => Office::Evening,
         }
     }
@@ -220,8 +226,16 @@ impl Fill for Filled<'_> {
                     vec![Block::Sermon { text }]
                 }
             }
-            Slot::Reading { which, response } => {
-                let typed = self.order.readings.get(which).map_or("", |s| s.trim());
+            Slot::Reading {
+                which,
+                response,
+                cite,
+            } => {
+                // As the user typed it, else as the template chose.
+                let typed = match self.order.readings.get(which).map_or("", |s| s.trim()) {
+                    "" => cite.as_deref().unwrap_or(""),
+                    typed => typed,
+                };
                 if typed.is_empty() {
                     return Vec::new();
                 }
@@ -354,6 +368,116 @@ mod tests {
         // Morning Prayer's lessons, as in Rite Two.
         let rite_two = st_john().service(Chain::citations_only());
         assert_eq!(lesson_titles(&s), lesson_titles(&rite_two));
+    }
+
+    fn burial(choices: &[(&str, &str)], officiant: &str) -> Service {
+        let mut order = st_john();
+        order.kind = Kind::BurialRiteTwo;
+        order.choices.insert("officiant".into(), officiant.into());
+        for (c, o) in choices {
+            order.choices.insert((*c).into(), (*o).into());
+        }
+        order.people.insert(
+            "deceased".into(),
+            Named {
+                name: "Margaret".into(),
+                full: String::new(),
+            },
+        );
+        order.service(Chain::citations_only())
+    }
+
+    fn chosen(s: &Service, name: &str) -> String {
+        s.choices
+            .iter()
+            .find(|c| c.name == name)
+            .map(|c| c.chosen.clone())
+            .unwrap_or_else(|| panic!("no choice {name}"))
+    }
+
+    fn lines(s: &Service) -> Vec<String> {
+        s.blocks
+            .iter()
+            .filter_map(|b| match b {
+                Block::Text { lines, .. } => Some(lines.join(" ")),
+                Block::Rubric { text } | Block::Heading { text } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_burial_names_the_one_who_died_and_reads_the_books_lessons() {
+        let s = burial(&[("deceased", "woman"), ("collect", "mercies")], "priest");
+        assert_eq!(s.title, "The Burial of the Dead: Rite Two");
+        assert_eq!(s.people[0].name, "deceased");
+        let text = lines(&s).join("\n");
+        assert!(
+            text.contains("your servant Margaret, and grant her an entrance"),
+            "{text}"
+        );
+        assert!(
+            text.contains("we commend your servant Margaret. Acknowledge"),
+            "{text}"
+        );
+        // The book's first of each list, unless typed: the Gospel concludes.
+        assert_eq!(s.cited[&Lection::First], "Isaiah 25:6-9");
+        assert_eq!(s.cited[&Lection::Gospel], "John 5:24-27");
+        assert_eq!(
+            lesson_titles(&s),
+            [
+                ("The First Reading", "Isaiah 25:6–9"),
+                ("The Second Reading", "Romans 8:14–19, 34–35, 37–39"),
+                ("The Gospel", "John 5:24–27")
+            ]
+        );
+        // Without the Eucharist by default, and no Holy Communion.
+        assert_eq!(chosen(&s, "eucharist"), "without");
+        assert!(!text.contains("The Holy Communion"));
+
+        // At a child's burial, the readings the book recommends.
+        let s = burial(&[("collect", "child")], "priest");
+        assert_eq!(s.cited[&Lection::First], "Lamentations 3:22-26, 31-33");
+        assert_eq!(s.cited[&Lection::Gospel], "John 6:37-40");
+        assert_eq!(chosen(&s, "psalm-2"), "psalm-23");
+
+        // With the Eucharist: the preface of the Commemoration of the Dead,
+        // the Burial's postcommunion prayer, and a Gospel.
+        let s = burial(
+            &[("eucharist", "with"), ("prayer", "a"), ("gospel", "none")],
+            "priest",
+        );
+        assert_eq!(chosen(&s, "preface"), "dead");
+        assert_eq!(chosen(&s, "gospel"), "none", "the user's choice stands");
+        let text = lines(&s).join("\n");
+        assert!(text.contains("The Holy Communion"));
+        assert!(text.contains("Almighty God, we thank you that in your great love"));
+        let s = burial(&[("eucharist", "with")], "priest");
+        assert_eq!(chosen(&s, "gospel"), "john-5");
+
+        // A deacon or lay reader presides without the Communion.
+        let s = burial(&[("eucharist", "with")], "lay");
+        assert!(s.choices.iter().all(|c| c.name != "eucharist"));
+        assert!(!lines(&s).join("\n").contains("The Holy Communion"));
+    }
+
+    #[test]
+    fn the_committal_commits_the_body_where_it_rests() {
+        let s = burial(
+            &[("ending", "committal"), ("resting-place", "deep")],
+            "priest",
+        );
+        let text = lines(&s).join("\n");
+        // As the book prints it, no form chosen: "brother", "his".
+        assert!(
+            text.contains("our brother Margaret, and we commit his body to the deep;"),
+            "{text}"
+        );
+        // No Commendation, nor the anthems as the body is borne out.
+        assert!(!text.contains("The Commendation"));
+        let s = burial(&[], "priest");
+        assert_eq!(chosen(&s, "committal"), "omitted");
+        assert!(lines(&s).iter().any(|l| l == "The Commendation"));
     }
 
     #[test]

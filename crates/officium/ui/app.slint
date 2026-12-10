@@ -18,6 +18,7 @@ export struct ReadingRow {
     name: string,
     label: string,
     citation: string,
+    placeholder: string,
 }
 
 /// Someone the service is for: their name, full name if the texts print it,
@@ -440,7 +441,7 @@ export component AppWindow inherits Window {
                                     Label { text: r.label; }
                                     LineEdit {
                                         text: r.citation;
-                                        placeholder-text: r.name == "psalm" ? "Psalm 23, or 119:1–8" : "Isaiah 40:1–11";
+                                        placeholder-text: r.placeholder;
                                         accessible-label: r.label;
                                         edited(t) => { root.reading-edited(r.name, t); }
                                     }

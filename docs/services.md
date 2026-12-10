@@ -1,6 +1,6 @@
 # Writing a service
 
-A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl), in Rite One [`evening-prayer-1.kdl`](../crates/officium-core/services/evening-prayer-1.kdl), Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl), Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) and the Holy Eucharist, Rite Two, [`eucharist-2.kdl`](../crates/officium-core/services/eucharist-2.kdl), in Rite One [`eucharist-1.kdl`](../crates/officium-core/services/eucharist-1.kdl), beside it.
+A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl), in Rite One [`evening-prayer-1.kdl`](../crates/officium-core/services/evening-prayer-1.kdl), Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl), Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) and the Holy Eucharist, Rite Two, [`eucharist-2.kdl`](../crates/officium-core/services/eucharist-2.kdl), in Rite One [`eucharist-1.kdl`](../crates/officium-core/services/eucharist-1.kdl), and the Burial of the Dead, Rite Two, [`burial-2.kdl`](../crates/officium-core/services/burial-2.kdl), beside it.
 
 A parish can write its own service the same way, from text it has the rights to.
 
@@ -98,6 +98,17 @@ reading gospel response="Glory to you, Lord Christ." {
 }
 ```
 
+**A reading the book lists**, as the Burial's are, is read as `cite` has it, unless the user types another. `cite` may be a choice's, a citation for each of its options in order, as forms are (below), and an empty one for none:
+
+```kdl
+choose gospel label="The Gospel" {
+    option john-5 label="John 5:24–27: He who believes has everlasting life"
+    option john-11 label="John 11:21–27: I am the resurrection and the life"
+    option none label="None"
+}
+reading gospel response="Glory to you, Lord Christ." cite="{gospel: John 5:24-27|John 11:21-27|}"
+```
+
 ## The people
 
 A service for someone, as Baptism, Marriage and Burial are, names them with `person`, before any text that speaks of them:
@@ -106,7 +117,7 @@ A service for someone, as Baptism, Marriage and Burial are, names them with `per
 person deceased label="The one who died" forms="man woman"
 ```
 
-The window gives each person a row: their name, as it's said ("Mary"), and the forms the text takes for them, if any. In a text, `{deceased}` prints the name. Left blank, it prints *N.*, as the book does, for a parish that writes the name in by hand. `{deceased N.N.}` is the full name ("Mary Smith"), which the window asks for only if a text prints it. Left blank, it prints the name, or *N.N.*
+The window gives each person a row: their name, as it's said ("Mary"), and the forms the text takes for them, if any. In a text, `{deceased}` prints the name. Left blank, it prints *N.*, as the book does, for a parish that writes the name in by hand. `{deceased N.N.}` is the full name ("Mary Smith"), which the window asks for only if a text prints it. Left blank, it prints the name, or *N.N.* `{mourners NN.}`, for several names, prints *NN.* if left blank. A sentence that ends with the name keeps one stop, as the book's *N.* does: `your servant {deceased}. Acknowledge`.
 
 ```kdl
 text "Into your hands, O merciful Savior, we commend your servant {deceased}. … Receive {deceased: him|her} into the arms of your mercy, … Amen."
@@ -115,6 +126,8 @@ text "Into your hands, O merciful Savior, we commend your servant {deceased}. �
 **The forms**, where the text depends on who it is, are written one for each of the person's `forms`, in order, as `{deceased: him|her}`. The forms are `man`, `woman` and `several` (more than one: "these persons", "them"). Name first the form the book prints. Where the book prints something none of the forms is, write that after `=`: `our {deceased: brother|sister = brother (sister)}`.
 
 The forms are a choice of the person's name, its first option "As the book prints it", the default. Then the text is the book's, and it's what's checked against the book: *N.*, *N.N.*, and the forms the book prints. As a choice, the forms are tags too, for what differs by more than a word: `when="deceased=woman"`.
+
+**A choice's forms** are written the same way, one for each of its options, in order: `commit {deceased: his|her} body to {resting-place: the ground|the deep|the elements|its resting place}`. The first option's is what's checked against the book.
 
 A text can't have a `{` or `}` of its own.
 

@@ -542,6 +542,55 @@ fn eucharist_1() -> Corpus {
     )
 }
 
+/// The Burial of the Dead, Rite Two, its rubrics with it, as the book's
+/// italics are both its rubrics and words of the text (*N.*, *him*): to the
+/// Committal's dismissals. The Peace and the Holy Communion at the Eucharist
+/// are the Eucharist's, checked with it; Christ our Passover is Morning
+/// Prayer's.
+fn burial_2() -> Corpus {
+    let t = officium_core::service::Template::parse(officium_core::service::services::BURIAL_2)
+        .expect("the template parses");
+    let peace = [
+        "The Peace",
+        "All stand. The Celebrant says to the people",
+        "The peace of the Lord be always with you.",
+        "And also with you.",
+        "Then the Ministers and People may greet one another in the name of the Lord.",
+    ];
+    // The Lord's Prayer is printed at the Committal, said after the Creed
+    // too, without a Communion.
+    let mut committal = false;
+    let texts: Vec<_> = t
+        .texts_and_rubrics()
+        .into_iter()
+        .skip(1)
+        .filter(|(at, text)| !(at == "The Peace" && peace.contains(&text.as_str())))
+        .filter(|(at, _)| !at.ends_with("Pascha nostrum"))
+        .filter(|(at, _)| {
+            committal |= at.starts_with("The Committal");
+            committal || !at.starts_with("The Lord’s Prayer:")
+        })
+        .collect();
+    Corpus {
+        name: "burial, rite two",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: true,
+        italics: true,
+        numbered: false,
+        wikisource: 491..=503,
+        bcponline: &["PastoralOffices/BurialII.html"],
+        // Without the book's lists of the readings, which are choices.
+        spans: [
+            ("All stand while one or more", "The Liturgy of the Word"),
+            ("The Gospel", "Glory to you, Lord Christ"),
+            ("At the end of the Gospel", "well-pleasing in his sight"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .to_vec(),
+    }
+}
+
 /// The Psalter's headings, which aren't the psalms' text: "Book Two",
 /// "Second Day: Morning Prayer".
 fn furniture(l: &Line) -> bool {
@@ -571,13 +620,21 @@ fn without_speakers(lines: Vec<Line>) -> Vec<Line> {
         "A",
         "B",
     ];
+    // Set in italics before the words, where the italics count.
+    const BEFORE: [&str; 5] = ["Officiant", "People", "Reader", "Celebrant", "Deacon"];
     lines
         .into_iter()
         .filter(|l| {
             let t = l.text.replace([ITALIC, ROMAN, markup::INDENT], "");
-            !ALONE.contains(&t.trim())
+            !ALONE.contains(&t.trim()) && !BEFORE.contains(&t.trim())
         })
         .map(|mut l| {
+            if let Some(rest) = l.text.trim_start().strip_prefix(ITALIC)
+                && let Some((who, words)) = rest.split_once(ROMAN)
+                && BEFORE.contains(&who.trim())
+            {
+                l.text = words.to_owned();
+            }
             let t = l.text.trim_start();
             for p in ["V.", "R."] {
                 if let Some(rest) = t.strip_prefix(p) {
@@ -723,7 +780,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 17] {
+fn corpora() -> [Corpus; 18] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -742,6 +799,7 @@ fn corpora() -> [Corpus; 17] {
         penitential_order_2(),
         eucharist_2(),
         prayers_of_the_people(),
+        burial_2(),
     ]
 }
 
@@ -750,7 +808,8 @@ fn corpora() -> [Corpus; 17] {
 /// Burial). They're fetched with the rest, so that each text's pull request is
 /// checked offline as the others are. A text's pages come off these lists
 /// when its corpus lists them.
-const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 3] = [298..=314, 422..=438, 468..=507];
+const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 4] =
+    [298..=314, 422..=438, 468..=490, 504..=507];
 const COMING_BCPONLINE: &[&str] = &[
     "Baptism/concernbaptism.html",
     "Baptism/holybaptism.html",
@@ -763,7 +822,6 @@ const COMING_BCPONLINE: &[&str] = &[
     "PastoralOffices/concernburial1.html",
     "PastoralOffices/BurialI.html",
     "PastoralOffices/concernburial2.html",
-    "PastoralOffices/BurialII.html",
     "PastoralOffices/burialorder.html",
 ];
 

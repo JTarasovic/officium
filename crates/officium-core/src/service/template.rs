@@ -217,6 +217,9 @@ pub enum Slot {
     Reading {
         which: Lection,
         response: Option<String>,
+        /// The citation the template chose (`cite=`), read unless the user
+        /// types another.
+        cite: Option<String>,
     },
 }
 
@@ -799,14 +802,27 @@ impl Parser<'_> {
         for piece in people::pieces(text).map_err(|m| self.err(node, m))? {
             let (who, forms) = match piece {
                 Piece::Text(_) => continue,
-                Piece::Name { who, full } => {
-                    if full {
+                Piece::Name { who, mark } => {
+                    if mark == "N.N." {
                         self.full.insert(who.to_owned());
                     }
                     (who, None)
                 }
                 Piece::Forms { who, forms, .. } => (who, Some(forms.len())),
             };
+            // A choice's forms, one for each of its options.
+            if let (Some(n), None, Some(c)) = (forms, self.people.get(who), self.chooses.get(who)) {
+                if n != c.options.len() {
+                    return Err(self.err(
+                        node,
+                        format!(
+                            "`{who}` has {} options: a form for each, not {n}",
+                            c.options.len()
+                        ),
+                    ));
+                }
+                continue;
+            }
             let Some(&theirs) = self.people.get(who) else {
                 return Err(self.err(node, format!("`{who}`: no `person {who}` before this")));
             };
@@ -833,7 +849,7 @@ impl Parser<'_> {
         let name = node.name().value();
         let allowed: &[&str] = match name {
             "hymn" => &["label"],
-            "reading" => &["response"],
+            "reading" => &["response", "cite"],
             _ => &[],
         };
         let props = self.props(node, allowed)?;
@@ -871,9 +887,37 @@ impl Parser<'_> {
                         self.err(node, "`reading` is `first`, `psalm`, `second` or `gospel`")
                     );
                 };
+                let cite = self.text_prop(node, &props, "cite")?;
+                if let Some(c) = &cite {
+                    // Or one for each option of a choice: `{choice: a|b|}`,
+                    // none for an empty one.
+                    self.people_in(node, c)?;
+                    let cites = match people::pieces(c).map_err(|m| self.err(node, m))?.as_slice() {
+                        [Piece::Text(""), Piece::Forms { forms, .. }, Piece::Text("")] => {
+                            forms.iter().map(|f| (*f).to_owned()).collect()
+                        }
+                        [Piece::Text(c)] => vec![(*c).to_owned()],
+                        _ => {
+                            return Err(self.err(
+                                node,
+                                "`cite` is a citation, or a choice's: `{choice: one|other}`",
+                            ));
+                        }
+                    };
+                    for c in cites.iter().filter(|c| !c.is_empty()) {
+                        let read = match which {
+                            Lection::Psalm => crate::texts::typed_psalms(c).is_some(),
+                            _ => crate::bible::cite_typed(c).is_some_and(|c| c.passage.is_some()),
+                        };
+                        if !read {
+                            return Err(self.err(node, format!("`cite`: can't read `{c}`")));
+                        }
+                    }
+                }
                 Slot::Reading {
                     which,
                     response: self.text_prop(node, &props, "response")?,
+                    cite,
                 }
             }
             _ => {
