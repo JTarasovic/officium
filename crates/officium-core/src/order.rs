@@ -802,6 +802,60 @@ mod tests {
     }
 
     #[test]
+    fn rite_one_may_consecrate_the_grave_and_add_a_prayer_at_the_committal() {
+        let committal = [
+            ("ending", "committal"),
+            ("deceased", "woman"),
+            ("consecration", "used"),
+            ("committal-prayers", "into-thy-hands"),
+        ];
+        let s = burial_in(Kind::BurialRiteOne, &committal, "priest");
+        let text = lines(&s).join("\n");
+        let consecration = text
+            .find("grant that she whose body is to be buried here")
+            .unwrap_or_else(|| panic!("{text}"));
+        assert!(consecration < text.find("The Committal").unwrap());
+        // After "O God of the spirits of all flesh", in her forms.
+        let spirits = text.find("the God of the spirits of all flesh").unwrap();
+        let added = text
+            .find("we commend thy servant Margaret, our dear sister")
+            .unwrap_or_else(|| panic!("{text}"));
+        assert!(spirits < added);
+        assert!(text.contains("that she may be precious in thy sight. Wash her,"));
+
+        let s = burial_in(Kind::BurialRiteOne, &committal[..2], "deacon");
+        let text = lines(&s).join("\n");
+        assert!(!text.contains("The Consecration of a Grave"));
+        assert_eq!(chosen(&s, "committal-prayers"), "none");
+    }
+
+    #[test]
+    fn rite_one_without_a_communion_may_say_an_additional_prayer_for_the_intercession() {
+        let knit = "Almighty God, who hast knit together thine elect";
+        let do_live = "Almighty God, with whom do live the spirits";
+        let rite_one = |c: &[(&str, &str)], officiant| {
+            lines(&burial_in(Kind::BurialRiteOne, c, officiant)).join("\n")
+        };
+
+        let text = rite_one(&[("prayers", "do-live")], "deacon");
+        assert!(text.contains(do_live) && !text.contains(knit), "{text}");
+        assert!(!text.contains("The People respond to every petition"));
+        let text = rite_one(&[], "deacon");
+        assert!(text.contains(knit) && !text.contains(do_live));
+
+        // With a Communion, the intercession serves for the Prayers of the
+        // People, whatever was chosen without one.
+        let s = burial_in(
+            Kind::BurialRiteOne,
+            &[("eucharist", "with"), ("prayers", "do-live")],
+            "priest",
+        );
+        let text = lines(&s).join("\n");
+        assert!(text.contains(knit) && !text.contains(do_live));
+        assert!(!s.choices.iter().any(|c| c.name == "prayers"));
+    }
+
+    #[test]
     fn the_eucharist_rite_one_reads_the_traditional_collect_and_the_readings_typed() {
         let mut order = st_john();
         order.which = Kind::EucharistRiteOne.into();
