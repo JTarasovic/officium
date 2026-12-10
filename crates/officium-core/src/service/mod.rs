@@ -376,6 +376,13 @@ impl Template {
     /// service's, with its smaller headings and its rubrics: a part's are the
     /// book's own, checked with the rest.
     pub fn part_texts(name: &str) -> Result<Vec<(String, String)>, Error> {
+        Self::part_texts_with(name, "")
+    }
+
+    /// `part_texts` for a part that names the people of the services that
+    /// include it: `people` declares them (`person deceased forms="man
+    /// woman"`), and their forms are the book's printed ones.
+    pub fn part_texts_with(name: &str, people: &str) -> Result<Vec<(String, String)>, Error> {
         let src = services::part(name).ok_or_else(|| Error {
             line: 1,
             column: 1,
@@ -388,9 +395,9 @@ impl Template {
             .find(|l| !l.is_empty() && !l.starts_with("//"))
             .is_some_and(|l| l.starts_with("option "));
         let wrapper = if options {
-            format!("title \"{name}\"\nchoose {name} {{\n    include \"{name}\"\n}}\n")
+            format!("title \"{name}\"\n{people}\nchoose {name} {{\n    include \"{name}\"\n}}\n")
         } else {
-            format!("title \"{name}\"\ninclude \"{name}\"\n")
+            format!("title \"{name}\"\n{people}\ninclude \"{name}\"\n")
         };
         let mut texts = Template::parse(&wrapper)?.walk_texts(Walk {
             subheadings: true,
@@ -843,6 +850,10 @@ pub mod services {
         (
             "after-communion-2",
             include_str!("../../services/parts/after-communion-2.kdl"),
+        ),
+        (
+            "burial-prayers-1",
+            include_str!("../../services/parts/burial-prayers-1.kdl"),
         ),
         (
             "burial-prayers-2",

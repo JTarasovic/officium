@@ -587,7 +587,9 @@ fn burial_1() -> Corpus {
         .collect();
     Corpus {
         name: "burial, rite one",
-        ours: in_order(&texts, &[]),
+        // The Consecration of a Grave, said before the Committal, which
+        // the book prints after it.
+        ours: in_order(&texts, &["The Consecration of a Grave:"]),
         breaks: false,
         speakers: true,
         italics: true,
@@ -600,7 +602,10 @@ fn burial_1() -> Corpus {
             ("Psalm 42", "both alike"),
             ("Psalm 23", "death of his saints"),
             ("The Gospel", "Glory be to thee, O Lord"),
-            ("At the end of the Gospel", "well pleasing in his sight"),
+            (
+                "At the end of the Gospel",
+                "may come to thy heavenly kingdom",
+            ),
         ]
         .map(|(a, b)| (a.to_owned(), b.to_owned()))
         .to_vec(),
@@ -653,6 +658,31 @@ fn burial_2() -> Corpus {
         ]
         .map(|(a, b)| (a.to_owned(), b.to_owned()))
         .to_vec(),
+    }
+}
+
+/// The Additional Prayers of the Burial of the Dead, Rite One
+/// (`services/parts/`).
+fn burial_prayers_1() -> Corpus {
+    // Two name the one who died, as the service does.
+    let texts = officium_core::service::Template::part_texts_with(
+        "burial-prayers-1",
+        "person deceased forms=\"man woman\"",
+    )
+    .expect("the part parses");
+    Corpus {
+        name: "burial, rite one: additional prayers",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: false,
+        italics: true,
+        numbered: false,
+        wikisource: 487..=489,
+        bcponline: &["PastoralOffices/BurialI.html"],
+        spans: vec![(
+            "we yield unto thee most high".into(),
+            "they may know the consolation".into(),
+        )],
     }
 }
 
@@ -1025,7 +1055,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 23] {
+fn corpora() -> [Corpus; 24] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -1046,6 +1076,7 @@ fn corpora() -> [Corpus; 23] {
         prayers_of_the_people(),
         burial_1(),
         burial_2(),
+        burial_prayers_1(),
         burial_prayers_2(),
         order_for_burial(),
         marriage(),

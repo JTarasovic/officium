@@ -189,6 +189,8 @@ include "penitential-order-2" when="beginning=penitential"
 | Part | What it holds |
 |---|---|
 | `after-communion-2` | After Communion in the Holy Eucharist: Rite Two (BCP pp. 365–366): the postcommunion prayer, the blessing and the dismissal: in the Eucharist, and after a pastoral office |
+| `burial-prayers-1` | The Additional Prayers of the Burial of the Dead: Rite One (BCP pp. 487–489), naming `deceased` as the service declares it: options, at the Prayers without a Communion and at the Committal |
+| `burial-prayers-2` | The Additional Prayers of the Burial of the Dead: Rite Two (BCP pp. 503–505): options, at the Prayers and the Committal |
 | `decalogue-1` | The Decalogue: Traditional (BCP pp. 317–318), in Rite One's Eucharist and its Penitential Order |
 | `holy-communion-1` | The Holy Communion: Rite One (BCP pp. 333–338), from the Offertory to the ministration of Communion, with Eucharistic Prayer II, the Offertory Sentences and the Proper Prefaces (pp. 340–349): in the Eucharist, and after a pastoral office |
 | `holy-communion-2` | The Holy Communion: Rite Two (BCP pp. 361–365), from the Offertory to the ministration of Communion, with Eucharistic Prayers B, C and D, the Offertory Sentences and the Proper Prefaces (pp. 367–382): in the Eucharist, and after a pastoral office |

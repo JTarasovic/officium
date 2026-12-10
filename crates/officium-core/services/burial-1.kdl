@@ -1,8 +1,9 @@
-// The Burial of the Dead: Rite One, BCP 1979 pp. 469–487: to the Committal
-// and its dismissal. Not here: the Consecration of a Grave and the
-// Additional Prayers (pp. 487–489). The text is checked against the printed
-// book with the Prayer Book's others (`cargo xtask check`,
-// crates/officium-core/data/bcp/README.md). The format: docs/services.md.
+// The Burial of the Dead: Rite One, BCP 1979 pp. 469–489: to the Committal
+// and its dismissal, with the Consecration of a Grave before it, and the
+// Additional Prayers (parts/burial-prayers-1.kdl) at the Prayers and the
+// Committal. The text is checked against the printed book with the Prayer
+// Book's others (`cargo xtask check`, crates/officium-core/data/bcp/
+// README.md). The format: docs/services.md.
 
 title "The Burial of the Dead: Rite One"
 
@@ -422,16 +423,23 @@ canticle people=#true unless="eucharist=with" """
         for ever and ever. Amen.
     """
 
-rubric "The People respond to every petition with Amen."
-rubric "The Deacon or other leader says"
-text "In peace, let us pray to the Lord."
-text "Almighty God, who hast knit together thine elect in one communion and fellowship, in the mystical body of thy Son Christ our Lord: Grant, we beseech thee, to thy whole Church in paradise and on earth, thy light and thy peace. Amen."
-text "Grant that all who have been baptized into Christ’s death and resurrection may die to sin and rise to newness of life, and that through the grave and gate of death we may pass with him to our joyful resurrection. Amen."
-text "Grant to us who are still in our pilgrimage, and who walk as yet by faith, that thy Holy Spirit may lead us in holiness and righteousness all our days. Amen."
-text "Grant to thy faithful people pardon and peace, that we may be cleansed from all our sins, and serve thee with a quiet mind. Amen."
-text "Grant to all who mourn a sure confidence in thy fatherly care, that, casting all their grief on thee, they may know the consolation of thy love. Amen."
+// "If there is not to be a Communion, ... the service continues with the
+// following prayer of intercession, or with one or more suitable prayers
+// (see pages 487-489)": one of the Additional Prayers in its place.
+choose prayers label="The Prayers" unless="eucharist=with" {
+    option intercession label="The prayer of intercession"
+    include "burial-prayers-1"
+}
+rubric "The People respond to every petition with Amen." when="eucharist=with prayers=intercession"
+rubric "The Deacon or other leader says" when="eucharist=with prayers=intercession"
+text "In peace, let us pray to the Lord." when="eucharist=with prayers=intercession"
+text "Almighty God, who hast knit together thine elect in one communion and fellowship, in the mystical body of thy Son Christ our Lord: Grant, we beseech thee, to thy whole Church in paradise and on earth, thy light and thy peace. Amen." when="eucharist=with prayers=intercession"
+text "Grant that all who have been baptized into Christ’s death and resurrection may die to sin and rise to newness of life, and that through the grave and gate of death we may pass with him to our joyful resurrection. Amen." when="eucharist=with prayers=intercession"
+text "Grant to us who are still in our pilgrimage, and who walk as yet by faith, that thy Holy Spirit may lead us in holiness and righteousness all our days. Amen." when="eucharist=with prayers=intercession"
+text "Grant to thy faithful people pardon and peace, that we may be cleansed from all our sins, and serve thee with a quiet mind. Amen." when="eucharist=with prayers=intercession"
+text "Grant to all who mourn a sure confidence in thy fatherly care, that, casting all their grief on thee, they may know the consolation of thy love. Amen." when="eucharist=with prayers=intercession"
 // Marked in the margin.
-choose marked label="Give courage and faith to those who are bereaved" {
+choose marked label="Give courage and faith to those who are bereaved" when="eucharist=with prayers=intercession" {
     option said label="Said" {
         text "Give courage and faith to those who are bereaved, that they may have strength to meet the days ahead in the comfort of a reasonable and holy hope, in the joyful expectation of eternal life with those they love. Amen."
         text "Help us, we pray, in the midst of things we cannot understand, to believe and trust in the communion of saints, the forgiveness of sins, and the resurrection to life everlasting. Amen."
@@ -441,7 +449,7 @@ choose marked label="Give courage and faith to those who are bereaved" {
     option omitted label="Not said"
 }
 // "[blessed N. and]": a saint, as the parish's patron, named or not.
-choose saint label="With blessed N. and all thy saints" {
+choose saint label="With blessed N. and all thy saints" when="eucharist=with prayers=intercession" {
     option omitted label="No saint named" {
         text "Grant us, with all who have died in the hope of the resurrection, to have our consummation and bliss in thy eternal and everlasting glory, and, with all thy saints, to receive the crown of life which thou dost promise to all who share in the victory of thy Son Jesus Christ; who liveth and reigneth with thee and the Holy Spirit, one God, for ever and ever. Amen."
     }
@@ -552,6 +560,18 @@ choose borne label="As the body is borne from the church" when="ending=commendat
 // chosen.
 choose committal label="The Committal" {
     option printed label="Printed" when="ending=committal" {
+        // "The Priest may use the following prayer, either before the
+        // service of Committal or at some other convenient time": before it.
+        // The book prints it after the Committal (p. 487), and "is (is to
+        // be) buried": before it, the body is yet to be.
+        choose consecration label="The Consecration of a Grave" when="officiant=priest" {
+            option omitted label="Not used"
+            option used label="Before the Committal" {
+                heading "The Consecration of a Grave"
+                rubric "If the grave is in a place that has not previously been set apart for Christian burial, the Priest may use the following prayer, either before the service of Committal or at some other convenient time"
+                text "O God, whose blessed Son was laid in a sepulcher in the garden: Bless, we pray, this grave, and grant that {deceased: he|she} whose body is to be buried here may dwell with Christ in paradise, and may come to thy heavenly kingdom; through thy Son Jesus Christ our Lord. Amen."
+            }
+        }
         heading "The Committal"
         rubric "The following anthem is sung or said"
         choose committal-anthem label="At the Committal" {
@@ -629,13 +649,18 @@ choose committal label="The Committal" {
                 for ever and ever. Amen.
             """
         // "In place of this prayer, or in addition to it, the Celebrant may
-        // use any of the Additional Prayers", which aren't here.
+        // use any of the Additional Prayers": after it, said or not.
         choose spirits label="O Almighty God, the God of the spirits of all flesh" {
             option said label="Said" {
                 rubric "Then the Celebrant may say"
                 text "O Almighty God, the God of the spirits of all flesh, who by a voice from heaven didst proclaim, Blessed are the dead who die in the Lord: Multiply, we beseech thee, to those who rest in Jesus the manifold blessings of thy love, that the good work which thou didst begin in them may be made perfect unto the day of Jesus Christ. And of thy mercy, O heavenly Father, grant that we, who now serve thee on earth, may at last, together with them, be partakers of the inheritance of the saints in light; for the sake of thy Son Jesus Christ our Lord. Amen."
             }
             option omitted label="Not said"
+        }
+        // The Additional Prayers (pp. 487–489).
+        choose committal-prayers label="Additional Prayers at the Committal" {
+            option none label="None"
+            include "burial-prayers-1"
         }
         rubric "Then may be said"
         versicles {

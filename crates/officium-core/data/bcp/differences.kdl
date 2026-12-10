@@ -606,12 +606,18 @@ difference "wikisource" "The Consecration of a Grave: Before the Committal" ours
 difference "wikisource" "The Consecration of a Grave: Before the Committal" ours="" theirs=")" why="\"Is (is to be) buried\": the prayer is said before the Committal, where the body is yet to be buried"
 difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="" theirs="(is" why="\"Is (is to be) buried\": the prayer is said before the Committal, where the body is yet to be buried"
 difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="" theirs=")" why="\"Is (is to be) buried\": the prayer is said before the Committal, where the body is yet to be buried"
-difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="convenient" theirs="" why="p. 503 prints \"at some other convenient time\""
-difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="" theirs="." why="p. 503 prints no stop after \"convenient time\""
+difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="convenient" theirs="" why="pp. 487 and 503 print \"at some other convenient time\""
+difference "bcponline" "The Consecration of a Grave: Before the Committal" ours="" theirs="." why="pp. 487 and 503 print no stop after \"convenient time\""
+// The Consecration of a Grave above is Rite One's too (p. 487), with "thy".
 // The Additional Prayers of Rite Two (pp. 503–505).
 difference "wikisource" "burial-prayers-2: Almighty God, with whom still live the spirits of those who die" ours="," theirs=";" why="p. 503 prints \"everlasting glory, through Jesus Christ\""
 difference "bcponline" "burial-prayers-2: Almighty God, with whom still live the spirits of those who die" ours="," theirs=";" why="p. 503 prints \"everlasting glory, through Jesus Christ\""
-// The Burial of the Dead: Rite One (pp. 469–487), its rubrics with it.
+// The Additional Prayers of Rite One (pp. 487–489).
+difference "wikisource" "burial-prayers-1: O God, the King of saints" ours="" theirs=";" why="p. 489 prints \"the saints in light through the merits\", with no stop"
+difference "bcponline" "burial-prayers-1: O God, the King of saints" ours="" theirs=";" why="p. 489 prints \"the saints in light through the merits\", with no stop"
+difference "bcponline" "burial-prayers-1: Almighty and everlasting God, we yield unto thee most high praise" ours="everlasting" theirs="everliving" why="p. 487 prints \"Almighty and everlasting God\""
+difference "bcponline" "burial-prayers-1: Almighty God, Father of mercies and giver of all comfort" ours="all" theirs="" why="p. 489 prints \"giver of all comfort\""
+// The Burial of the Dead: Rite One (pp. 469–489), its rubrics with it.
 
 difference "wikisource" "The Burial of the Dead: Rite One" ours="" theirs="At the Burial of an Adult" why="A heading of the book's alternatives: the choice's label"
 difference "wikisource" "The Collect: At the Burial of an Adult" ours="" theirs="At the Burial of a Child" why="A heading of the book's alternatives: the choice's label"
@@ -657,11 +663,13 @@ difference "bcponline" "After the New Testament: Psalm 106" ours="" theirs="Conf
 difference "bcponline" "After the New Testament: Psalm 106" ours=";" theirs="." why="p. 478 prints \"according to the favor that thou bearest unto thy people; *\" and \"O visit me with thy salvation;\""
 difference "bcponline" "After the New Testament: Psalm 116" ours="" theirs="Dilexi, quoniam" why="The psalm's name beside its title, which ours prints but the check leaves out"
 difference "bcponline" "The Apostles’ Creed: Said" ours="Apostles' Creed" theirs="Apostle's creed" why="p. 480 prints \"The Apostles’ Creed may be said\""
-difference "bcponline" "The Apostles’ Creed: Said" ours="" theirs="If there is not to be a Communion, the Lord's Prayer is said here, and the service continues with the following prayer of intercession, or with one or more suitable prayers (see pages 487-489). When there is a Communion, the following serves for the Prayers of the People" why="Rubrics of what follows with or without a Communion: the service prints what's chosen, and the Lord's Prayer without one"
+difference "bcponline" "The Apostles’ Creed: Said" ours="" theirs="If there is not to be a Communion, the Lord's Prayer is said here, and the service continues with the following prayer of intercession, or with one or more suitable prayers (see pages 487-489)" why="Rubrics of what follows with or without a Communion: the service prints what's chosen, and the Lord's Prayer without one"
+difference "bcponline" "The Apostles’ Creed: Said" ours="" theirs="When there is a Communion, the following serves for the Prayers of the People." why="Rubrics of what follows with or without a Communion: the service prints what's chosen, and the Lord's Prayer without one"
 difference "bcponline" "With blessed N. and all thy saints: No saint named" ours="" theirs="[ blessed N. and ]" why="The saint's name, in brackets in the book: a choice, without it unless chosen"
 difference "bcponline" "With blessed N. and all thy saints: No saint named" ours="" theirs="When there is no Communion, the service continues with the Commendation, or with the Commital. At the Eucharist The service continues with the Peace and the Offertory. Preface of the Commemoration of the Dead" why="Rubrics of what follows with or without a Communion: the service prints what's chosen, the Eucharist's preface and its Holy Communion (parts/holy-communion-1.kdl)"
 difference "bcponline" "The service ends with: The Commendation" ours="." theirs="" why="p. 482 prints \"may be sung or said.\""
-difference "bcponline" "As the body is borne from the church: Christ is risen from the dead" ours="" theirs="or one of these Canticles The Song of Zechariah, Benedictus The Song of Simeon, Nunc dimittis Christ our Passover, Pascha nostrum" why="Between the book's alternatives, of which the service prints the one chosen: the canticle chosen is printed"
+difference "bcponline" "As the body is borne from the church: Christ is risen from the dead" ours="" theirs="or one of these Canticles" why="Between the book's alternatives, of which the service prints the one chosen: the canticle chosen is printed"
+difference "bcponline" "The Committal: Printed" ours="" theirs="Song of Zechariah, Benedictus The Song of Simeon, Nunc dimittis Christ our Passover, Pascha nostrum The" why="Between the book's alternatives, of which the service prints the one chosen: the canticle chosen is printed"
 difference "bcponline" "At the Committal: In the midst of life we are in death" ours="" theirs="or this" why="Between the book's alternatives, of which the service prints the one chosen"
 difference "bcponline" "The Committal: Printed" ours="" theirs="* Or the deep, or the elements, or its resting place." why="The footnote: the place chosen is printed, `{resting-place: …}`"
 difference "bcponline" "O Almighty God, the God of the spirits of all flesh: Said" ours="" theirs="In place of this prayer, or in addition to it, the Celebrant may useany of the Additional Prayers." why="A rubric pointing to the Additional Prayers (pp. 487–489), which aren't here"
