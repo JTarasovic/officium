@@ -4,7 +4,7 @@
 
 Episcopal services for a given day, from the Book of Common Prayer (1979), to PDF and DOCX.
 
-Work in progress: Morning and Evening Prayer, Rite I and II, Noonday, Compline, the Holy Eucharist, Rite I and II, Holy Baptism, the Burial of the Dead, Rite I and II (and An Order for Burial, a template to start from), and the Celebration and Blessing of a Marriage, so far. The plan: [#1](https://github.com/JTarasovic/officium/issues/1).
+Work in progress: Morning and Evening Prayer, Rite I and II, Noonday, Compline, the Holy Eucharist, Rite I and II, Holy Baptism, the Burial of the Dead, Rite I and II (and An Order for Burial, a template to start from), the Celebration and Blessing of a Marriage and the Blessing of a Civil Marriage (and An Order for Marriage, a template to start from), so far. The plan: [#1](https://github.com/JTarasovic/officium/issues/1).
 
 A parish can add services of its own, written in the same format as officium's: [Your own services](docs/services.md#your-own-services).
 

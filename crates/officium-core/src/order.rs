@@ -28,11 +28,12 @@ pub enum Kind {
     BurialRiteTwo,
     BurialRiteOne,
     Marriage,
+    CivilMarriage,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 12] = [
+    pub const ALL: [Kind; 13] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
@@ -45,6 +46,7 @@ impl Kind {
         Kind::BurialRiteTwo,
         Kind::BurialRiteOne,
         Kind::Marriage,
+        Kind::CivilMarriage,
     ];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
@@ -62,6 +64,7 @@ impl Kind {
             Kind::BurialRiteTwo => "Burial, Rite Two",
             Kind::BurialRiteOne => "Burial, Rite One",
             Kind::Marriage => "Marriage",
+            Kind::CivilMarriage => "Blessing of a Civil Marriage",
         }
     }
 
@@ -80,6 +83,7 @@ impl Kind {
             Kind::BurialRiteTwo => "burial",
             Kind::BurialRiteOne => "burial-rite-one",
             Kind::Marriage => "marriage",
+            Kind::CivilMarriage => "civil-marriage",
         }
     }
 
@@ -97,6 +101,7 @@ impl Kind {
             Kind::BurialRiteTwo => services::BURIAL_2,
             Kind::BurialRiteOne => services::BURIAL_1,
             Kind::Marriage => services::MARRIAGE,
+            Kind::CivilMarriage => services::CIVIL_MARRIAGE,
         }
     }
 }
@@ -568,8 +573,12 @@ mod tests {
     }
 
     fn marriage(choices: &[(&str, &str)], officiant: &str) -> Service {
+        married(Kind::Marriage, choices, officiant)
+    }
+
+    fn married(kind: Kind, choices: &[(&str, &str)], officiant: &str) -> Service {
         let mut order = st_john();
-        order.which = Kind::Marriage.into();
+        order.which = kind.into();
         order.choices.insert("officiant".into(), officiant.into());
         for (c, o) in choices {
             order.choices.insert((*c).into(), (*o).into());
@@ -651,6 +660,59 @@ mod tests {
         assert!(!text.contains("The Blessing of the Marriage"), "{text}");
         assert!(!text.contains("Bless, O Lord"));
         assert!(!text.contains("The Holy Communion"));
+    }
+
+    #[test]
+    fn a_civil_marriage_is_blessed_within_the_eucharist_word_and_continues_with_the_prayers() {
+        let s = married(Kind::CivilMarriage, &[], "priest");
+        assert_eq!(s.title, "The Blessing of a Civil Marriage");
+        let text = lines(&s).join("\n");
+        // The Eucharist's beginning, with the Marriage service's Collect and
+        // Lessons, and always a Gospel.
+        assert_eq!(chosen(&s, "acclamation"), "blessed");
+        assert_eq!(chosen(&s, "song"), "gloria");
+        assert!(text.contains("Almighty God, to you all hearts are open"));
+        assert!(
+            text.contains("O gracious and everliving God, you have created us male and female")
+        );
+        assert_eq!(s.cited[&Lection::First], "Genesis 1:26-28");
+        assert_eq!(s.cited[&Lection::Gospel], "Matthew 5:1-10");
+        let gospel = s.choices.iter().find(|c| c.name == "gospel").unwrap();
+        assert!(gospel.options.iter().all(|(id, _)| id != "none"));
+        assert!(s.sermon);
+        // The promises, the husband's first.
+        assert!(text.contains("John and Mary, you have come here today to seek the blessing"));
+        assert!(text.contains("John, you have taken Mary to be your wife. Do you promise"));
+        assert!(text.contains("Mary, you have taken John to be your husband. Do you promise"));
+        assert!(text.contains("Bless, O Lord, this ring to be a sign of the vows"));
+        assert!(text.contains("Those whom God has joined together let no one put asunder."));
+        // Not the Marriage service's own vows, rings or declaration.
+        assert!(!text.contains("I, John, take you, Mary"));
+        assert!(!text.contains("I give you this ring"));
+        assert!(!text.contains("I pronounce that they are husband and wife"));
+        // Then the Marriage service's Prayers, to its end.
+        assert!(text.contains("Eternal God, creator and preserver of all life"));
+        assert!(text.contains("The Blessing of the Marriage"));
+        assert!(text.contains("When Communion is not to follow"));
+
+        let s = married(
+            Kind::CivilMarriage,
+            &[("eucharist", "with"), ("rings", "two")],
+            "priest",
+        );
+        assert_eq!(chosen(&s, "preface"), "marriage");
+        let text = lines(&s).join("\n");
+        assert!(text.contains("Bless, O Lord, these rings to be signs of the vows"));
+        assert!(text.contains(
+            "Grant that by your Holy Spirit, John and Mary, now joined in Holy Matrimony"
+        ));
+
+        let s = married(
+            Kind::CivilMarriage,
+            &[("ring-blessing", "omitted")],
+            "priest",
+        );
+        assert!(!lines(&s).join("\n").contains("Bless, O Lord"));
     }
 
     fn baptism(date: Date, choices: &[(&str, &str)], officiant: &str) -> Service {

@@ -1,0 +1,60 @@
+// The Lessons of the Celebration and Blessing of a Marriage (BCP 1979 pp.
+// 426–427), and the Psalms between them, which the Blessing of a Civil
+// Marriage uses too (p. 433). The Gospel is each service's: a Communion
+// always has one, and the Blessing of a Civil Marriage too.
+
+choose old-testament label="From the Old Testament" {
+    option genesis-1 label="Genesis 1:26–28: Male and female he created them"
+    option genesis-2 label="Genesis 2:4–9, 15–24: A man cleaves to his wife and they become one flesh"
+    option song label="Song of Solomon 2:10–13; 8:6–7: Many waters cannot quench love"
+    option tobit label="Tobit 8:5b–8 (New English Bible): That she and I may grow old together"
+    option none label="None"
+}
+reading first cite="{old-testament: Genesis 1:26-28|Genesis 2:4-9, 15-24|Song of Solomon 2:10-13; 8:6-7|Tobit 8:5-8|}"
+
+// "Between the Readings, a Psalm, hymn, or anthem may be sung or said.
+// Appropriate Psalms are 67, 127, and 128."
+choose psalm-1 label="After the Old Testament" {
+    option none label="Nothing"
+    option psalm-67 label="Psalm 67" {
+        psalm 67
+    }
+    option psalm-127 label="Psalm 127" {
+        psalm 127
+    }
+    option psalm-128 label="Psalm 128" {
+        psalm 128
+    }
+    option typed label="A psalm typed below" {
+        reading psalm
+    }
+    option hymn label="A hymn or anthem" {
+        hymn psalm-1 label="A hymn or anthem is sung"
+    }
+}
+
+choose new-testament label="From the New Testament" {
+    option corinthians label="1 Corinthians 13:1–13: Love is patient and kind"
+    option ephesians-3 label="Ephesians 3:14–19: The Father from whom every family is named"
+    option ephesians-5 label="Ephesians 5:1–2, 21–33: Walk in love, as Christ loved us"
+    option colossians label="Colossians 3:12–17: Love which binds everything together in harmony"
+    option john label="1 John 4:7–16: Let us love one another for love is of God"
+    option none label="None"
+}
+reading second cite="{new-testament: 1 Corinthians 13:1-13|Ephesians 3:14-19|Ephesians 5:1-2, 21-33|Colossians 3:12-17|1 John 4:7-16|}"
+
+choose psalm-2 label="After the New Testament" {
+    option none label="Nothing"
+    option psalm-67 label="Psalm 67" {
+        psalm 67
+    }
+    option psalm-127 label="Psalm 127" {
+        psalm 127
+    }
+    option psalm-128 label="Psalm 128" {
+        psalm 128
+    }
+    option hymn label="A hymn or anthem" {
+        hymn psalm-2 label="A hymn or anthem is sung"
+    }
+}

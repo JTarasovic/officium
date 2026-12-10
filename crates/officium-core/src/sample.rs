@@ -25,14 +25,15 @@ pub fn morning_prayer_from(date: Date, paper: &str, bibles: Chain) -> (Value, Ve
 /// A service for `date`, its lessons from `bibles`, and the FUMS tokens to
 /// report when it's shown or exported. The offices have a lay officiant; the
 /// Eucharist a priest, and readings typed in as a parish might (not a day's);
-/// the Burial a priest, for a woman, named, with the Eucharist; Marriage a
-/// priest, the couple named, with the Eucharist; Holy Baptism a priest, for
+/// the Burial a priest, for a woman, named, with the Eucharist; Marriage,
+/// and the Blessing of a Civil Marriage, a priest, the couple named, with the
+/// Eucharist; Holy Baptism a priest, for
 /// an infant girl, named, with the Eucharist and readings at Baptism (p.
 /// 928).
 pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
     let eucharist = matches!(kind, Kind::EucharistRiteTwo | Kind::EucharistRiteOne);
     let burial = matches!(kind, Kind::BurialRiteTwo | Kind::BurialRiteOne);
-    let marriage = kind == Kind::Marriage;
+    let marriage = matches!(kind, Kind::Marriage | Kind::CivilMarriage);
     let baptism = kind == Kind::Baptism;
     let priest = eucharist || burial || marriage || baptism;
     let mut order = Order::new(date, if priest { "priest" } else { "lay" });

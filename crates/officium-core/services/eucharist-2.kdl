@@ -2,7 +2,9 @@
 // the Offertory Sentences (pp. 376–377) at the Offertory and the Proper
 // Prefaces (pp. 377–382) in Prayers A and B. The Holy Communion, from the
 // Offertory to Communion, is a shared part (parts/holy-communion-2.kdl), as
-// the pastoral offices have it too. The text is checked against the printed
+// the pastoral offices have it too, and so is the Song of Praise
+// (parts/song-of-praise-2.kdl), with which the Blessing of a Civil Marriage
+// begins. The text is checked against the printed
 // book with the Prayer Book's others (`cargo xtask check`,
 // crates/officium-core/data/bcp/README.md). The format: docs/services.md.
 
@@ -59,67 +61,7 @@ choose purity label="The Collect for Purity" unless="beginning=penitential" {
 // Trisagion" (p. 353).
 heading "The Word of God" when="beginning=penitential"
 
-// "Gloria in excelsis, or the hymn used in place of it, is sung or said from
-// Christmas Day through the Feast of the Epiphany; on Sundays from Easter
-// Day through the Day of Pentecost, on all the days of Easter Week, and on
-// Ascension Day; and at other times as desired; but it is not used on the
-// Sundays or ordinary weekdays of Advent or Lent" (p. 406). The other
-// Sundays and the Major Feasts have it too; ordinary weekdays the Kyrie.
-choose song label="Song of praise" {
-    option gloria label="Glory to God in the highest (Gloria in excelsis)" when="christmas the-epiphany easter-week ascension-day sunday major-feast" unless="advent+sunday lent+sunday" {
-        rubric "All standing"
-        canticle people=#true """
-            Glory to God in the highest,
-                and peace to his people on earth.
-
-            Lord God, heavenly King,
-            almighty God and Father,
-                we worship you, we give you thanks,
-                we praise you for your glory.
-
-            Lord Jesus Christ, only Son of the Father,
-            Lord God, Lamb of God,
-            you take away the sin of the world:
-                have mercy on us;
-            you are seated at the right hand of the Father:
-                receive our prayer.
-
-            For you alone are the Holy One,
-            you alone are the Lord,
-            you alone are the Most High,
-                Jesus Christ,
-                with the Holy Spirit,
-                in the glory of God the Father. Amen.
-            """
-    }
-    // The book sets the people's "Christ, have mercy" in italics.
-    option kyrie label="Lord, have mercy" {
-        versicles {
-            celebrant "Lord, have mercy."
-            people "Christ, have mercy."
-            celebrant "Lord, have mercy."
-        }
-    }
-    option kyrie-eleison label="Kyrie eleison" {
-        versicles {
-            celebrant "Kyrie eleison."
-            people "Christe eleison."
-            celebrant "Kyrie eleison."
-        }
-    }
-    option trisagion label="Holy God (the Trisagion)" {
-        text """
-            Holy God,
-            Holy and Mighty,
-            Holy Immortal One,
-            """
-        people "Have mercy upon us."
-    }
-    // "When appointed, the following hymn or some other song of praise".
-    option hymn label="Some other song of praise" {
-        hymn song label="A song of praise is sung"
-    }
-}
+include "song-of-praise-2"
 
 subheading "The Collect of the Day"
 rubric "The Celebrant says to the people"

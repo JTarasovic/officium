@@ -1,7 +1,10 @@
 // The Celebration and Blessing of a Marriage, BCP 1979 pp. 423–432, with the
-// presentation the Additional Directions give (p. 437). Not here: the
-// Blessing of a Civil Marriage (pp. 433–434), An Order for Marriage (pp.
-// 435–436), an outline rather than a text, and the Banns (p. 437). The text
+// presentation the Additional Directions give (p. 437). Its Collect, its
+// Lessons before the Gospel, and its Prayers to the end are shared parts
+// (parts/marriage-*.kdl), as the Blessing of a Civil Marriage (pp. 433–434,
+// civil-marriage.kdl) has them too. An Order for Marriage (pp. 435–436), an
+// outline rather than a text, is a template to start from
+// (starting/order-for-marriage.kdl). Not here: the Banns (p. 437). The text
 // is checked against the printed book with the Prayer Book's others (`cargo
 // xtask check`, crates/officium-core/data/bcp/README.md). The format:
 // docs/services.md.
@@ -73,70 +76,11 @@ hymn consent label="After the Declaration of Consent"
 
 heading "The Ministry of the Word"
 rubric "The Celebrant then says to the people"
-versicles {
-    celebrant "The Lord be with you."
-    people "And also with you."
-    celebrant "Let us pray."
-}
-text "O gracious and everliving God, you have created us male and female in your image: Look mercifully upon this man and this woman who come to you seeking your blessing, and assist them with your grace, that with true fidelity and steadfast love they may honor and keep the promises and vows they make; through Jesus Christ our Savior, who lives and reigns with you in the unity of the Holy Spirit, one God, for ever and ever. Amen."
+include "marriage-collect"
 
 rubric "Then one or more of the following passages from Holy Scripture is read. If there is to be a Communion, a passage from the Gospel always concludes the Readings."
 
-choose old-testament label="From the Old Testament" {
-    option genesis-1 label="Genesis 1:26–28: Male and female he created them"
-    option genesis-2 label="Genesis 2:4–9, 15–24: A man cleaves to his wife and they become one flesh"
-    option song label="Song of Solomon 2:10–13; 8:6–7: Many waters cannot quench love"
-    option tobit label="Tobit 8:5b–8 (New English Bible): That she and I may grow old together"
-    option none label="None"
-}
-reading first cite="{old-testament: Genesis 1:26-28|Genesis 2:4-9, 15-24|Song of Solomon 2:10-13; 8:6-7|Tobit 8:5-8|}"
-
-// "Between the Readings, a Psalm, hymn, or anthem may be sung or said.
-// Appropriate Psalms are 67, 127, and 128."
-choose psalm-1 label="After the Old Testament" {
-    option none label="Nothing"
-    option psalm-67 label="Psalm 67" {
-        psalm 67
-    }
-    option psalm-127 label="Psalm 127" {
-        psalm 127
-    }
-    option psalm-128 label="Psalm 128" {
-        psalm 128
-    }
-    option typed label="A psalm typed below" {
-        reading psalm
-    }
-    option hymn label="A hymn or anthem" {
-        hymn psalm-1 label="A hymn or anthem is sung"
-    }
-}
-
-choose new-testament label="From the New Testament" {
-    option corinthians label="1 Corinthians 13:1–13: Love is patient and kind"
-    option ephesians-3 label="Ephesians 3:14–19: The Father from whom every family is named"
-    option ephesians-5 label="Ephesians 5:1–2, 21–33: Walk in love, as Christ loved us"
-    option colossians label="Colossians 3:12–17: Love which binds everything together in harmony"
-    option john label="1 John 4:7–16: Let us love one another for love is of God"
-    option none label="None"
-}
-reading second cite="{new-testament: 1 Corinthians 13:1-13|Ephesians 3:14-19|Ephesians 5:1-2, 21-33|Colossians 3:12-17|1 John 4:7-16|}"
-
-choose psalm-2 label="After the New Testament" {
-    option none label="Nothing"
-    option psalm-67 label="Psalm 67" {
-        psalm 67
-    }
-    option psalm-127 label="Psalm 127" {
-        psalm 127
-    }
-    option psalm-128 label="Psalm 128" {
-        psalm 128
-    }
-    option hymn label="A hymn or anthem" {
-        hymn psalm-2 label="A hymn or anthem is sung"
-    }
-}
+include "marriage-lessons"
 
 choose gospel label="The Gospel" {
     option matthew-5 label="Matthew 5:1–10: The Beatitudes"
@@ -195,106 +139,4 @@ versicles {
     people "Amen."
 }
 
-subheading "The Prayers"
-// "If Communion is to follow, the Lord's Prayer may be omitted here": it's
-// said at the Communion. Its form is the Communion's choice too.
-choose lords-prayer-here label="The Lord’s Prayer at the Prayers" {
-    option said label="Said" {
-        rubric "All standing, the Celebrant says"
-        text "Let us pray together in the words our Savior taught us."
-        rubric "People and Celebrant"
-        choose lords-prayer label="The Lord’s Prayer" {
-            option traditional label="Traditional" {
-                canticle people=#true """
-                    Our Father, who art in heaven,
-                        hallowed be thy Name,
-                        thy kingdom come,
-                        thy will be done,
-                        on earth as it is in heaven.
-                    Give us this day our daily bread.
-                    And forgive us our trespasses,
-                        as we forgive those
-                        who trespass against us.
-                    And lead us not into temptation,
-                        but deliver us from evil.
-                    For thine is the kingdom,
-                        and the power, and the glory,
-                        for ever and ever. Amen.
-                    """
-            }
-            option contemporary label="Contemporary" {
-                canticle people=#true """
-                    Our Father in heaven,
-                        hallowed be your Name,
-                        your kingdom come,
-                        your will be done,
-                        on earth as in heaven.
-                    Give us today our daily bread.
-                    Forgive us our sins
-                        as we forgive those
-                        who sin against us.
-                    Save us from the time of trial,
-                        and deliver us from evil.
-                    For the kingdom, the power,
-                        and the glory are yours,
-                        now and for ever. Amen.
-                    """
-            }
-        }
-    }
-    option omitted label="Omitted: said at the Communion" when="eucharist=with"
-}
-
-rubric "The Deacon or other person appointed reads the following prayers, to which the People respond, saying, Amen."
-// "If there is not to be a Communion, one or more of the prayers may be
-// omitted."
-text "Let us pray."
-text "Eternal God, creator and preserver of all life, author of salvation, and giver of all grace: Look with favor upon the world you have made, and for which your Son gave his life, and especially upon this man and this woman whom you make one flesh in Holy Matrimony. Amen."
-text "Give them wisdom and devotion in the ordering of their common life, that each may be to the other a strength in need, a counselor in perplexity, a comfort in sorrow, and a companion in joy. Amen."
-text "Grant that their wills may be so knit together in your will, and their spirits in your Spirit, that they may grow in love and peace with you and one another all the days of their life. Amen."
-text "Give them grace, when they hurt each other, to recognize and acknowledge their fault, and to seek each other’s forgiveness and yours. Amen."
-text "Make their life together a sign of Christ’s love to this sinful and broken world, that unity may overcome estrangement, forgiveness heal guilt, and joy conquer despair. Amen."
-// Marked in the margin.
-choose children label="Bestow on them, if it is your will, the gift and heritage of children" {
-    option said label="Said" {
-        text "Bestow on them, if it is your will, the gift and heritage of children, and the grace to bring them up to know you, to love you, and to serve you. Amen."
-    }
-    option omitted label="Not said"
-}
-text "Give them such fulfillment of their mutual affection that they may reach out in love and concern for others. Amen."
-text "Grant that all married persons who have witnessed these vows may find their lives strengthened and their loyalties confirmed. Amen."
-text "Grant that the bonds of our common humanity, by which all your children are united one to another, and the living to the dead, may be so transformed by your grace, that your will may be done on earth as it is in heaven; where, O Father, with your Son and the Holy Spirit, you live and reign in perfect unity, now and for ever. Amen."
-
-// "A deacon may use the service which follows, omitting the nuptial blessing
-// which follows The Prayers" (p. 422).
-heading "The Blessing of the Marriage" when="officiant=priest"
-rubric "The people remain standing. The husband and wife kneel, and the Priest says one of the following prayers" when="officiant=priest"
-choose blessing label="The Blessing of the Marriage" when="officiant=priest" {
-    option gracious label="Most gracious God" {
-        text "Most gracious God, we give you thanks for your tender love in sending Jesus Christ to come among us, to be born of a human mother, and to make the way of the cross to be the way of life. We thank you, also, for consecrating the union of man and woman in his Name. By the power of your Holy Spirit, pour out the abundance of your blessing upon this man and this woman. Defend them from every enemy. Lead them into all peace. Let their love for each other be a seal upon their hearts, a mantle about their shoulders, and a crown upon their foreheads. Bless them in their work and in their companionship; in their sleeping and in their waking; in their joys and in their sorrows; in their life and in their death. Finally, in your mercy, bring them to that table where your saints feast for ever in your heavenly home; through Jesus Christ our Lord, who with you and the Holy Spirit lives and reigns, one God, for ever and ever. Amen."
-    }
-    option consecrated label="O God, you have so consecrated the covenant of marriage" {
-        text "O God, you have so consecrated the covenant of marriage that in it is represented the spiritual unity between Christ and his Church: Send therefore your blessing upon these your servants, that they may so love, honor, and cherish each other in faithfulness and patience, in wisdom and true godliness, that their home may be a haven of blessing and peace; through Jesus Christ our Lord, who lives and reigns with you and the Holy Spirit, one God, now and for ever. Amen."
-    }
-}
-rubric "The husband and wife still kneeling, the Priest adds this blessing" when="officiant=priest"
-text "God the Father, God the Son, God the Holy Spirit, bless, preserve, and keep you; the Lord mercifully with his favor look upon you, and fill you with all spiritual benediction and grace; that you may faithfully live together in this life, and in the age to come have life everlasting. Amen." when="officiant=priest"
-
-subheading "The Peace"
-rubric "The Celebrant may say to the people"
-versicles {
-    celebrant "The peace of the Lord be always with you."
-    people "And also with you."
-}
-rubric "The newly married couple then greet each other, after which greetings may be exchanged throughout the congregation."
-rubric "When Communion is not to follow, the wedding party leaves the church. A hymn, psalm, or anthem may be sung, or instrumental music may be played." unless="eucharist=with"
-hymn recessional label="As the wedding party leaves" unless="eucharist=with"
-
-subheading "At the Eucharist" when="eucharist=with"
-rubric "The liturgy continues with the Offertory, at which the newly married couple may present the offerings of bread and wine." when="eucharist=with"
-rubric "At the Communion, it is appropriate that the newly married couple receive Communion first, after the ministers." when="eucharist=with"
-include "holy-communion-2" when="eucharist=with" preface=marriage
-rubric "In place of the usual postcommunion prayer, the following is said" when="eucharist=with"
-text "O God, the giver of all that is true and lovely and gracious: We give you thanks for binding us together in these holy mysteries of the Body and Blood of your Son Jesus Christ. Grant that by your Holy Spirit, {man} and {woman}, now joined in Holy Matrimony, may become one in heart and soul, live in fidelity and peace, and obtain those eternal joys prepared for all who love you; for the sake of Jesus Christ our Lord. Amen." when="eucharist=with"
-rubric "As the wedding party leaves the church, a hymn, psalm, or anthem may be sung; or instrumental music may be played." when="eucharist=with"
-hymn recessional label="As the wedding party leaves" when="eucharist=with"
+include "marriage-prayers"

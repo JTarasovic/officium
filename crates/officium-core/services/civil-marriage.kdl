@@ -1,0 +1,124 @@
+// The Blessing of a Civil Marriage, BCP 1979 pp. 433–434. "The Rite begins
+// as prescribed for celebrations of the Holy Eucharist, using the Collect
+// and Lessons appointed in the Marriage service": the Word of God of Rite
+// Two, whose language the Marriage service's is, with the Marriage service's
+// Collect and Lessons (parts/marriage-collect.kdl, parts/marriage-lessons.kdl).
+// "The service continues with The Prayers on page 428": the Marriage
+// service's Prayers, to its end (parts/marriage-prayers.kdl). The text is
+// checked against the printed book with the Prayer Book's others (`cargo
+// xtask check`, crates/officium-core/data/bcp/README.md). The format:
+// docs/services.md.
+
+title "The Blessing of a Civil Marriage"
+
+// The book's "N. and N.": the husband's name first, as he is addressed
+// first. The Marriage service's Prayers name them as its man and woman.
+person man label="The husband"
+person woman label="The wife"
+
+// A priest pronounces the nuptial blessing, and celebrates (p. 422).
+choose eucharist label="The Holy Eucharist" when="officiant=priest" {
+    option without label="Without the Eucharist"
+    option with label="With the Holy Eucharist"
+}
+
+heading "The Word of God"
+hymn opening label="A hymn, psalm, or anthem may be sung"
+
+rubric "The people standing, the Celebrant says"
+choose acclamation label="Opening acclamation" {
+    option blessed label="Blessed be God: Father, Son, and Holy Spirit" {
+        versicles {
+            celebrant "Blessed be God: Father, Son, and Holy Spirit."
+            people "And blessed be his kingdom, now and for ever. Amen."
+        }
+    }
+    // "In place of the above, from Easter Day through the Day of Pentecost".
+    option easter label="Alleluia. Christ is risen." when=easter {
+        versicles {
+            celebrant "Alleluia. Christ is risen."
+            people "The Lord is risen indeed. Alleluia."
+        }
+    }
+    // "In Lent and on other penitential occasions".
+    option lent label="Bless the Lord who forgives all our sins" when=lent {
+        versicles {
+            celebrant "Bless the Lord who forgives all our sins."
+            people "His mercy endures for ever."
+        }
+    }
+}
+
+choose purity label="The Collect for Purity" {
+    option said label="Said" {
+        rubric "The Celebrant says"
+        text "Almighty God, to you all hearts are open, all desires known, and from you no secrets are hid: Cleanse the thoughts of our hearts by the inspiration of your Holy Spirit, that we may perfectly love you, and worthily magnify your holy Name; through Christ our Lord. Amen."
+    }
+    option omitted label="Omitted"
+}
+
+include "song-of-praise-2"
+
+subheading "The Collect"
+rubric "The Celebrant says to the people"
+include "marriage-collect"
+
+subheading "The Lessons"
+rubric "The people sit. One or two Lessons, as appointed, are read."
+include "marriage-lessons"
+
+// "After the Gospel (and homily)": there is always a Gospel.
+choose gospel label="The Gospel" {
+    option matthew-5 label="Matthew 5:1–10: The Beatitudes"
+    option matthew-5-13 label="Matthew 5:13–16: You are the light … Let your light so shine"
+    option matthew-7 label="Matthew 7:21, 24–29: Like a wise man who built his house upon the rock"
+    option mark label="Mark 10:6–9, 13–16: They are no longer two but one"
+    option john label="John 15:9–12: Love one another as I have loved you"
+}
+reading gospel response="Glory to you, Lord Christ." cite="{gospel: Matthew 5:1-10|Matthew 5:13-16|Matthew 7:21, 24-29|Mark 10:6-9, 13-16|John 15:9-12}" {
+    rubric "After the Gospel, the Reader says"
+    versicles {
+        reader "The Gospel of the Lord."
+        people "Praise to you, Lord Christ."
+    }
+}
+
+subheading "The Sermon"
+sermon
+
+// Not the book's heading: the Word of God's end, and the promises.
+subheading "The Promises"
+rubric "After the Gospel (and homily), the husband and wife stand before the Celebrant, who addresses them in these or similar words"
+text "{man} and {woman}, you have come here today to seek the blessing of God and of his Church upon your marriage. I require, therefore, that you promise, with the help of God, to fulfill the obligations which Christian Marriage demands."
+rubric "The Celebrant then addresses the husband, saying"
+text "{man}, you have taken {woman} to be your wife. Do you promise to love her, comfort her, honor and keep her, in sickness and in health; and, forsaking all others, to be faithful to her as long as you both shall live?"
+rubric "The Husband answers"
+text "I do."
+rubric "The Celebrant then addresses the wife, saying"
+text "{woman}, you have taken {man} to be your husband. Do you promise to love him, comfort him, honor and keep him, in sickness and in health; and, forsaking all others, to be faithful to him as long as you both shall live?"
+rubric "The Wife answers"
+text "I do."
+rubric "The Celebrant then addresses the congregation, saying"
+text "Will you who have witnessed these promises do all in your power to uphold these two persons in their marriage?"
+versicles {
+    people "We will."
+}
+
+choose ring-blessing label="The blessing of the rings" when="officiant=priest" {
+    option blessed label="Blessed" {
+        choose rings label="The rings" {
+            option one label="One ring, the wife’s"
+            option two label="A ring for each"
+        }
+        rubric "If a ring or rings are to be blessed, the wife extends her hand (and the husband extends his hand) toward the Priest, who says"
+        text "Bless, O Lord, {rings: this ring|these rings} to be {rings: a sign|signs} of the vows by which this man and this woman have bound themselves to each other; through Jesus Christ our Lord. Amen."
+    }
+    option omitted label="Not blessed"
+}
+
+rubric "The Celebrant joins the right hands of the husband and wife and says"
+text "Those whom God has joined together let no one put asunder."
+rubric "The Congregation responds"
+text "Amen."
+
+include "marriage-prayers"

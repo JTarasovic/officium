@@ -9,7 +9,8 @@
 //! typed in; with `--burial`, the Burial of the Dead, Rite Two (Rite One with
 //! `--rite-one`), for a woman, with the Eucharist; with `--marriage`, the
 //! Celebration and Blessing of a Marriage, with the Eucharist; with
-//! `--baptism`, Holy Baptism, of an infant, with the Eucharist.
+//! `--civil-marriage`, the Blessing of a Civil Marriage, with the Eucharist;
+//! with `--baptism`, Holy Baptism, of an infant, with the Eucharist.
 //!
 //! With an API.bible key kept (`--example api-key`), the lessons are the
 //! CEV's, and their FUMS tokens are reported for each PDF written.
@@ -30,6 +31,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Kind::Baptism
     } else if flag("--marriage") {
         Kind::Marriage
+    } else if flag("--civil-marriage") {
+        Kind::CivilMarriage
     } else if flag("--burial") && flag("--rite-one") {
         Kind::BurialRiteOne
     } else if flag("--burial") {
