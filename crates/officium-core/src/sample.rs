@@ -25,11 +25,14 @@ pub fn morning_prayer_from(date: Date, paper: &str, bibles: Chain) -> (Value, Ve
 /// A service for `date`, its lessons from `bibles`, and the FUMS tokens to
 /// report when it's shown or exported. The offices have a lay officiant; the
 /// Eucharist a priest, and readings typed in as a parish might (not a day's);
-/// the Burial a priest, for a woman, named, with the Eucharist.
+/// the Burial a priest, for a woman, named, with the Eucharist; Marriage a
+/// priest, the couple named, with the Eucharist.
 pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
     let eucharist = matches!(kind, Kind::EucharistRiteTwo | Kind::EucharistRiteOne);
     let burial = matches!(kind, Kind::BurialRiteTwo | Kind::BurialRiteOne);
-    let mut order = Order::new(date, if eucharist || burial { "priest" } else { "lay" });
+    let marriage = kind == Kind::Marriage;
+    let priest = eucharist || burial || marriage;
+    let mut order = Order::new(date, if priest { "priest" } else { "lay" });
     order.kind = kind;
     if burial {
         order.people.insert(
@@ -42,6 +45,21 @@ pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value
         for (choice, option) in [("deceased", "woman"), ("eucharist", "with")] {
             order.choices.insert(choice.into(), option.into());
         }
+    }
+    if marriage {
+        for (who, name, full) in [
+            ("man", "John", "John Smith"),
+            ("woman", "Mary", "Mary Jones"),
+        ] {
+            order.people.insert(
+                who.into(),
+                Named {
+                    name: name.into(),
+                    full: full.into(),
+                },
+            );
+        }
+        order.choices.insert("eucharist".into(), "with".into());
     }
     if eucharist {
         order.readings = [

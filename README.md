@@ -4,7 +4,7 @@
 
 Episcopal services for a given day, from the Book of Common Prayer (1979), to PDF and DOCX.
 
-Work in progress: Morning and Evening Prayer, Rite I and II, Noonday, Compline, the Holy Eucharist, Rite I and II, and the Burial of the Dead, Rite I and II, so far. The plan: [#1](https://github.com/JTarasovic/officium/issues/1).
+Work in progress: Morning and Evening Prayer, Rite I and II, Noonday, Compline, the Holy Eucharist, Rite I and II, and the Burial of the Dead, Rite I and II, and the Celebration and Blessing of a Marriage, so far. The plan: [#1](https://github.com/JTarasovic/officium/issues/1).
 
 ## Installing
 
