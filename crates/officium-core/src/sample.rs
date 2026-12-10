@@ -28,7 +28,7 @@ pub fn morning_prayer_from(date: Date, paper: &str, bibles: Chain) -> (Value, Ve
 /// the Burial a priest, for a woman, named, with the Eucharist.
 pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value, Vec<String>) {
     let eucharist = matches!(kind, Kind::EucharistRiteTwo | Kind::EucharistRiteOne);
-    let burial = kind == Kind::BurialRiteTwo;
+    let burial = matches!(kind, Kind::BurialRiteTwo | Kind::BurialRiteOne);
     let mut order = Order::new(date, if eucharist || burial { "priest" } else { "lay" });
     order.kind = kind;
     if burial {
