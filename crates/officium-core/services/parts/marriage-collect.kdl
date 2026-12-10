@@ -1,0 +1,10 @@
+// The Collect of the Celebration and Blessing of a Marriage (BCP 1979 p.
+// 425), which the Blessing of a Civil Marriage uses too: "using the Collect
+// and Lessons appointed in the Marriage service" (p. 433).
+
+versicles {
+    celebrant "The Lord be with you."
+    people "And also with you."
+    celebrant "Let us pray."
+}
+text "O gracious and everliving God, you have created us male and female in your image: Look mercifully upon this man and this woman who come to you seeking your blessing, and assist them with your grace, that with true fidelity and steadfast love they may honor and keep the promises and vows they make; through Jesus Christ our Savior, who lives and reigns with you in the unity of the Holy Spirit, one God, for ever and ever. Amen."

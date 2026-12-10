@@ -1,0 +1,81 @@
+// An Order for Marriage (BCP 1979, pp. 435–436): a template to start from.
+//
+// "If it is desired to celebrate a marriage otherwise than as provided on
+// page 423 of this Book, this Order is used." The book gives the order of the
+// service, and the vows, not the rest of its words: its directions are here
+// as rubrics, in order, with places for the readings, the hymns and the
+// homily. Write your parish's own words after each (`text`, `people`,
+// `versicles`, `psalm`: docs/services.md), and take out the directions you'd
+// rather not print. Write `{man}` and `{woman}` where their names go.
+//
+// "Normally, the celebrant is a priest or bishop. Where permitted by civil
+// law, and when no priest or bishop is available, a deacon may function as
+// celebrant, but does not pronounce a nuptial blessing."
+
+title "An Order for Marriage"
+// Say here where your own words come from, and any permission to print them.
+source "The order of the service and the vows are from the Book of Common Prayer (1979) of the Episcopal Church, in the public domain."
+
+person man label="The man"
+person woman label="The woman"
+
+// "If there is to be a Communion": a priest presides at it.
+choose eucharist label="The Holy Eucharist" when="officiant=priest" {
+    option without label="Without the Eucharist"
+    option with label="With the Holy Eucharist"
+}
+
+rubric "The laws of the State and the canons of this Church having been complied with, the man and the woman, together with their witnesses, families, and friends assemble in the church or in some other convenient place."
+hymn entrance label="At the entrance"
+
+rubric "The teaching of the Church concerning Holy Matrimony, as it is declared in the formularies and canons of this Church, is briefly stated."
+// The statement.
+
+rubric "The intention of the man and the woman to enter the state of matrimony, and their free consent, is publicly ascertained."
+// The questions, and their answers.
+
+rubric "One or more Readings, one of which is always from Holy Scripture, may precede the exchange of vows. If there is to be a Communion, a Reading from the Gospel is always included."
+reading first
+reading psalm
+reading second
+reading gospel response="Glory to you, Lord Christ."
+// A homily, if there is one: `sermon`.
+
+rubric "The vows of the man and woman are exchanged, using the following form"
+// The book prints each vow once, for either to say: "(wife) (husband)",
+// and "(plight) (give)", the man's and the woman's of the older books.
+choose vows label="The vows" {
+    option contemporary label="In the Name of God, I, N., take you, N." {
+        text "In the Name of God, I, {man}, take you, {woman}, to be my wife, to have and to hold from this day forward, for better for worse, for richer for poorer, in sickness and in health, to love and to cherish, until we are parted by death. This is my solemn vow."
+        text "In the Name of God, I, {woman}, take you, {man}, to be my husband, to have and to hold from this day forward, for better for worse, for richer for poorer, in sickness and in health, to love and to cherish, until we are parted by death. This is my solemn vow."
+    }
+    option traditional label="I, N., take thee N., to my wedded wife (husband)" {
+        text "I, {man}, take thee {woman}, to my wedded wife, to have and to hold from this day forward, for better for worse, for richer for poorer, in sickness and in health, to love and to cherish, till death us do part, according to God’s holy ordinance; and thereto I plight thee my troth."
+        text "I, {woman}, take thee {man}, to my wedded husband, to have and to hold from this day forward, for better for worse, for richer for poorer, in sickness and in health, to love and to cherish, till death us do part, according to God’s holy ordinance; and thereto I give thee my troth."
+    }
+}
+
+rubric "The Celebrant declares the union of the man and woman as husband and wife, in the Name of the Father, and of the Son, and of the Holy Spirit."
+// The declaration.
+
+rubric "Prayers are offered for the husband and wife, for their life together, for the Christian community, and for the world."
+// The prayers.
+
+rubric "A priest or bishop pronounces a solemn blessing upon the couple." when="officiant=priest"
+// The blessing.
+
+subheading "The Peace"
+rubric "If there is no Communion, the service concludes with the Peace, the husband and wife first greeting each other. The Peace may be exchanged throughout the assembly." unless="eucharist=with"
+rubric "If there is to be a Communion, the service continues with the Peace and the Offertory. The Holy Eucharist may be celebrated either according to Rite One or Rite Two in this Book, or according to the Order on page 401." when="eucharist=with"
+// The Peace, in Rite Two's words.
+versicles {
+    celebrant "The peace of the Lord be always with you."
+    people "And also with you."
+}
+hymn recessional label="As the wedding party leaves" unless="eucharist=with"
+
+// The Holy Communion of Rite Two, with the Marriage service's preface. For
+// Rite One's: `include "holy-communion-1"`.
+include "holy-communion-2" when="eucharist=with" preface=marriage
+// The prayer after Communion.
+hymn recessional label="As the wedding party leaves" when="eucharist=with"

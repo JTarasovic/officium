@@ -103,10 +103,16 @@ pub fn add(folder: &Path, from: &Path) -> Result<PathBuf, String> {
 
 /// The templates to start from (`services/starting/`): the book's outlines,
 /// whose words are the parish's own. Each by the name its copy is given.
-pub const STARTING: &[(&str, &str)] = &[(
-    "order-for-burial",
-    include_str!("../services/starting/order-for-burial.kdl"),
-)];
+pub const STARTING: &[(&str, &str)] = &[
+    (
+        "order-for-burial",
+        include_str!("../services/starting/order-for-burial.kdl"),
+    ),
+    (
+        "order-for-marriage",
+        include_str!("../services/starting/order-for-marriage.kdl"),
+    ),
+];
 
 /// The titles of the templates to start from, in `STARTING`'s order.
 pub fn starting() -> Vec<String> {
@@ -275,7 +281,7 @@ hymn first label="A carol"
 
     #[test]
     fn a_template_to_start_from_is_written_into_the_folder_once_and_builds() {
-        assert_eq!(starting(), ["An Order for Burial"]);
+        assert_eq!(starting(), ["An Order for Burial", "An Order for Marriage"]);
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("services");
 
@@ -303,6 +309,41 @@ hymn first label="A carol"
             s.acknowledgments(),
             [
                 "The order of the service is from the Book of Common Prayer (1979) of the Episcopal Church, in the public domain."
+            ]
+        );
+    }
+
+    #[test]
+    fn the_order_for_marriage_builds_with_the_vows_in_either_form() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("services");
+        let to = start(&folder, 1).unwrap();
+        assert_eq!(to, folder.join("order-for-marriage.kdl"));
+
+        let s = built(Parish::read(&to).unwrap());
+        assert_eq!(s.title, "An Order for Marriage");
+        assert!(!s.sermon);
+        assert_eq!(s.readings, Lection::ALL);
+        assert_eq!(
+            s.hymns.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            ["entrance", "recessional"]
+        );
+        let vows = s
+            .choices
+            .iter()
+            .find(|c| c.name == "vows")
+            .expect("the vows are a choice");
+        assert_eq!(
+            vows.options
+                .iter()
+                .map(|(id, _)| id.as_str())
+                .collect::<Vec<_>>(),
+            ["contemporary", "traditional"]
+        );
+        assert_eq!(
+            s.acknowledgments(),
+            [
+                "The order of the service and the vows are from the Book of Common Prayer (1979) of the Episcopal Church, in the public domain."
             ]
         );
     }

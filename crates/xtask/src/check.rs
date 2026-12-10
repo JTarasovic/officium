@@ -475,7 +475,7 @@ fn eucharist_2() -> Corpus {
         "eucharist, rite two",
         &eucharist_texts(
             officium_core::service::services::EUCHARIST_2,
-            &["holy-communion-2", "after-communion-2"],
+            &["song-of-praise-2", "holy-communion-2", "after-communion-2"],
         ),
         355..=382,
         &[
@@ -806,9 +806,10 @@ fn marriage() -> Corpus {
     let t = officium_core::service::Template::parse(officium_core::service::services::MARRIAGE)
         .expect("the template parses");
     // The presentation is the Additional Directions' (p. 437), where the
-    // service points to them: read against the scan.
+    // service points to them: read against the scan. Its Collect, Lessons
+    // and Prayers are shared parts, the book's text here.
     let texts: Vec<_> = t
-        .texts_and_rubrics()
+        .texts_and_rubrics_with(&["marriage-collect", "marriage-lessons", "marriage-prayers"])
         .into_iter()
         .skip(1)
         .filter(|(at, text)| {
@@ -842,6 +843,73 @@ fn marriage() -> Corpus {
     }
 }
 
+/// The Blessing of a Civil Marriage: its own words, after the Gospel. Its
+/// beginning is the Eucharist's, Rite Two, and its Collect, Lessons and
+/// Prayers the Marriage service's, checked with them.
+fn civil_marriage() -> Corpus {
+    let t =
+        officium_core::service::Template::parse(officium_core::service::services::CIVIL_MARRIAGE)
+            .expect("the template parses");
+    let texts: Vec<_> = t
+        .texts_and_rubrics()
+        .into_iter()
+        .skip_while(|(_, text)| !text.starts_with("After the Gospel (and homily)"))
+        .collect();
+    Corpus {
+        name: "blessing of a civil marriage",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: true,
+        italics: true,
+        numbered: false,
+        wikisource: 433..=434,
+        bcponline: &["PastoralOffices/civilmarriage.html"],
+        spans: vec![(
+            "After the Gospel (and homily)".into(),
+            "The Congregation responds".into(),
+        )],
+    }
+}
+
+/// An Order for Marriage (`services/starting/`): its directions, which the
+/// book numbers, and the vows, which it prints once for either to say: the
+/// man's are checked. The Peace and the Holy Communion are Rite Two's.
+fn order_for_marriage() -> Corpus {
+    let (_, src) = officium_core::parish::STARTING
+        .iter()
+        .find(|(name, _)| *name == "order-for-marriage")
+        .expect("the template is there");
+    let t = officium_core::service::Template::parse(src).expect("the template parses");
+    let peace = [
+        "The Peace",
+        "The peace of the Lord be always with you.",
+        "And also with you.",
+    ];
+    let texts: Vec<_> = t
+        .texts_and_rubrics()
+        .into_iter()
+        .skip(1)
+        .filter(|(at, text)| !(at == "The Peace" && peace.contains(&text.as_str())))
+        .filter(|(at, text)| !(at.starts_with("The vows:") && text.contains("husband")))
+        // The people's response to the Gospel is Rite Two's.
+        .filter(|(_, text)| text != "Glory to you, Lord Christ.")
+        .collect();
+    Corpus {
+        name: "an order for marriage",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: false,
+        italics: true,
+        numbered: true,
+        wikisource: 435..=436,
+        bcponline: &["PastoralOffices/an_order_for_marriage.html"],
+        spans: vec![(
+            "The laws of the State".into(),
+            "according to the Order on page 401".into(),
+        )],
+    }
+}
+
 /// The Psalter's headings, which aren't the psalms' text: "Book Two",
 /// "Second Day: Morning Prayer".
 fn furniture(l: &Line) -> bool {
@@ -862,13 +930,17 @@ fn numbering(l: &Line) -> bool {
 
 /// The line without the number before its words: "1. The body".
 fn unnumbered(mut l: Line) -> Line {
+    // After the italics the line begins with, as bcponline's numbered
+    // rubrics do (p. 435).
     let t = l.text.trim_start();
+    let marks = t.len() - t.trim_start_matches([ITALIC, ROMAN]).len();
+    let (marks, t) = t.split_at(marks);
     let digits = t.chars().take_while(char::is_ascii_digit).count();
     if digits > 0
         && let Some(rest) = t[digits..].strip_prefix('.')
         && rest.starts_with(char::is_whitespace)
     {
-        l.text = rest.trim_start().to_owned();
+        l.text = format!("{marks}{}", rest.trim_start());
     }
     l
 }
@@ -1055,7 +1127,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 24] {
+fn corpora() -> [Corpus; 26] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -1080,24 +1152,23 @@ fn corpora() -> [Corpus; 24] {
         burial_prayers_2(),
         order_for_burial(),
         marriage(),
+        civil_marriage(),
+        order_for_marriage(),
         baptism(),
     ]
 }
 
 /// The witnesses' pages for texts still to be written: the directions
-/// around Holy Baptism and Marriage, their other forms (Conditional and
-/// Emergency Baptism, the Blessing of a Civil Marriage, An Order for
-/// Marriage). They're fetched with the rest, so that each text's pull
+/// around Holy Baptism and Marriage, and Baptism's other forms (Conditional
+/// and Emergency Baptism). They're fetched with the rest, so that each text's pull
 /// request is checked offline as the others are. A text's pages come off
 /// these lists when its corpus lists them.
 const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 4] =
-    [298..=298, 312..=314, 422..=422, 433..=438];
+    [298..=298, 312..=314, 422..=422, 437..=438];
 const COMING_BCPONLINE: &[&str] = &[
     "Baptism/concernbaptism.html",
     "Baptism/adddirectbaptism.html",
     "PastoralOffices/concernmarriage.html",
-    "PastoralOffices/civilmarriage.html",
-    "PastoralOffices/an_order_for_marriage.html",
     "PastoralOffices/adddirectmarriage.html",
     "PastoralOffices/concernburial1.html",
     "PastoralOffices/concernburial2.html",

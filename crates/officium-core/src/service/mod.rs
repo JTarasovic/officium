@@ -364,11 +364,17 @@ impl Template {
     /// of a service whose book sets words in its texts in italics, as the
     /// pastoral offices do *N.* and *him*, and so can't leave italics out.
     pub fn texts_and_rubrics(&self) -> Vec<(String, String)> {
+        self.texts_and_rubrics_with(&[])
+    }
+
+    /// As `texts_and_rubrics`, with the shared parts named in `parts` walked
+    /// as the service's own text, as `texts_with_parts` has them.
+    pub fn texts_and_rubrics_with(&self, parts: &[&str]) -> Vec<(String, String)> {
         self.walk_texts(Walk {
             subheadings: true,
             rubrics: true,
             parts: false,
-            own: &[],
+            own: parts,
         })
     }
 
@@ -844,6 +850,8 @@ pub mod services {
     pub const BAPTISM: &str = include_str!("../../services/baptism.kdl");
     /// The Celebration and Blessing of a Marriage.
     pub const MARRIAGE: &str = include_str!("../../services/marriage.kdl");
+    /// The Blessing of a Civil Marriage.
+    pub const CIVIL_MARRIAGE: &str = include_str!("../../services/civil-marriage.kdl");
 
     /// The parts several services share, by name: `include "<name>"`.
     pub const PARTS: &[(&str, &str)] = &[
@@ -872,6 +880,18 @@ pub mod services {
             include_str!("../../services/parts/holy-communion-2.kdl"),
         ),
         (
+            "marriage-collect",
+            include_str!("../../services/parts/marriage-collect.kdl"),
+        ),
+        (
+            "marriage-lessons",
+            include_str!("../../services/parts/marriage-lessons.kdl"),
+        ),
+        (
+            "marriage-prayers",
+            include_str!("../../services/parts/marriage-prayers.kdl"),
+        ),
+        (
             "penitential-order-1",
             include_str!("../../services/parts/penitential-order-1.kdl"),
         ),
@@ -882,6 +902,10 @@ pub mod services {
         (
             "prayers-of-the-people",
             include_str!("../../services/parts/prayers-of-the-people.kdl"),
+        ),
+        (
+            "song-of-praise-2",
+            include_str!("../../services/parts/song-of-praise-2.kdl"),
         ),
     ];
 

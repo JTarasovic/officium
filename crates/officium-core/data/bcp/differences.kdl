@@ -697,6 +697,31 @@ difference "bcponline" "At the Eucharist" ours="" theirs="then" why="p. 432 prin
 difference "bcponline" "At the Eucharist" ours="" theirs="Preface of Marriage" why="The Eucharist's preface, chosen in its Holy Communion (parts/holy-communion-2.kdl)"
 difference "bcponline" "At the Eucharist" ours=";" theirs="," why="p. 432 prints \"may be sung; or instrumental music\""
 
+// The Blessing of a Civil Marriage (pp. 433–434), its rubrics with it, after
+// the Gospel: the rest is the Eucharist's and the Marriage service's.
+
+difference "bcponline" "The Promises" ours="" theirs="People" why="bcponline sets the speaker as a rubric, on the line of the words (p. 434)"
+
+// An Order for Marriage (pp. 435–436): its directions, and the vows.
+
+difference "wikisource" "The vows: In the Name of God, I, N., take you, N." ours="" theirs="(" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "wikisource" "The vows: In the Name of God, I, N., take you, N." ours="" theirs=") (husband)" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "wikisource" "The vows: In the Name of God, I, N., take you, N." ours="" theirs="or this" why="Between the book's alternatives, of which the service prints the one chosen"
+difference "wikisource" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs="(" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "wikisource" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs=") (husband)" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "wikisource" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs="(" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"plight\" (p. 436)"
+difference "wikisource" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs=") (give)" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"plight\" (p. 436)"
+difference "bcponline" "The vows: In the Name of God, I, N., take you, N." ours="" theirs="(" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "bcponline" "The vows: In the Name of God, I, N., take you, N." ours="" theirs=") (husband)" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "bcponline" "The vows: In the Name of God, I, N., take you, N." ours="" theirs="or this" why="Between the book's alternatives, of which the service prints the one chosen"
+difference "bcponline" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs="," why="p. 436 prints \"take thee N., to my wedded\""
+difference "bcponline" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs="(" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "bcponline" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs=") (husband)" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"wife\" (p. 436)"
+difference "bcponline" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs="do" why="p. 436 prints \"till death us do part\""
+difference "bcponline" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="do" theirs="" why="p. 436 prints \"till death us do part\""
+difference "bcponline" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs="(" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"plight\" (p. 436)"
+difference "bcponline" "The vows: I, N., take thee N., to my wedded wife (husband)" ours="" theirs=") (give)" why="The book prints each vow once, for either to say: the man's is checked, `{man}` and `{woman}` and his word, \"plight\" (p. 436)"
+
 // The collect At Baptism (p. 254), of those for Various Occasions.
 difference "wikisource" "Thanksgiving Day" ours="" theirs="10." why="The collect’s number among those for Various Occasions (p. 254)"
 difference "bcponline" "Thanksgiving Day" ours="" theirs="10." why="The collect’s number among those for Various Occasions (p. 254)"
