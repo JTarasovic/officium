@@ -460,7 +460,10 @@ fn compline() -> Corpus {
 fn eucharist_2() -> Corpus {
     service_as_printed(
         "eucharist, rite two",
-        &eucharist_texts(officium_core::service::services::EUCHARIST_2),
+        &eucharist_texts(
+            officium_core::service::services::EUCHARIST_2,
+            "holy-communion-2",
+        ),
         355..=382,
         &[
             "HE/he2.html",
@@ -489,16 +492,17 @@ fn eucharist_2() -> Corpus {
     )
 }
 
-/// A Eucharist's texts, with its smaller headings, but for the headings
-/// when the Penitential Order begins the service: its title, short, and the
-/// Word of God's again, after it.
-fn eucharist_texts(template: &str) -> Vec<(String, String)> {
+/// A Eucharist's texts, with its smaller headings and its Holy Communion
+/// (a shared part, the book's text here), but for the headings when the
+/// Penitential Order begins the service: its title, short, and the Word of
+/// God's again, after it.
+fn eucharist_texts(template: &str, communion: &str) -> Vec<(String, String)> {
     let t = officium_core::service::Template::parse(template).expect("the template parses");
     let unchecked = [
         "The service begins with: A Penitential Order",
         "The Word of God",
     ];
-    t.texts(true)
+    t.texts_with_parts(true, &[communion])
         .into_iter()
         .filter(|(at, _)| !unchecked.contains(&at.as_str()))
         .collect()
@@ -510,7 +514,10 @@ fn eucharist_texts(template: &str) -> Vec<(String, String)> {
 fn eucharist_1() -> Corpus {
     service_as_printed(
         "eucharist, rite one",
-        &eucharist_texts(officium_core::service::services::EUCHARIST_1),
+        &eucharist_texts(
+            officium_core::service::services::EUCHARIST_1,
+            "holy-communion-1",
+        ),
         323..=349,
         &[
             "HE/he1.html",

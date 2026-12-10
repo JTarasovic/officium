@@ -53,7 +53,17 @@ pub(super) enum Node {
     /// A slot, and what follows it only when it's filled.
     Slot(Slot, Cond, Vec<Node>),
     /// A part shared by several services (`services/parts/`).
-    Part(Vec<Node>, Cond),
+    Part(Part, Cond),
+}
+
+/// A shared part, where it's included.
+#[derive(Clone, Debug)]
+pub(super) struct Part {
+    pub(super) name: String,
+    pub(super) nodes: Vec<Node>,
+    /// The defaults the `include` sets for the part's choices: a choice's
+    /// name to an option's.
+    pub(super) defaults: BTreeMap<String, String>,
 }
 
 /// Text written in the template itself.
@@ -314,21 +324,38 @@ impl Parser<'_> {
     }
 
     /// `include "<name>"`: reads the shared part's nodes, each with `each`,
-    /// where the `include` is. Returns when it applies: in a `choose`, where
-    /// its options have their own, always.
+    /// where the `include` is. Returns its name, when it applies (in a
+    /// `choose`, where its options have their own, always) and the defaults
+    /// it sets for the part's choices (`preface=baptism`).
     fn include(
         &mut self,
         node: &KdlNode,
         in_choose: bool,
         each: &mut dyn FnMut(&mut Self, &KdlNode) -> Result<(), Error>,
-    ) -> Result<Cond, Error> {
+    ) -> Result<(String, Cond, BTreeMap<String, String>), Error> {
         self.no_children(node)?;
-        let props = self.props(node, &[])?;
-        if in_choose && let Some(prop) = props.keys().next() {
-            return Err(self.err(
-                node,
-                format!("`include` in a `choose` has no `{prop}`: its options have their own"),
-            ));
+        let mut props = BTreeMap::new();
+        let mut defaults = BTreeMap::new();
+        for e in node.entries() {
+            let Some(key) = e.name() else { continue };
+            let key = key.value();
+            if in_choose {
+                return Err(self.err(
+                    node,
+                    format!("`include` in a `choose` has no `{key}`: its options have their own"),
+                ));
+            }
+            if key == "when" || key == "unless" {
+                props.insert(key.to_owned(), e.value().clone());
+                continue;
+            }
+            let option = e.value().as_string().ok_or_else(|| {
+                self.err(
+                    node,
+                    format!("`{key}=…` takes the name of one of its options"),
+                )
+            })?;
+            defaults.insert(key.to_owned(), option.to_owned());
         }
         let cond = self.cond(node, &props)?;
         let name = self.one_arg(node)?;
@@ -338,6 +365,7 @@ impl Parser<'_> {
             return Err(self.err(node, format!("the part `{name}` includes itself")));
         }
         self.parts.push(name.clone());
+        let before: Vec<String> = self.chooses.keys().cloned().collect();
         let doc = KdlDocument::parse_v2(src).map_err(|e| {
             let d = e.diagnostics.first();
             let message = d
@@ -349,7 +377,24 @@ impl Parser<'_> {
         let read = doc.and_then(|doc| doc.nodes().iter().try_for_each(|n| each(self, n)));
         self.src = outer;
         self.parts.pop();
-        read.map(|()| cond)
+        read?;
+        // A default is for a choice the part makes, not one made before it.
+        for (choice, option) in &defaults {
+            let c = self
+                .chooses
+                .get(choice)
+                .filter(|_| !before.contains(choice))
+                .ok_or_else(|| {
+                    self.err(node, format!("the part `{name}` has no choice `{choice}`"))
+                })?;
+            if !c.options.iter().any(|o| o.ids.contains(option)) {
+                return Err(self.err(
+                    node,
+                    format!("the part `{name}`'s choice `{choice}` has no option `{option}`"),
+                ));
+            }
+        }
+        Ok((name, cond, defaults))
     }
 
     /// A node of a body, or a shared part's, read into `out`.
@@ -359,8 +404,16 @@ impl Parser<'_> {
             return Ok(());
         }
         let mut nodes = Vec::new();
-        let cond = self.include(node, false, &mut |p, n| p.push_node(n, &mut nodes))?;
-        out.push(Node::Part(nodes, cond));
+        let (name, cond, defaults) =
+            self.include(node, false, &mut |p, n| p.push_node(n, &mut nodes))?;
+        out.push(Node::Part(
+            Part {
+                name,
+                nodes,
+                defaults,
+            },
+            cond,
+        ));
         Ok(())
     }
 
