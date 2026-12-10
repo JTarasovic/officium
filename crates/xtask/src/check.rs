@@ -745,16 +745,44 @@ fn corpora() -> [Corpus; 17] {
     ]
 }
 
-/// Fetches every witness page the check reads, each once, afresh: what the
-/// Texts workflow's scheduled run saves for the offline checks. A page that
-/// can't be fetched keeps its saved copy; it fails only for a page with none,
-/// after fetching the rest.
+/// The witnesses' pages for texts still to be written, 0.4's pastoral
+/// offices: Holy Baptism, Marriage, and Burial (both rites, and An Order for
+/// Burial). They're fetched with the rest, so that each text's pull request is
+/// checked offline as the others are. A text's pages come off these lists
+/// when its corpus lists them.
+const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 3] = [298..=314, 422..=438, 468..=507];
+const COMING_BCPONLINE: &[&str] = &[
+    "Baptism/concernbaptism.html",
+    "Baptism/holybaptism.html",
+    "Baptism/adddirectbaptism.html",
+    "PastoralOffices/concernmarriage.html",
+    "PastoralOffices/marriage.html",
+    "PastoralOffices/civilmarriage.html",
+    "PastoralOffices/an_order_for_marriage.html",
+    "PastoralOffices/adddirectmarriage.html",
+    "PastoralOffices/concernburial1.html",
+    "PastoralOffices/BurialI.html",
+    "PastoralOffices/concernburial2.html",
+    "PastoralOffices/BurialII.html",
+    "PastoralOffices/burialorder.html",
+];
+
+/// Fetches every witness page the check reads, and those of the texts to
+/// come, each once, afresh: what the Texts workflow's scheduled run saves for
+/// the offline checks. A page that can't be fetched keeps its saved copy; it
+/// fails only for a page with none, after fetching the rest.
 pub fn fetch() -> Result<(), String> {
     let corpora = corpora();
-    let pages: BTreeSet<u32> = corpora.iter().flat_map(|c| c.wikisource.clone()).collect();
+    let pages: BTreeSet<u32> = corpora
+        .iter()
+        .map(|c| c.wikisource.clone())
+        .chain(COMING_WIKISOURCE)
+        .flatten()
+        .collect();
     let paths: BTreeSet<&str> = corpora
         .iter()
         .flat_map(|c| c.bcponline.iter().copied())
+        .chain(COMING_BCPONLINE.iter().copied())
         .collect();
     let mut lost = Vec::new();
     if let Err(e) = fetch::wikisource(pages.iter().copied()) {
