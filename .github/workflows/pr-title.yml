@@ -1,0 +1,22 @@
+# The PR title becomes the squash commit on main: Conventional Commits, with
+# AGENTS.md's types and scopes (deps: Dependabot's).
+name: PR title
+
+on:
+  pull_request:
+    # edited: a fixed title is checked again, without a push
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: JTarasovic/actions/pr-title@f3c50bd5342bf15f01b1ecadef5e3c257cc3c89c # v1.1.0
+        with:
+          types: feat fix docs refactor perf test build ci chore
+          scopes: >-
+            services texts calendar bible typesetting booklet docx ui xtask
+            release notices deps

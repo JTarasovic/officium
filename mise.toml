@@ -40,8 +40,17 @@ run = "cargo xtask notices --check"
 description = "The app's icons in packaging/icons/, from its SVGs"
 run = "cargo xtask icons"
 
+# ci.yml's lint job, from JTarasovic/actions: not in check, as CI runs it on
+# its own. Its versions are lint.yml's
+[tasks."lint:workflows"]
+description = "actionlint and zizmor on the workflows"
+run = [
+  "mise x actionlint@1.7.12 -- actionlint",
+  "mise x zizmor@1.33.1 -- zizmor .",
+]
+
 [tasks.check]
-description = "Everything CI runs"
+description = "Everything CI's check job runs"
 depends = ["lint", "test", "notices"]
 
 # CI runs check on Linux, and only this on Windows and macOS: formatting and the
