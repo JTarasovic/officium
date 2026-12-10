@@ -32,6 +32,17 @@ const VERSION: &str = match option_env!("OFFICIUM_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 
+/// The guide to a parish's own services (`docs/services.md`): as it was at a
+/// release's tag, so it matches the app; for any other build, as it is on
+/// `main`.
+fn guide_url(repository: &str, release: Option<&str>) -> String {
+    let at = match release {
+        Some(v) if !v.contains('-') => format!("v{v}"),
+        _ => "main".into(),
+    };
+    format!("{repository}/blob/{at}/docs/services.md#your-own-services")
+}
+
 /// The licenses of what the app is built from (`cargo xtask notices`), so
 /// they go with the program even as a bare executable.
 const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES.txt");
@@ -249,6 +260,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     relist(&ui, &mut app.borrow_mut());
     ui.set_version(VERSION.into());
     ui.set_repository(env!("CARGO_PKG_REPOSITORY").into());
+    ui.set_guide(
+        guide_url(
+            env!("CARGO_PKG_REPOSITORY"),
+            option_env!("OFFICIUM_VERSION"),
+        )
+        .into(),
+    );
     ui.set_notices(NOTICES.into());
     let date = app.borrow().order.date;
     set_date(&ui, &app, date);
@@ -619,4 +637,25 @@ pub(crate) fn strings(items: impl IntoIterator<Item = String>) -> ModelRc<Shared
             .map(SharedString::from)
             .collect::<Vec<_>>(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::guide_url;
+
+    #[test]
+    fn the_guide_is_the_releases_own_or_mains() {
+        let repo = "https://github.com/JTarasovic/officium";
+        assert_eq!(
+            guide_url(repo, Some("0.5.0")),
+            "https://github.com/JTarasovic/officium/blob/v0.5.0/docs/services.md#your-own-services"
+        );
+        // A build by hand, and one from the source.
+        for release in [Some("0.0.0-dev.42"), None] {
+            assert_eq!(
+                guide_url(repo, release),
+                "https://github.com/JTarasovic/officium/blob/main/docs/services.md#your-own-services"
+            );
+        }
+    }
 }

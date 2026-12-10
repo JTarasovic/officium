@@ -143,6 +143,8 @@ export component AppWindow inherits Window {
     // About.
     in property <string> version;
     in property <string> repository;
+    // The guide to writing a parish's own services.
+    in property <string> guide;
     in property <string> notices;
 
     property <[string]> officiants: ["Priest", "Deacon", "Lay person"];
@@ -291,6 +293,11 @@ export component AppWindow inherits Window {
                             url: root.repository;
                             open(u) => { root.open-url(u); }
                         }
+                        Link {
+                            text: "Writing a service of your own";
+                            url: root.guide;
+                            open(u) => { root.open-url(u); }
+                        }
                     }
                     AboutSlint {
                         width: 200px;
@@ -433,6 +440,12 @@ export component AppWindow inherits Window {
                                             enabled: root.has-folder;
                                             accessible-label: "Open the folder of your own services";
                                             clicked => { root.open-services-folder(); }
+                                        }
+                                        Link {
+                                            text: "Guide";
+                                            url: root.guide;
+                                            accessible-label: "How to write a service of your own";
+                                            open(u) => { root.open-url(u); }
                                         }
                                     }
                                 }
