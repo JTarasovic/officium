@@ -91,13 +91,52 @@ pub fn add(folder: &Path, from: &Path) -> Result<PathBuf, String> {
     let to = folder.join(name);
     if to.exists() {
         return Err(format!(
-            "The services folder already has a {}: open the folder to replace it.",
+            "The services folder already has {}: open the folder to replace it.",
             file_name(&to)
         ));
     }
     std::fs::create_dir_all(folder)
         .and_then(|()| std::fs::copy(from, &to))
         .map_err(|e| format!("{} wasn't added: {e}", file_name(from)))?;
+    Ok(to)
+}
+
+/// The templates to start from (`services/starting/`): the book's outlines,
+/// whose words are the parish's own. Each by the name its copy is given.
+pub const STARTING: &[(&str, &str)] = &[(
+    "order-for-burial",
+    include_str!("../services/starting/order-for-burial.kdl"),
+)];
+
+/// The titles of the templates to start from, in `STARTING`'s order.
+pub fn starting() -> Vec<String> {
+    STARTING
+        .iter()
+        .map(|(_, src)| {
+            Template::parse(src)
+                .expect("a template to start from parses")
+                .title
+        })
+        .collect()
+}
+
+/// Writes the template to start from at `index` in `STARTING` into
+/// `folder`, made if need be, as `<name>.kdl`. Returns where it's kept. One
+/// already there, perhaps written in since, isn't replaced.
+pub fn start(folder: &Path, index: usize) -> Result<PathBuf, String> {
+    let (name, src) = STARTING
+        .get(index)
+        .ok_or_else(|| format!("no template to start from at {index}"))?;
+    let to = folder.join(format!("{name}.kdl"));
+    if to.exists() {
+        return Err(format!(
+            "The services folder already has {}: choose it to use it, or open the folder to remove it and start again.",
+            file_name(&to)
+        ));
+    }
+    std::fs::create_dir_all(folder)
+        .and_then(|()| std::fs::write(&to, src))
+        .map_err(|e| format!("{} wasn't written: {e}", file_name(&to)))?;
     Ok(to)
 }
 
@@ -114,7 +153,7 @@ mod tests {
     use crate::bible::Chain;
     use crate::calendar::Date;
     use crate::order::{Order, Which};
-    use crate::service::{BCP, Block};
+    use crate::service::{BCP, Block, Lection};
 
     /// A made-up service of a parish's own, at evening, with the
     /// day's collect from the book if `collect`.
@@ -231,7 +270,41 @@ hymn first label="A carol"
         assert_eq!(to, folder.join("carols.kdl"));
         assert_eq!(list(&folder).len(), 1);
         let again = add(&folder, &from).unwrap_err();
-        assert!(again.contains("already has a carols.kdl"), "{again}");
+        assert!(again.contains("already has carols.kdl"), "{again}");
+    }
+
+    #[test]
+    fn a_template_to_start_from_is_written_into_the_folder_once_and_builds() {
+        assert_eq!(starting(), ["An Order for Burial"]);
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("services");
+
+        let to = start(&folder, 0).unwrap();
+        assert_eq!(to, folder.join("order-for-burial.kdl"));
+        let again = start(&folder, 0).unwrap_err();
+        assert!(
+            again.contains("already has order-for-burial.kdl"),
+            "{again}"
+        );
+        assert!(start(&folder, STARTING.len()).is_err());
+
+        let parish = Parish::read(&to).unwrap();
+        let s = built(parish);
+        assert_eq!(s.title, "An Order for Burial");
+        assert!(s.sermon);
+        assert_eq!(s.readings, Lection::ALL);
+        assert_eq!(
+            s.hymns.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            ["entrance", "gradual"]
+        );
+        // Its directions are the book's, but none of the book's texts it
+        // owes the book for: the line it gives says so.
+        assert_eq!(
+            s.acknowledgments(),
+            [
+                "The order of the service is from the Book of Common Prayer (1979) of the Episcopal Church, in the public domain."
+            ]
+        );
     }
 
     #[test]

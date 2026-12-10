@@ -774,6 +774,34 @@ mod tests {
     }
 
     #[test]
+    fn a_priest_may_consecrate_the_grave_and_other_prayers_may_be_added() {
+        let committal = [
+            ("ending", "committal"),
+            ("deceased", "woman"),
+            ("consecration", "used"),
+            ("committal-prayers", "bereaved"),
+            ("concluding", "king-of-saints"),
+        ];
+        let s = burial(&committal, "priest");
+        let text = lines(&s).join("\n");
+        // Before the Committal, the body yet to be buried.
+        let consecration = text
+            .find("grant that she whose body is to be buried here")
+            .unwrap_or_else(|| panic!("{text}"));
+        assert!(consecration < text.find("The Committal").unwrap());
+        assert!(text.contains("Grant, O Lord, to all who are bereaved"));
+        // The Prayers' "some other prayer".
+        assert!(text.contains("O God, the King of saints, we praise"));
+        assert!(!text.contains("Lord Jesus Christ, we commend to you"));
+
+        // A deacon doesn't consecrate; no other prayers unless chosen.
+        let s = burial(&committal[..2], "deacon");
+        let text = lines(&s).join("\n");
+        assert!(!text.contains("The Consecration of a Grave"));
+        assert_eq!(chosen(&s, "committal-prayers"), "none");
+    }
+
+    #[test]
     fn the_eucharist_rite_one_reads_the_traditional_collect_and_the_readings_typed() {
         let mut order = st_john();
         order.which = Kind::EucharistRiteOne.into();

@@ -98,6 +98,9 @@ export component AppWindow inherits Window {
     in property <string> service-error;
     // Whether the service has a place for the sermon.
     in property <bool> has-sermon: true;
+    // The templates to start from: their titles.
+    in property <[string]> starting;
+    callback new-service(int);
     callback add-service();
     callback reload-services();
     callback open-services-folder();
@@ -376,9 +379,43 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Row {
-                                    Rectangle {}
                                     HorizontalLayout {
+                                        colspan: 2;
                                         spacing: 8px;
+                                        new-button := Button {
+                                            text: "New…";
+                                            enabled: root.has-folder && root.starting.length > 0;
+                                            accessible-label: "Start a service of your own from a template";
+                                            clicked => { new-popup.show(); }
+                                        }
+                                        new-popup := PopupWindow {
+                                            x: new-button.x;
+                                            y: new-button.y + new-button.height + 4px;
+                                            width: 300px;
+
+                                            Rectangle {
+                                                background: Palette.background;
+                                                border-color: Palette.border;
+                                                border-width: 1px;
+                                                border-radius: 6px;
+                                                drop-shadow-blur: 12px;
+                                                drop-shadow-color: #0004;
+
+                                                VerticalBox {
+                                                    Label {
+                                                        text: "Start from one of the book's outlines, with the words your own:";
+                                                        wrap: word-wrap;
+                                                    }
+                                                    for title[i] in root.starting: Button {
+                                                        text: title;
+                                                        clicked => {
+                                                            root.new-service(i);
+                                                            new-popup.close();
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                         Button {
                                             text: "Add…";
                                             enabled: root.has-folder;
