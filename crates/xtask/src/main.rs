@@ -63,3 +63,20 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// A version bump writes its section of the changelog, which the release
+    /// publishes as its notes.
+    #[test]
+    fn changelog_has_this_version() {
+        let version = env!("CARGO_PKG_VERSION");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../CHANGELOG.md");
+        let changelog = std::fs::read_to_string(path).unwrap();
+        let heading = format!("## {version} (");
+        assert!(
+            changelog.lines().any(|l| l.starts_with(&heading)),
+            "CHANGELOG.md has no section for {version}: `mise run changelog {version}`"
+        );
+    }
+}

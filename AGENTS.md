@@ -25,9 +25,9 @@ A desktop app that puts together an Episcopal service for a given day, from the 
   - Scope, optional: the part it changes: `services`, `texts`, `calendar`, `bible`, `typesetting`, `booklet`, `docx`, `ui`, `xtask`, `release`, `notices`; `deps` is Dependabot's
 - `pr-title.yml` checks the PR title against these types and scopes: a new scope goes there too
   - A breaking change (to settings, or a saved file the app reads back): `!` before the colon, and a `BREAKING CHANGE:` footer
-  - A version bump: `chore(release): 0.3.0`
+  - A version bump: `chore(release): 0.3.0`, with `mise run changelog 0.3.0` (`cliff.toml`): the new version's section of `CHANGELOG.md`, from the `feat`, `fix` and `perf` titles merged since the last tag. Edit it into plain words where a title doesn't read well to a user; the release's notes are that section
 - When the work is done and `mise run check` passes, commit, push and open the pull request without asking. Merging is the owner's
-- Releases: push a `v*` tag; `.github/workflows/release.yml` builds Windows, macOS (universal) and Linux and publishes them. It doesn't run on PRs: after changing it or `packaging/`, run it by hand (`gh workflow run release.yml --ref <branch>`), which only builds
+- Releases: push a `v*` tag (the version's section must be in `CHANGELOG.md`); `.github/workflows/release.yml` builds Windows, macOS (universal) and Linux and publishes them. It doesn't run on PRs: after changing it or `packaging/`, run it by hand (`gh workflow run release.yml --ref <branch>`), which only builds
 
 ## Content rules
 

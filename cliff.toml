@@ -1,0 +1,41 @@
+# git-cliff's configuration: `mise run changelog <version>` writes the new
+# version's section into CHANGELOG.md, from the titles of the pull requests
+# merged since the last tag (Conventional Commits, AGENTS.md). Only what a user
+# notices is listed: feat, fix and perf, and anything breaking.
+
+[changelog]
+header = """
+# Changelog
+
+What's new in each release of officium. A release's notes on GitHub are its section here.\n
+"""
+body = """
+{% if version %}\
+## {{ version | trim_start_matches(pat="v") }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.breaking %}**Breaking:** {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }}\
+{% endfor %}
+{% endfor %}\n
+"""
+trim = true
+postprocessors = [
+  { pattern = '\(#([0-9]+)\)', replace = "([#${1}](https://github.com/JTarasovic/officium/pull/${1}))" },
+]
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+# The first that matches. The project's own tools (xtask) aren't the app.
+commit_parsers = [
+  { message = '^[a-z]+\(xtask\)', skip = true },
+  { message = "^feat", group = "<!-- 0 -->Added" },
+  { message = "^fix", group = "<!-- 1 -->Fixed" },
+  { message = "^perf", group = "<!-- 2 -->Faster" },
+  { message = '^[a-z]+(\([a-z]+\))?!:', group = "<!-- 3 -->Changed" },
+  { message = ".*", skip = true },
+]
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"

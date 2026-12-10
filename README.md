@@ -8,7 +8,7 @@ Work in progress: Morning and Evening Prayer, Rite I and II, Noonday, Compline a
 
 ## Installing
 
-Download the archive for your system from [Releases](https://github.com/JTarasovic/officium/releases) and unpack it. The builds aren't signed, so the first launch asks:
+Download the archive for your system from [Releases](https://github.com/JTarasovic/officium/releases) and unpack it (what's new in each: [CHANGELOG.md](CHANGELOG.md)). The builds aren't signed, so the first launch asks:
 
 - **Windows:** SmartScreen says "Windows protected your PC": choose **More info**, then **Run anyway**.
   - If Smart App Control blocks it, there's no **Run anyway**, and unblocking the zip or building from source doesn't help. The only way to run it is to turn Smart App Control off (**Windows Security › App & browser control › Smart App Control settings › Off**), then go through the SmartScreen prompt. On older Windows 11 builds, turning it off can't be undone without resetting Windows. Signed builds will fix this ([#51](https://github.com/JTarasovic/officium/issues/51)).
