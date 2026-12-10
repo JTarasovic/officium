@@ -2,6 +2,14 @@
 
 What's new in each release of officium. A release's notes on GitHub are its section here.
 
+## 0.5.0 (2026-12-10)
+
+### Added
+
+- A parish's own services: write a service in officium's format, or start from one of the book's outlines (An Order for Burial, An Order for Marriage), keep it in the services folder, and build it as any other ([#122](https://github.com/JTarasovic/officium/pull/122), [#123](https://github.com/JTarasovic/officium/pull/123), [#128](https://github.com/JTarasovic/officium/pull/128)); the guide to writing one is a click away in the window and the About box ([#127](https://github.com/JTarasovic/officium/pull/127))
+- The Blessing of a Civil Marriage ([#128](https://github.com/JTarasovic/officium/pull/128))
+- The Burial of the Dead, Rite One and Rite Two: the Consecration of a Grave and the Additional Prayers ([#123](https://github.com/JTarasovic/officium/pull/123), [#126](https://github.com/JTarasovic/officium/pull/126))
+
 ## 0.4.0 (2026-12-10)
 
 ### Added
