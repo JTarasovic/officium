@@ -2,6 +2,13 @@
 
 What's new in each release of officium. A release's notes on GitHub are its section here.
 
+## 0.4.0 (2026-12-10)
+
+### Added
+
+- The pastoral offices: Holy Baptism ([#117](https://github.com/JTarasovic/officium/pull/117)); the Celebration and Blessing of a Marriage ([#115](https://github.com/JTarasovic/officium/pull/115)); the Burial of the Dead, Rite One ([#114](https://github.com/JTarasovic/officium/pull/114)) and Rite Two ([#113](https://github.com/JTarasovic/officium/pull/113))
+- Name the people a service is for, and choose how they're spoken of: the book's forms, or a man, a woman or several people ([#112](https://github.com/JTarasovic/officium/pull/112))
+
 ## 0.3.0 (2026-12-09)
 
 ### Added
