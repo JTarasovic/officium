@@ -258,7 +258,7 @@ A service a parish writes is used like one of officium's: built for a day, with 
 | macOS | `~/Library/Application Support/officium/services` |
 | Linux | `~/.config/officium/services` (or under `$XDG_CONFIG_HOME`) |
 
-Under the list of services, **New…** writes a template to start from into the folder (below) and chooses it, **Add…** copies one of yours there and chooses it, **Open folder** opens the folder to edit or remove one, and **Reload** reads them all again after an edit. The window lists each by its `title`, after officium's own. A template is read afresh each time it's chosen.
+Under the list of services, **New…** writes a template to start from into the folder (below) and chooses it, **Add…** copies one of yours there and chooses it, **Open folder** opens the folder to edit or remove one, and **Reload** reads them all again after an edit. **Guide** opens this guide, as it was for the version you have, and so does the About box. The window lists each by its `title`, after officium's own. A template is read afresh each time it's chosen.
 
 **A mistake** in a template is reported with the file, line and column, as ``carols.kdl, line 12, column 1: no such tag `lenten` (docs/services.md)``. The window lists that template as needing fixing and stays on the service before; fix it and choose Reload.
 
