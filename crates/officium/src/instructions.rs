@@ -30,10 +30,14 @@ pub fn text(version: &str, tree: &str, check: Option<&Path>) -> String {
         ),
         None => "run `officium-check <file.kdl>`, the program that comes with officium, beside it. It reads the file as officium does and prints each mistake, with its line and column, or what the service holds when there's none.".into(),
     };
+    // A checkout on Windows may have the files' lines end in CRLF.
     let instructions = INSTRUCTIONS
+        .replace("\r\n", "\n")
         .replace("{{version}}", version)
         .replace("{{check}}", &check);
-    let guide = GUIDE.replace("](../", &format!("]({tree}/"));
+    let guide = GUIDE
+        .replace("\r\n", "\n")
+        .replace("](../", &format!("]({tree}/"));
     format!("{instructions}\n---\n\n{guide}")
 }
 
