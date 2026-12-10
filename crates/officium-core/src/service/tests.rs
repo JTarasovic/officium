@@ -1149,6 +1149,66 @@ fn a_shared_part_is_read_where_it_is_included() {
 }
 
 #[test]
+fn an_include_can_set_the_default_of_a_choice_in_its_part() {
+    let priest = choices(&[("officiant", "priest"), ("prayer", "a")]);
+    let build = |src: &str, chosen: &Choices| {
+        Template::parse(src)
+            .unwrap()
+            .build(&tags("2027-06-13"), chosen, &Marks)
+    };
+    // A Sunday after Pentecost has the Lord's Day's preface, unless the
+    // include sets another, as an office does its own.
+    let s = build("title \"T\"\ninclude \"holy-communion-2\"\n", &priest);
+    assert_eq!(chosen(&s, "preface"), "lords-day-1");
+    let src = "title \"T\"\ninclude \"holy-communion-2\" preface=baptism\n";
+    let s = build(src, &priest);
+    let preface = s.choices.iter().find(|c| c.name == "preface").unwrap();
+    assert_eq!(
+        (preface.default.as_str(), preface.chosen.as_str()),
+        ("baptism", "baptism")
+    );
+    assert!(
+        texts(&s)
+            .iter()
+            .any(|l| l.starts_with("Because in Jesus Christ our Lord you have received us"))
+    );
+    // The user's choice still stands.
+    let mut marriage = priest.clone();
+    marriage.insert("preface".into(), "marriage".into());
+    assert_eq!(chosen(&build(src, &marriage), "preface"), "marriage");
+
+    let e = error("title \"T\"\ninclude \"holy-communion-2\" preface=nothing\n");
+    assert!(
+        e.message
+            .contains("choice `preface` has no option `nothing`"),
+        "{e}"
+    );
+    assert_eq!(e.line, 2);
+    let e = error("title \"T\"\ninclude \"holy-communion-2\" nothing=a\n");
+    assert!(e.message.contains("has no choice `nothing`"), "{e}");
+    let e = error("title \"T\"\ninclude \"holy-communion-2\" preface=#true\n");
+    assert!(
+        e.message.contains("takes the name of one of its options"),
+        "{e}"
+    );
+    let e =
+        error("title \"T\"\nchoose p {\n    include \"prayers-of-the-people\" prayers=form-1\n}\n");
+    assert!(e.message.contains("has no `prayers`"), "{e}");
+}
+
+#[test]
+fn a_part_the_book_prints_in_a_service_is_checked_with_it() {
+    let t = Template::parse(services::EUCHARIST_2).unwrap();
+    let has = |texts: Vec<(String, String)>| {
+        texts
+            .iter()
+            .any(|(_, t)| t.starts_with("It is right, and a good and joyful thing"))
+    };
+    assert!(!has(t.texts(true)));
+    assert!(has(t.texts_with_parts(true, &["holy-communion-2"])));
+}
+
+#[test]
 fn a_condition_can_name_a_choice_made_before() {
     let t = Template::parse(
         "title \"T\"\ntext \"p\" when=\"officiant=priest\"\nchoose a { option x; option y z; }\ntext \"y\" when=\"a=y\"\ntext \"z\" when=\"a=z\"\ntext \"not x\" unless=\"a=x\"\n",

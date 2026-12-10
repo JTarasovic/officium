@@ -302,10 +302,18 @@ impl Template {
     /// and the smaller headings, which the book sets in italics in the
     /// offices, unless `subheadings`.
     pub fn texts(&self, subheadings: bool) -> Vec<(String, String)> {
+        self.texts_with_parts(subheadings, &[])
+    }
+
+    /// As `texts`, with the shared parts named in `parts` walked as the
+    /// service's own text: a part the book prints in this service, checked
+    /// with it, as the Holy Communion is with the Eucharist.
+    pub fn texts_with_parts(&self, subheadings: bool, parts: &[&str]) -> Vec<(String, String)> {
         self.walk_texts(Walk {
             subheadings,
             rubrics: false,
             parts: false,
+            own: parts,
         })
     }
 
@@ -333,6 +341,7 @@ impl Template {
             subheadings: true,
             rubrics: true,
             parts: true,
+            own: &[],
         });
         texts.remove(0);
         Ok(texts)
@@ -398,9 +407,11 @@ impl Template {
                         }
                         walk(then, with, at, depth, out)
                     }
-                    Node::Part(nodes, _) => {
-                        if with.parts {
-                            walk(nodes, with.inside(true), at, depth, out)
+                    Node::Part(p, _) => {
+                        if with.own.contains(&p.name.as_str()) {
+                            walk(&p.nodes, with, at, depth, out)
+                        } else if with.parts {
+                            walk(&p.nodes, with.inside(true), at, depth, out)
                         }
                     }
                 }
@@ -423,6 +434,7 @@ impl Template {
             tags,
             choices,
             fill,
+            defaults: Choices::new(),
             out: Service {
                 title: self.title.clone(),
                 blocks: Vec::new(),
@@ -438,17 +450,19 @@ impl Template {
 
 /// What `Template::walk_texts` gives besides the service's own words.
 #[derive(Clone, Copy)]
-struct Walk {
+struct Walk<'a> {
     subheadings: bool,
     rubrics: bool,
     /// The shared parts: only the one being checked, not those it
     /// includes, which are checked on their own.
     parts: bool,
+    /// The shared parts walked as the service's own text, by name.
+    own: &'a [&'a str],
 }
 
-impl Walk {
+impl Walk<'_> {
     /// As walked inside a part, if `part`.
-    fn inside(self, part: bool) -> Walk {
+    fn inside(self, part: bool) -> Self {
         Walk {
             parts: self.parts && !part,
             ..self
@@ -461,6 +475,8 @@ struct Builder<'a> {
     tags: Tags,
     choices: &'a Choices,
     fill: &'a dyn Fill,
+    /// The defaults the `include`s of the parts being built set.
+    defaults: Choices,
     out: Service,
 }
 
@@ -505,12 +521,17 @@ impl Builder<'_> {
                 }
             }
             Node::Choose(c, cond) if self.holds(cond) => {
-                // The first option the day calls for, else the first for any
-                // day, else the first.
-                let default = c
-                    .options
-                    .iter()
-                    .find(|o| o.cond.when.is_some() && self.holds(&o.cond))
+                // The option the part's `include` sets, else the first the day
+                // calls for, else the first for any day, else the first.
+                let default = self
+                    .defaults
+                    .get(&c.name)
+                    .and_then(|d| c.options.iter().find(|o| o.ids.contains(d)))
+                    .or_else(|| {
+                        c.options
+                            .iter()
+                            .find(|o| o.cond.when.is_some() && self.holds(&o.cond))
+                    })
                     .or_else(|| {
                         c.options
                             .iter()
@@ -544,7 +565,12 @@ impl Builder<'_> {
                 }
                 self.nodes(&chosen.body);
             }
-            Node::Part(nodes, cond) if self.holds(cond) => self.nodes(nodes),
+            Node::Part(p, cond) if self.holds(cond) => {
+                let outer = self.defaults.clone();
+                self.defaults.extend(p.defaults.clone());
+                self.nodes(&p.nodes);
+                self.defaults = outer;
+            }
             _ => {}
         }
     }
@@ -642,6 +668,14 @@ pub mod services {
         (
             "decalogue-1",
             include_str!("../../services/parts/decalogue-1.kdl"),
+        ),
+        (
+            "holy-communion-1",
+            include_str!("../../services/parts/holy-communion-1.kdl"),
+        ),
+        (
+            "holy-communion-2",
+            include_str!("../../services/parts/holy-communion-2.kdl"),
         ),
         (
             "penitential-order-1",

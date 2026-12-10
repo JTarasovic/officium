@@ -155,11 +155,21 @@ include "penitential-order-2" when="beginning=penitential"
 | Part | What it holds |
 |---|---|
 | `decalogue-1` | The Decalogue: Traditional (BCP pp. 317–318), in Rite One's Eucharist and its Penitential Order |
+| `holy-communion-1` | The Holy Communion: Rite One (BCP pp. 333–338), from the Offertory to the ministration of Communion, with Eucharistic Prayer II, the Offertory Sentences and the Proper Prefaces (pp. 340–349): in the Eucharist, and after a pastoral office |
+| `holy-communion-2` | The Holy Communion: Rite Two (BCP pp. 361–365), from the Offertory to the ministration of Communion, with Eucharistic Prayers B, C and D, the Offertory Sentences and the Proper Prefaces (pp. 367–382): in the Eucharist, and after a pastoral office |
 | `penitential-order-1` | A Penitential Order: Rite One (BCP pp. 319–321), after its opening acclamation: the Decalogue or not, a sentence of Scripture, either Confession and the absolution |
 | `penitential-order-2` | A Penitential Order: Rite Two (BCP pp. 351–353), after its opening acclamation: the Decalogue (p. 350) or not, a sentence of Scripture, the Confession and the absolution |
 | `prayers-of-the-people` | The Prayers of the People, Forms I–VI (BCP pp. 383–393), each with its concluding collect, chosen from the Collect at the Prayers (pp. 394–395): options |
 
-A part may include another, as the Penitential Order does the Decalogue. A part's texts are checked against the book on their own, its rubrics with them, but for those of a part it includes, checked on theirs. Only the app's parts can be included.
+**A part's choices** have the defaults written in it, unless the `include` names others, a choice's name and an option's, as an office after which the Eucharist follows has its own proper preface:
+
+```kdl
+include "holy-communion-2" preface=baptism
+```
+
+The user can still choose another.
+
+A part may include another, as the Penitential Order does the Decalogue. A part's texts are checked against the book on their own, its rubrics with them, but for those of a part it includes, checked on theirs. A part the book prints within a service, as the Holy Communion is in the Eucharist, is checked with that service instead. Only the app's parts can be included.
 
 ## When a part applies
 
