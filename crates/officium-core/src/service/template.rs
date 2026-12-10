@@ -12,6 +12,12 @@ use crate::texts::Language;
 #[derive(Clone, Debug)]
 pub struct Template {
     pub title: String,
+    /// The office whose psalms and lessons are the day's (`office evening`):
+    /// Morning unless it says.
+    pub office: Office,
+    /// What its own texts are owed (`source "…"`): a parish's copyright or
+    /// permission line, printed among the acknowledgments.
+    pub source: Option<String>,
     pub(super) body: Vec<Node>,
     /// The people whose full names its texts print (`{name N.N.}`).
     pub(super) full: BTreeSet<String>,
@@ -318,23 +324,37 @@ impl Template {
             people: BTreeMap::new(),
             full: BTreeSet::new(),
         };
-        let mut title = None;
+        let (mut title, mut office, mut source) = (None, None, None);
         let mut body = Vec::new();
         for node in doc.nodes() {
-            if node.name().value() == "title" {
-                if title.is_some() {
-                    return Err(p.err(node, "a second title"));
+            let name = node.name().value();
+            let once = match name {
+                "title" => &mut title,
+                "office" => &mut office,
+                "source" => &mut source,
+                _ => {
+                    p.push_node(node, &mut body)?;
+                    continue;
                 }
-                p.no_children(node)?;
-                p.props(node, &[])?;
-                title = Some(p.one_arg(node)?);
-            } else {
-                p.push_node(node, &mut body)?;
+            };
+            if once.is_some() {
+                return Err(p.err(node, format!("a second `{name}`")));
+            }
+            p.no_children(node)?;
+            p.props(node, &[])?;
+            *once = Some(p.one_arg(node)?);
+            if name == "office" && !matches!(office.as_deref(), Some("morning" | "evening")) {
+                return Err(p.err(node, "`office` is `morning` or `evening`"));
             }
         }
         let title = title.ok_or_else(|| at_offset(src, 0, "no title".into()))?;
         Ok(Template {
             title,
+            office: match office.as_deref() {
+                Some("evening") => Office::Evening,
+                _ => Office::Morning,
+            },
+            source,
             body,
             full: p.full,
         })

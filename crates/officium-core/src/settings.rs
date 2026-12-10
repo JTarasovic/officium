@@ -104,6 +104,12 @@ impl Settings {
         }
     }
 
+    /// Where the parish's own services are kept: `services`, beside the
+    /// settings file (`parish`).
+    pub fn services_folder(&self) -> PathBuf {
+        self.path.with_file_name("services")
+    }
+
     fn read(&self) -> Result<File, String> {
         match std::fs::read_to_string(&self.path) {
             Ok(s) => serde_json::from_str(&s)

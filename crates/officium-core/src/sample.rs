@@ -36,7 +36,7 @@ pub fn office_from(kind: Kind, date: Date, paper: &str, bibles: Chain) -> (Value
     let baptism = kind == Kind::Baptism;
     let priest = eucharist || burial || marriage || baptism;
     let mut order = Order::new(date, if priest { "priest" } else { "lay" });
-    order.kind = kind;
+    order.which = kind.into();
     if burial {
         order.people.insert(
             "deceased".into(),

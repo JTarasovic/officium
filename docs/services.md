@@ -2,7 +2,7 @@
 
 A service in officium is a text file in [KDL](https://kdl.dev) (version 2). It holds the service's own text, with its rubrics. It also says where the day's propers go (the psalms, the lessons, the collect) and which parts are chosen per service. officium fills them for a date and typesets the result. Morning Prayer is [`crates/officium-core/services/morning-prayer-2.kdl`](../crates/officium-core/services/morning-prayer-2.kdl), in Rite One [`morning-prayer-1.kdl`](../crates/officium-core/services/morning-prayer-1.kdl), Evening Prayer [`evening-prayer-2.kdl`](../crates/officium-core/services/evening-prayer-2.kdl), in Rite One [`evening-prayer-1.kdl`](../crates/officium-core/services/evening-prayer-1.kdl), Noonday [`noonday.kdl`](../crates/officium-core/services/noonday.kdl), Compline [`compline.kdl`](../crates/officium-core/services/compline.kdl) and the Holy Eucharist, Rite Two, [`eucharist-2.kdl`](../crates/officium-core/services/eucharist-2.kdl), in Rite One [`eucharist-1.kdl`](../crates/officium-core/services/eucharist-1.kdl), Holy Baptism [`baptism.kdl`](../crates/officium-core/services/baptism.kdl), and the Burial of the Dead, Rite Two, [`burial-2.kdl`](../crates/officium-core/services/burial-2.kdl), in Rite One [`burial-1.kdl`](../crates/officium-core/services/burial-1.kdl), and the Celebration and Blessing of a Marriage, [`marriage.kdl`](../crates/officium-core/services/marriage.kdl), beside it.
 
-A parish can write its own service the same way, from text it has the rights to.
+A parish can write its own service the same way, from text it has the rights to, and build it in the app: [Your own services](#your-own-services), below.
 
 ```kdl
 title "Daily Morning Prayer: Rite Two"
@@ -16,7 +16,7 @@ versicles {
 people "Glory to the Father, … for ever. Amen. Alleluia." unless=lent
 ```
 
-A file starts with `title`; the parts follow in order. Text is quoted: `"…"` on one line, or `"""` for several lines, where the closing `"""` sets the indent that is taken off every line:
+A file starts with `title`; the parts follow in order. Two more may follow the title: `office evening`, for a service whose psalms and lessons are the evening's (Evening Prayer's; otherwise they're the morning's), and `source "…"`, what the service's own texts are owed ([below](#your-own-services)). Text is quoted: `"…"` on one line, or `"""` for several lines, where the closing `"""` sets the indent that is taken off every line:
 
 ```kdl
 people """
@@ -243,3 +243,29 @@ choose confession label="Confession of Sin" {
 | `principal-feast` | A Principal Feast (BCP p. 15): Easter Day, Ascension Day, the Day of Pentecost, Trinity Sunday, All Saints' Day, Christmas Day, the Epiphany |
 | `major-feast` | A Principal Feast or a Holy Day: the "Feasts of our Lord and other Major Feasts" of the table of canticles (BCP p. 144) |
 | `holy-name`, `confession-of-st-peter`, `conversion-of-st-paul`, `presentation`, `st-matthias`, `st-joseph`, `annunciation`, `st-mark`, `st-philip-and-st-james`, `visitation`, `st-barnabas`, `nativity-of-st-john-the-baptist`, `st-peter-and-st-paul`, `independence-day`, `st-mary-magdalene`, `st-james`, `transfiguration`, `st-mary-the-virgin`, `st-bartholomew`, `holy-cross`, `st-matthew`, `st-michael`, `st-luke`, `st-james-of-jerusalem`, `st-simon-and-st-jude`, `all-saints`, `thanksgiving`, `st-andrew`, `st-thomas`, `st-stephen`, `st-john`, `holy-innocents` | Each Holy Day, where it is kept that year |
+
+## Your own services
+
+A service a parish writes is used like one of officium's: built for a day, with its choices, hymns, sermon and readings, and exported as PDF or Word. Its text is the parish's, under its own rights; officium doesn't ship it.
+
+**The services folder** holds them, a `.kdl` file each, beside officium's settings:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\officium\services` |
+| macOS | `~/Library/Application Support/officium/services` |
+| Linux | `~/.config/officium/services` (or under `$XDG_CONFIG_HOME`) |
+
+Under the list of services, **Add…** copies a template into the folder and chooses it, **Open folder** opens the folder to edit or remove one, and **Reload** reads them all again after an edit. The window lists each by its `title`, after officium's own. A template is read afresh each time it's chosen.
+
+**A mistake** in a template is reported with the file, line and column, as ``carols.kdl, line 12, column 1: no such tag `lenten` (docs/services.md)``. The window lists that template as needing fixing and stays on the service before; fix it and choose Reload.
+
+**What's owed.** A service officium ships ends with the Prayer Book's acknowledgment, and those of the translations its lessons are read from. A parish's ends with its own `source`, if it gives one, then the Prayer Book's if it uses any of the book's texts (a canticle or psalm by number, the collect of the day, the appointed psalms, a psalm typed in, or a shared part), then the translations':
+
+```kdl
+title "A Service of Lessons and Carols"
+office evening
+source "The bidding prayer is the parish's own, used by permission."
+```
+
+A good start is one of officium's own services, from [`crates/officium-core/services/`](../crates/officium-core/services/), saved under a new name and changed. Only officium's shared parts can be included, not a file of the parish's.

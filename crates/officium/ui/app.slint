@@ -92,6 +92,15 @@ export component AppWindow inherits Window {
     in property <[HymnRow]> hymns;
     in-out property <string> sermon;
     callback service-changed(int);
+    // The parish's own services: whether there's a folder for them.
+    in property <bool> has-folder;
+    // Why the service last chosen, or added, couldn't be: kept until the next.
+    in property <string> service-error;
+    // Whether the service has a place for the sermon.
+    in property <bool> has-sermon: true;
+    callback add-service();
+    callback reload-services();
+    callback open-services-folder();
     callback officiant-changed(int);
     callback lessons-changed(int);
     callback choice-changed(string, string);
@@ -367,6 +376,38 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Row {
+                                    Rectangle {}
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Button {
+                                            text: "Add…";
+                                            enabled: root.has-folder;
+                                            accessible-label: "Add a service of your own";
+                                            clicked => { root.add-service(); }
+                                        }
+                                        Button {
+                                            text: "Reload";
+                                            enabled: root.has-folder;
+                                            accessible-label: "Read your own services again";
+                                            clicked => { root.reload-services(); }
+                                        }
+                                        Button {
+                                            text: "Open folder";
+                                            enabled: root.has-folder;
+                                            accessible-label: "Open the folder of your own services";
+                                            clicked => { root.open-services-folder(); }
+                                        }
+                                    }
+                                }
+                                if root.service-error != "": Row {
+                                    Rectangle {}
+                                    Text {
+                                        text: root.service-error;
+                                        wrap: word-wrap;
+                                        color: #e5534b;
+                                    }
+                                }
+                                Row {
                                     Label { text: "Officiant"; }
                                     ComboBox {
                                         model: root.officiants;
@@ -416,7 +457,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        GroupBox {
+                        if root.choices.length > 0: GroupBox {
                             title: "Choices";
                             VerticalBox {
                                 padding: 0;
@@ -448,7 +489,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        GroupBox {
+                        if root.hymns.length > 0: GroupBox {
                             title: "Hymns";
                             VerticalBox {
                                 padding: 0;
@@ -474,7 +515,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        GroupBox {
+                        if root.has-sermon: GroupBox {
                             title: "Sermon and notices";
                             TextEdit {
                                 height: 180px;

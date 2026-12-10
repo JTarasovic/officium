@@ -253,11 +253,18 @@ pub struct Service {
     pub hymns: Vec<(String, String)>,
     /// The readings it met that the user types in, in order.
     pub readings: Vec<Lection>,
+    /// Whether it met a place for the sermon.
+    pub sermon: bool,
     /// The people it met, in order.
     pub people: Vec<Person>,
     /// The citations the template chose for readings it met (`cite=`),
     /// read unless the user types others.
     pub cited: BTreeMap<Lection, String>,
+    /// What the template's own texts are owed (`source "…"`).
+    pub source: Option<String>,
+    /// Whether it has texts from the Prayer Book: one officium ships, or
+    /// a parish's with the book's psalms, canticles, collects or parts.
+    pub book: bool,
 }
 
 impl Service {
@@ -274,10 +281,14 @@ impl Service {
         })
     }
 
-    /// What the service's texts are owed, each once: the Prayer Book, and
-    /// the translations its lessons are read from.
+    /// What the service's texts are owed, each once: the template's own
+    /// source, the Prayer Book, and the translations its lessons are read
+    /// from.
     pub fn acknowledgments(&self) -> Vec<String> {
-        let mut out = vec![BCP.to_owned()];
+        let mut out: Vec<String> = self.source.iter().cloned().collect();
+        if self.book {
+            out.push(BCP.to_owned());
+        }
         for b in &self.blocks {
             if let Block::Lesson {
                 acknowledgment: Some(a),
@@ -491,8 +502,11 @@ impl Template {
                 choices: Vec::new(),
                 hymns: Vec::new(),
                 readings: Vec::new(),
+                sermon: false,
                 people: Vec::new(),
                 cited: BTreeMap::new(),
+                source: self.source.clone(),
+                book: false,
             },
         };
         b.nodes(&self.body);
@@ -575,10 +589,19 @@ impl Builder<'_> {
     fn node(&mut self, node: &Node) {
         match node {
             Node::Block(b, cond) if self.holds(cond) => {
+                if matches!(
+                    b,
+                    template::Block::BookCanticle(_) | template::Block::BookPsalm(_)
+                ) {
+                    self.out.book = true;
+                }
                 let blocks = self.blocks(b);
                 self.out.blocks.extend(blocks);
             }
             Node::Slot(s, cond, then) if self.holds(cond) => {
+                if *s == Slot::Sermon {
+                    self.out.sermon = true;
+                }
                 if let Slot::Hymn { name, label } = s
                     && !self.out.hymns.iter().any(|(n, _)| n == name)
                 {
@@ -618,6 +641,14 @@ impl Builder<'_> {
                     .collect();
                 let blocks = self.fill.fill(s, &chosen);
                 if !blocks.is_empty() {
+                    // The collects and the Psalter are the book's.
+                    if matches!(
+                        s,
+                        Slot::Psalms(_) | Slot::Collect(_) | Slot::NamedCollect(_)
+                    ) || blocks.iter().any(|b| matches!(b, Block::Psalm { .. }))
+                    {
+                        self.out.book = true;
+                    }
                     self.out.blocks.extend(blocks);
                     self.nodes(then);
                 }
@@ -643,6 +674,7 @@ impl Builder<'_> {
                 }
             }
             Node::Part(p, cond) if self.holds(cond) => {
+                self.out.book = true;
                 let outer = self.defaults.clone();
                 self.defaults.extend(p.defaults.clone());
                 self.nodes(&p.nodes);

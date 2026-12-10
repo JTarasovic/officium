@@ -4,6 +4,8 @@
 // The format: docs/services.md.
 
 title "Daily Evening Prayer: Rite Two"
+// The evening's psalms and lessons.
+office evening
 
 hymn opening label="A hymn may be sung"
 
