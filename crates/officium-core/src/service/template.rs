@@ -1,9 +1,10 @@
 //! A service template: the KDL format (docs/services.md), parsed and checked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kdl::{KdlDocument, KdlNode, KdlValue};
 
+use super::people::{self, Piece};
 use super::tags;
 use crate::texts::Language;
 
@@ -12,6 +13,8 @@ use crate::texts::Language;
 pub struct Template {
     pub title: String,
     pub(super) body: Vec<Node>,
+    /// The people whose full names its texts print (`{name N.N.}`).
+    pub(super) full: BTreeSet<String>,
 }
 
 /// A mistake in a template, at a line and column (both from 1).
@@ -54,6 +57,18 @@ pub(super) enum Node {
     Slot(Slot, Cond, Vec<Node>),
     /// A part shared by several services (`services/parts/`).
     Part(Part, Cond),
+    /// Someone the service is for.
+    Person(Person, Cond),
+}
+
+/// Someone the service is for (`person`): a name for the user to give,
+/// and the forms its texts take from them, if any.
+#[derive(Clone, Debug)]
+pub(super) struct Person {
+    pub(super) name: String,
+    pub(super) label: String,
+    /// The choice of forms: as the book prints them, then each of theirs.
+    pub(super) forms: Option<Choose>,
 }
 
 /// A shared part, where it's included.
@@ -109,6 +124,24 @@ pub enum Role {
     Celebrant,
     Versicle,
     Response,
+}
+
+impl Block {
+    /// The texts written in it, where people may be named.
+    fn texts(&self) -> Vec<&str> {
+        match self {
+            Block::Heading(t) | Block::Subheading(t) | Block::Rubric(t) => vec![t],
+            Block::Text { text, .. } | Block::Sentence { text, .. } => vec![text],
+            Block::Versicles(lines) => lines.iter().map(|(_, t)| t.as_str()).collect(),
+            Block::Canticle(c) => c
+                .title
+                .iter()
+                .map(String::as_str)
+                .chain([c.text.as_str()])
+                .collect(),
+            Block::BookCanticle(_) | Block::BookPsalm(_) => Vec::new(),
+        }
+    }
 }
 
 impl Role {
@@ -259,6 +292,8 @@ impl Template {
             src,
             chooses: BTreeMap::new(),
             parts: Vec::new(),
+            people: BTreeMap::new(),
+            full: BTreeSet::new(),
         };
         let mut title = None;
         let mut body = Vec::new();
@@ -275,7 +310,11 @@ impl Template {
             }
         }
         let title = title.ok_or_else(|| at_offset(src, 0, "no title".into()))?;
-        Ok(Template { title, body })
+        Ok(Template {
+            title,
+            body,
+            full: p.full,
+        })
     }
 }
 
@@ -308,6 +347,10 @@ struct Parser<'a> {
     chooses: BTreeMap<String, Choose>,
     /// The shared parts being read, the innermost last: `src` is its text.
     parts: Vec<String>,
+    /// Each person so far, and how many forms their texts take.
+    people: BTreeMap<String, usize>,
+    /// The people whose full names are printed.
+    full: BTreeSet<String>,
 }
 
 impl Parser<'_> {
@@ -670,12 +713,120 @@ impl Parser<'_> {
                 (Block::Canticle(c), props)
             }
             "choose" => return self.choose(node),
+            "person" => return self.person(node),
             "psalms" | "lesson" | "collect" | "hymn" | "sermon" | "reading" => {
                 return self.slot(node);
             }
             _ => return Err(self.err(node, format!("no such part `{name}` (docs/services.md)"))),
         };
+        for text in block.texts() {
+            self.people_in(node, text)?;
+        }
         Ok(Node::Block(block, self.cond(node, &props)?))
+    }
+
+    /// `person <name> label="…" forms="…"`.
+    fn person(&mut self, node: &KdlNode) -> Result<Node, Error> {
+        self.no_children(node)?;
+        let props = self.props(node, &["label", "forms"])?;
+        let cond = self.cond(node, &props)?;
+        let name = self.one_arg(node)?;
+        if self.people.contains_key(&name) {
+            return Err(self.err(node, format!("a second person `{name}`")));
+        }
+        if self.chooses.contains_key(&name) {
+            return Err(self.err(node, format!("`{name}` is a choice's name already")));
+        }
+        let label = self
+            .text_prop(node, &props, "label")?
+            .unwrap_or_else(|| name.clone());
+        let mut forms: Vec<(&str, &str)> = Vec::new();
+        for f in self
+            .text_prop(node, &props, "forms")?
+            .unwrap_or_default()
+            .split_whitespace()
+        {
+            let form = people::FORMS
+                .iter()
+                .find(|(id, _)| *id == f)
+                .ok_or_else(|| {
+                    self.err(
+                        node,
+                        format!("no such form `{f}`: `man`, `woman` or `several`"),
+                    )
+                })?;
+            if forms.contains(form) {
+                return Err(self.err(node, format!("`forms` names `{f}` twice")));
+            }
+            forms.push(*form);
+        }
+        if forms.len() == 1 {
+            return Err(self.err(node, "`forms` names two or more, or none"));
+        }
+        let choice = (!forms.is_empty()).then(|| Choose {
+            name: name.clone(),
+            label: label.clone(),
+            options: [people::PRINTED]
+                .iter()
+                .chain(&forms)
+                .map(|(id, label)| Opt {
+                    ids: vec![(*id).to_owned()],
+                    label: (*label).to_owned(),
+                    cond: Cond::default(),
+                    body: Vec::new(),
+                    part: false,
+                })
+                .collect(),
+            again: false,
+        });
+        if let Some(c) = &choice {
+            self.chooses.insert(name.clone(), c.clone());
+        }
+        self.people.insert(name.clone(), forms.len());
+        Ok(Node::Person(
+            Person {
+                name,
+                label,
+                forms: choice,
+            },
+            cond,
+        ))
+    }
+
+    /// Checks the people a text names: each declared before, with a form
+    /// for each of theirs.
+    fn people_in(&mut self, node: &KdlNode, text: &str) -> Result<(), Error> {
+        for piece in people::pieces(text).map_err(|m| self.err(node, m))? {
+            let (who, forms) = match piece {
+                Piece::Text(_) => continue,
+                Piece::Name { who, full } => {
+                    if full {
+                        self.full.insert(who.to_owned());
+                    }
+                    (who, None)
+                }
+                Piece::Forms { who, forms, .. } => (who, Some(forms.len())),
+            };
+            let Some(&theirs) = self.people.get(who) else {
+                return Err(self.err(node, format!("`{who}`: no `person {who}` before this")));
+            };
+            match forms {
+                Some(_) if theirs == 0 => {
+                    return Err(self.err(
+                        node,
+                        format!("`{who}` has no forms: `person {who} forms=\"…\"`"),
+                    ));
+                }
+                Some(n) if n != theirs => {
+                    return Err(self.err(
+                        node,
+                        format!("`{who}` takes {theirs} forms, one for each of theirs, not {n}"),
+                    ));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     fn slot(&mut self, node: &KdlNode) -> Result<Node, Error> {

@@ -20,6 +20,19 @@ export struct ReadingRow {
     citation: string,
 }
 
+/// Someone the service is for: their name, full name if the texts print it,
+/// and the forms the texts take for them, if any, as a choice.
+export struct PersonRow {
+    name: string,
+    label: string,
+    given: string,
+    full: string,
+    has-full: bool,
+    labels: [string],
+    ids: [string],
+    index: int,
+}
+
 /// A place where a hymn may be sung, and the hymn chosen for it.
 export struct HymnRow {
     name: string,
@@ -73,6 +86,7 @@ export component AppWindow inherits Window {
     in-out property <int> officiant;
     in-out property <int> lessons;
     in property <[ChoiceRow]> choices;
+    in property <[PersonRow]> people;
     in property <[ReadingRow]> readings;
     in property <[HymnRow]> hymns;
     in-out property <string> sermon;
@@ -81,6 +95,7 @@ export component AppWindow inherits Window {
     callback lessons-changed(int);
     callback choice-changed(string, string);
     callback reading-edited(string, string);
+    callback person-edited(string, string, string);
     callback hymn-edited(string, string, string);
     callback sermon-edited(string);
 
@@ -366,6 +381,36 @@ export component AppWindow inherits Window {
                                         current-index <=> root.lessons;
                                         selected => { root.lessons-changed(self.current-index); }
                                         accessible-label: "Source of the lessons";
+                                    }
+                                }
+                            }
+                        }
+                        if root.people.length > 0: GroupBox {
+                            title: "People";
+                            VerticalBox {
+                                padding: 0;
+                                for p in root.people: VerticalLayout {
+                                    spacing: 2px;
+                                    Label { text: p.label; }
+                                    given := LineEdit {
+                                        text: p.given;
+                                        placeholder-text: "Name, as said: blank prints N.";
+                                        accessible-label: p.label + ": name";
+                                        edited(t) => { root.person-edited(p.name, t, full.text); }
+                                    }
+                                    full := LineEdit {
+                                        visible: p.has-full;
+                                        height: p.has-full ? self.preferred-height : 0;
+                                        text: p.full;
+                                        placeholder-text: "Full name: blank prints the name";
+                                        accessible-label: p.label + ": full name";
+                                        edited(t) => { root.person-edited(p.name, given.text, t); }
+                                    }
+                                    if p.ids.length > 0: ComboBox {
+                                        model: p.labels;
+                                        current-index: p.index;
+                                        selected => { root.choice-changed(p.name, p.ids[self.current-index]); }
+                                        accessible-label: p.label + ": forms";
                                     }
                                 }
                             }

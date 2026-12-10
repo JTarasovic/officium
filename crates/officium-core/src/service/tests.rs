@@ -1494,3 +1494,118 @@ fn a_deacon_leads_rite_one_without_communion_or_from_the_reserved_sacrament() {
             .any(|l| l == "The Gifts of God for the People of God.")
     );
 }
+
+/// Gives the people their names, as the user would.
+struct Names(&'static [(&'static str, &'static str, &'static str)]);
+
+impl Fill for Names {
+    fn fill(&self, slot: &Slot, chosen: &Choices) -> Vec<Block> {
+        Marks.fill(slot, chosen)
+    }
+
+    fn name(&self, person: &str) -> Named {
+        self.0
+            .iter()
+            .find(|(p, ..)| *p == person)
+            .map(|(_, name, full)| Named {
+                name: (*name).into(),
+                full: (*full).into(),
+            })
+            .unwrap_or_default()
+    }
+}
+
+const BURIAL: &str = r#"title "T"
+person deceased label="The one who died" forms="man woman"
+person couple
+text "Grant that your servant {deceased}, {deceased N.N.}, our {deceased: brother|sister = brother (sister)}, may rest; receive {deceased: him|her}. Amen."
+versicles {
+    officiant "{couple}, {couple N.N.}."
+    people "Amen."
+}
+text "For her." when="deceased=woman"
+"#;
+
+#[test]
+fn a_person_is_named_and_their_forms_chosen() {
+    let t = Template::parse(BURIAL).unwrap();
+    let build = |chosen: &[(&str, &str)], names| {
+        t.build(&tags("2027-06-13"), &choices(chosen), &Names(names))
+    };
+
+    // As the book prints it: N., and its forms.
+    let s = build(&[], &[]);
+    assert_eq!(
+        texts(&s),
+        [
+            "Grant that your servant N., N.N., our brother (sister), may rest; receive him.",
+            "N., N.N.."
+        ]
+    );
+    assert_eq!(chosen(&s, "deceased"), "printed");
+    let forms = s.choices.iter().find(|c| c.name == "deceased").unwrap();
+    let labels: Vec<&str> = forms.options.iter().map(|(_, l)| l.as_str()).collect();
+    assert_eq!(labels, ["As the book prints it", "A man", "A woman"]);
+    // The window's rows: who has a full name to give.
+    let people: Vec<(&str, &str, bool)> = s
+        .people
+        .iter()
+        .map(|p| (p.name.as_str(), p.label.as_str(), p.full))
+        .collect();
+    assert_eq!(
+        people,
+        [
+            ("deceased", "The one who died", true),
+            ("couple", "couple", true)
+        ]
+    );
+
+    // Named, and a woman: her forms, and what's only for her.
+    let s = build(
+        &[("deceased", "woman")],
+        &[("deceased", " Mary\n", ""), ("couple", "Ann", "Ann Lee")],
+    );
+    assert_eq!(
+        texts(&s),
+        [
+            "Grant that your servant Mary, Mary, our sister, may rest; receive her.",
+            "Ann, Ann Lee.",
+            "For her."
+        ]
+    );
+    let s = build(&[("deceased", "man")], &[]);
+    assert!(texts(&s)[0].contains("our brother, may rest; receive him"));
+
+    // What's checked against the book is what it prints.
+    let checked: Vec<String> = t.texts(false).into_iter().map(|(_, t)| t).collect();
+    assert!(
+        checked.contains(
+            &"Grant that your servant N., N.N., our brother (sister), may rest; receive him. Amen."
+                .to_owned()
+        )
+    );
+}
+
+#[test]
+fn a_person_is_declared_before_their_texts() {
+    for (src, wrong) in [
+        ("text \"{who}\"", "no `person who` before this"),
+        ("person who\ntext \"{who: him|her}\"", "`who` has no forms"),
+        (
+            "person who forms=\"man woman\"\ntext \"{who: him}\"",
+            "takes 2 forms, one for each of theirs, not 1",
+        ),
+        ("person who forms=\"man\"", "two or more, or none"),
+        ("person who forms=\"man boy\"", "no such form `boy`"),
+        ("person who forms=\"man man\"", "names `man` twice"),
+        ("person who\nperson who", "a second person `who`"),
+        (
+            "choose who { option a; }\nperson who",
+            "a choice's name already",
+        ),
+        ("person who\ntext \"{who\"", "no `}` after it"),
+    ] {
+        let e = error(&format!("title \"T\"\n{src}\n"));
+        assert!(e.message.contains(wrong), "{src}: {e}");
+    }
+}

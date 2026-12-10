@@ -1,5 +1,5 @@
-//! A service as the user asks for it: a day, their choices, the hymns and
-//! the sermon; and what it comes to.
+//! A service as the user asks for it: a day, their choices, the hymns, the
+//! sermon and the people it's for; and what it comes to.
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,7 @@ use crate::bible::Chain;
 use crate::calendar::{Date, Day};
 use crate::propers::{Propers, typed_reading};
 use crate::service::{
-    Block, Choices, Fill, Lection, Office, Service, Slot, Template, services, tags_of,
+    Block, Choices, Fill, Lection, Named, Office, Service, Slot, Template, services, tags_of,
 };
 use crate::{bible, texts};
 
@@ -116,6 +116,9 @@ pub struct Order {
     pub sermon: String,
     /// The Eucharist's readings, cited as the user typed them.
     pub readings: BTreeMap<Lection, String>,
+    /// The people the service is for, by the template's name for each
+    /// (`deceased`): their names as the user gave them.
+    pub people: BTreeMap<String, Named>,
 }
 
 impl Order {
@@ -129,6 +132,7 @@ impl Order {
             hymns: BTreeMap::new(),
             sermon: String::new(),
             readings: BTreeMap::new(),
+            people: BTreeMap::new(),
         }
     }
 
@@ -235,6 +239,10 @@ impl Fill for Filled<'_> {
             }
             _ => self.propers.fill(slot, chosen),
         }
+    }
+
+    fn name(&self, person: &str) -> Named {
+        self.order.people.get(person).cloned().unwrap_or_default()
     }
 }
 

@@ -98,6 +98,26 @@ reading gospel response="Glory to you, Lord Christ." {
 }
 ```
 
+## The people
+
+A service for someone, as Baptism, Marriage and Burial are, names them with `person`, before any text that speaks of them:
+
+```kdl
+person deceased label="The one who died" forms="man woman"
+```
+
+The window gives each person a row: their name, as it's said ("Mary"), and the forms the text takes for them, if any. In a text, `{deceased}` prints the name. Left blank, it prints *N.*, as the book does, for a parish that writes the name in by hand. `{deceased N.N.}` is the full name ("Mary Smith"), which the window asks for only if a text prints it. Left blank, it prints the name, or *N.N.*
+
+```kdl
+text "Into your hands, O merciful Savior, we commend your servant {deceased}. … Receive {deceased: him|her} into the arms of your mercy, … Amen."
+```
+
+**The forms**, where the text depends on who it is, are written one for each of the person's `forms`, in order, as `{deceased: him|her}`. The forms are `man`, `woman` and `several` (more than one: "these persons", "them"). Name first the form the book prints. Where the book prints something none of the forms is, write that after `=`: `our {deceased: brother|sister = brother (sister)}`.
+
+The forms are a choice of the person's name, its first option "As the book prints it", the default. Then the text is the book's, and it's what's checked against the book: *N.*, *N.N.*, and the forms the book prints. As a choice, the forms are tags too, for what differs by more than a word: `when="deceased=woman"`.
+
+A text can't have a `{` or `}` of its own.
+
 ## Choices
 
 `choose` gives several forms, one of which is used. The user can change it per service.
