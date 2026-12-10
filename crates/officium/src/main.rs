@@ -5,13 +5,15 @@ mod worker;
 
 use std::cell::RefCell;
 use std::error::Error;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use officium_core::bible::api::Cache;
 use officium_core::calendar::Date;
-use officium_core::order::{Hymn, Kind, Order};
+use officium_core::order::{Hymn, Kind, Order, Which};
+use officium_core::parish::{self, Listed, Parish};
 use officium_core::service::{Lection, Named};
 use officium_core::settings::{Kept, Settings};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
@@ -74,6 +76,8 @@ struct App {
     page: usize,
     key: Option<String>,
     settings: Option<Settings>,
+    /// The parish's own services, listed after officium's.
+    parish: Vec<Listed>,
     worker: Sender<Msg>,
     /// Waits for typing to pause before the preview is redone.
     pause: Timer,
@@ -92,10 +96,37 @@ impl App {
         }
     }
 
+    /// Where the parish's own services are kept, if anywhere.
+    fn folder(&self) -> Option<PathBuf> {
+        self.settings.as_ref().map(Settings::services_folder)
+    }
+
+    /// Every service's name, in the order the window lists them.
+    fn service_names(&self) -> Vec<String> {
+        Kind::ALL
+            .iter()
+            .map(|k| k.name().to_owned())
+            .chain(self.parish.iter().map(Listed::name))
+            .collect()
+    }
+
+    /// The index in the window's list of the service ordered.
+    fn service_index(&self) -> i32 {
+        let i = match &self.order.which {
+            Which::Shipped(k) => Kind::ALL.iter().position(|x| x == k),
+            Which::Parish(p) => self
+                .parish
+                .iter()
+                .position(|l| l.path == p.path)
+                .map(|i| Kind::ALL.len() + i),
+        };
+        i.unwrap_or(0) as i32
+    }
+
     /// Redoes the preview now, typing not yet in it included.
     fn rebuild(&self) {
         self.pause.stop();
-        let _ = self.worker.send(Msg::Build(self.job()));
+        let _ = self.worker.send(Msg::Build(Box::new(self.job())));
     }
 }
 
@@ -110,6 +141,48 @@ fn reset_choices(order: &mut Order) {
     order
         .choices
         .retain(|name, _| KEPT.contains(&name.as_str()));
+}
+
+/// Lists the services in the parish's folder again, and every service's
+/// name in the window.
+fn relist(ui: &AppWindow, app: &mut App) {
+    app.parish = app.folder().map(|f| parish::list(&f)).unwrap_or_default();
+    ui.set_services(strings(app.service_names()));
+    ui.set_service(app.service_index());
+}
+
+/// Orders the service at `index` in the window's list, a parish's read
+/// from its file afresh. One that can't be read isn't ordered: the window
+/// goes back to the service before, and says what's wrong.
+fn choose_service(ui: &AppWindow, app: &mut App, index: usize) {
+    let which = match index.checked_sub(Kind::ALL.len()) {
+        None => Ok(Which::Shipped(Kind::ALL[index])),
+        Some(i) => match app.parish.get_mut(i) {
+            Some(listed) => {
+                listed.read = Parish::read(&listed.path);
+                listed.read.clone().map(Which::Parish)
+            }
+            None => Ok(Which::default()),
+        },
+    };
+    // A title may have changed, or a file been fixed.
+    ui.set_services(strings(app.service_names()));
+    match which {
+        Ok(which) => {
+            if which != app.order.which {
+                reset_choices(&mut app.order);
+                app.page = 0;
+            }
+            app.order.which = which;
+            ui.set_service(app.service_index());
+            ui.set_service_error(SharedString::new());
+            app.rebuild();
+        }
+        Err(e) => {
+            ui.set_service(app.service_index());
+            ui.set_service_error(format!("{e}. Fix it, then choose Reload.").into());
+        }
+    }
 }
 
 /// Puts a date in the window and the order, the day's choices back to its
@@ -155,6 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         paper: 0,
         page: 0,
         key,
+        parish: Vec::new(),
         settings,
         worker,
         pause: Timer::default(),
@@ -167,10 +241,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui.set_lessons(a.lessons);
         ui.set_usual_lessons(a.lessons);
         ui.set_has_settings(a.settings.is_some());
+        ui.set_has_folder(a.folder().is_some());
         ui.set_has_key(a.key.is_some());
         ui.set_key_status(key_status(None, a.key.is_some()).into());
     }
-    ui.set_services(strings(Kind::ALL.iter().map(|k| k.name().to_owned())));
+    relist(&ui, &mut app.borrow_mut());
     ui.set_version(VERSION.into());
     ui.set_repository(env!("CARGO_PKG_REPOSITORY").into());
     ui.set_notices(NOTICES.into());
@@ -206,13 +281,63 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
 
     // The choices.
-    let a = app.clone();
+    let (weak, a) = (ui.as_weak(), app.clone());
     ui.on_service_changed(move |i| {
+        let Some(ui) = weak.upgrade() else { return };
+        choose_service(&ui, &mut a.borrow_mut(), i.max(0) as usize);
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_add_service(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        // Not borrowed while the dialog is open: the event loop runs under it.
+        let Some(folder) = a.borrow().folder() else {
+            return;
+        };
+        let Some(from) = rfd::FileDialog::new()
+            .add_filter("Service template", &["kdl"])
+            .pick_file()
+        else {
+            return;
+        };
         let mut a = a.borrow_mut();
-        a.order.kind = Kind::ALL[i.clamp(0, Kind::ALL.len() as i32 - 1) as usize];
-        reset_choices(&mut a.order);
-        a.page = 0;
-        a.rebuild();
+        match parish::add(&folder, &from) {
+            Ok(path) => {
+                relist(&ui, &mut a);
+                if let Some(i) = a.parish.iter().position(|l| l.path == path) {
+                    choose_service(&ui, &mut a, Kind::ALL.len() + i);
+                }
+            }
+            Err(e) => ui.set_service_error(e.into()),
+        }
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_reload_services(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut a = a.borrow_mut();
+        relist(&ui, &mut a);
+        // The service ordered, read again; officium's first if it's gone.
+        let i = match &a.order.which {
+            Which::Parish(p) => a
+                .parish
+                .iter()
+                .position(|l| l.path == p.path)
+                .map_or(0, |i| Kind::ALL.len() + i),
+            Which::Shipped(_) => a.service_index() as usize,
+        };
+        choose_service(&ui, &mut a, i);
+    });
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_open_services_folder(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let Some(folder) = a.borrow().folder() else {
+            return;
+        };
+        if let Err(e) = std::fs::create_dir_all(&folder)
+            .map_err(|e| e.to_string())
+            .and_then(|()| open::that_detached(&folder).map_err(|e| e.to_string()))
+        {
+            ui.set_status(format!("Couldn't open {}: {e}", folder.display()).into());
+        }
     });
     let a = app.clone();
     ui.on_officiant_changed(move |i| {
@@ -444,9 +569,9 @@ fn after_a_pause(app: &Shared) {
 /// Asks where to save the service, and has the worker save it there.
 fn export(app: &Shared, format: Format) {
     // Not borrowed while the dialog is open: the event loop runs under it.
-    let (kind, date, paper) = {
+    let (slug, date, paper) = {
         let a = app.borrow();
-        (a.order.kind, a.order.date, a.paper)
+        (a.order.which.slug(), a.order.date, a.paper)
     };
     let (filter, ext) = match format {
         Format::Pdf => ("PDF", "pdf"),
@@ -459,7 +584,7 @@ fn export(app: &Shared, format: Format) {
     };
     let Some(path) = rfd::FileDialog::new()
         .add_filter(filter, &[ext])
-        .set_file_name(format!("{}-{date}{booklet}.{ext}", kind.slug()))
+        .set_file_name(format!("{slug}-{date}{booklet}.{ext}"))
         .save_file()
     else {
         return;

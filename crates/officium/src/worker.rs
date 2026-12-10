@@ -43,7 +43,7 @@ pub enum Format {
 }
 
 pub enum Msg {
-    Build(Job),
+    Build(Box<Job>),
     Page(usize),
     /// The room the page is shown in, in pixels.
     Room(f32, f32),
@@ -332,11 +332,13 @@ fn show(
             (*l, placeholder)
         })
         .collect();
+    let sermon = service.sermon;
     let order = job.order.clone();
     let _ = ui.upgrade_in_event_loop(move |ui| {
         ui.set_busy(false);
         ui.set_observance(observance.into());
         ui.set_status(status.into());
+        ui.set_has_sermon(sermon);
         if let Some((pixels, count)) = rendered {
             if let Some((pixels, page)) = pixels {
                 ui.set_preview(slint::Image::from_rgba8_premultiplied(pixels));

@@ -9,6 +9,7 @@ mod booklet;
 pub mod calendar;
 mod docx;
 pub mod order;
+pub mod parish;
 pub mod propers;
 pub mod sample;
 pub mod service;

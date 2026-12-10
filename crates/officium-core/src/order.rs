@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 use crate::bible::Chain;
 use crate::calendar::{Date, Day};
+use crate::parish::Parish;
 use crate::propers::{Propers, typed_reading};
 use crate::service::{
-    Block, Choices, Fill, Lection, Named, Office, Service, Slot, Template, services, tags_of,
+    Block, Choices, Fill, Lection, Named, Service, Slot, Template, services, tags_of,
 };
 use crate::{bible, texts};
 
@@ -98,23 +99,42 @@ impl Kind {
             Kind::Marriage => services::MARRIAGE,
         }
     }
+}
 
-    /// The office whose lessons it reads. Noonday, Compline, the Eucharist
-    /// and the pastoral offices read none of the office lectionary's.
-    fn office(self) -> Office {
+/// Which service: one officium ships, or a parish's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Which {
+    Shipped(Kind),
+    Parish(Parish),
+}
+
+impl Default for Which {
+    fn default() -> Which {
+        Which::Shipped(Kind::default())
+    }
+}
+
+impl From<Kind> for Which {
+    fn from(kind: Kind) -> Which {
+        Which::Shipped(kind)
+    }
+}
+
+impl Which {
+    /// The start of a file's name: `morning-prayer`.
+    pub fn slug(&self) -> String {
         match self {
-            Kind::MorningPrayer
-            | Kind::MorningPrayerRiteOne
-            | Kind::Noonday
-            | Kind::Compline
-            | Kind::EucharistRiteTwo
-            | Kind::EucharistRiteOne
-            | Kind::Baptism
-            | Kind::BurialRiteTwo
-            | Kind::BurialRiteOne
-            | Kind::Marriage => Office::Morning,
-            Kind::EveningPrayer | Kind::EveningPrayerRiteOne => Office::Evening,
+            Which::Shipped(k) => k.slug().to_owned(),
+            Which::Parish(p) => p.slug(),
         }
+    }
+
+    fn template(&self) -> Template {
+        match self {
+            Which::Shipped(k) => Template::parse(k.template()),
+            Which::Parish(p) => Template::parse(&p.src),
+        }
+        .expect("the template parses: a parish's was checked when it was read")
     }
 }
 
@@ -129,7 +149,7 @@ pub struct Hymn {
 /// What the user asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Order {
-    pub kind: Kind,
+    pub which: Which,
     pub date: Date,
     /// A choice's name to an option's; `officiant` among them. A choice left
     /// out takes the day's default.
@@ -150,7 +170,7 @@ impl Order {
     /// added.
     pub fn new(date: Date, officiant: &str) -> Order {
         Order {
-            kind: Kind::default(),
+            which: Which::default(),
             date,
             choices: Choices::from([("officiant".to_owned(), officiant.to_owned())]),
             hymns: BTreeMap::new(),
@@ -181,19 +201,24 @@ impl Order {
     /// The service, its lessons from `bibles`.
     pub fn service(&self, bibles: Chain) -> Service {
         let day = Day::of(self.date);
-        let template = Template::parse(self.kind.template()).expect("the template parses");
-        template.build(
+        let template = self.which.template();
+        let mut service = template.build(
             &tags_of(&day),
             &self.choices,
             &Filled {
                 propers: Propers {
                     day,
-                    office: self.kind.office(),
+                    office: template.office,
                     bibles,
                 },
                 order: self,
             },
-        )
+        );
+        // Every text of a service officium ships is the book's.
+        if let Which::Shipped(_) = self.which {
+            service.book = true;
+        }
+        service
     }
 
     /// The line under the service's title: "Monday, December 28, 2026:
@@ -349,7 +374,7 @@ mod tests {
     #[test]
     fn noonday_reads_no_lessons_and_may_take_the_collect_of_the_day() {
         let mut order = Order::new(Date::new(2026, 12, 28).unwrap(), "lay");
-        order.kind = Kind::Noonday;
+        order.which = Kind::Noonday.into();
         let s = order.service(Chain::citations_only());
         assert_eq!(s.title, "An Order of Service for Noonday");
         assert!(lesson_titles(&s).is_empty());
@@ -376,7 +401,7 @@ mod tests {
     #[test]
     fn morning_prayer_rite_one_reads_the_traditional_collect() {
         let mut order = st_john();
-        order.kind = Kind::MorningPrayerRiteOne;
+        order.which = Kind::MorningPrayerRiteOne.into();
         let s = order.service(Chain::citations_only());
         assert_eq!(s.title, "Daily Morning Prayer: Rite One");
         assert!(s.blocks.iter().any(|b| matches!(
@@ -394,7 +419,7 @@ mod tests {
 
     fn burial_in(kind: Kind, choices: &[(&str, &str)], officiant: &str) -> Service {
         let mut order = st_john();
-        order.kind = kind;
+        order.which = kind.into();
         order.choices.insert("officiant".into(), officiant.into());
         for (c, o) in choices {
             order.choices.insert((*c).into(), (*o).into());
@@ -544,7 +569,7 @@ mod tests {
 
     fn marriage(choices: &[(&str, &str)], officiant: &str) -> Service {
         let mut order = st_john();
-        order.kind = Kind::Marriage;
+        order.which = Kind::Marriage.into();
         order.choices.insert("officiant".into(), officiant.into());
         for (c, o) in choices {
             order.choices.insert((*c).into(), (*o).into());
@@ -630,7 +655,7 @@ mod tests {
 
     fn baptism(date: Date, choices: &[(&str, &str)], officiant: &str) -> Service {
         let mut order = Order::new(date, officiant);
-        order.kind = Kind::Baptism;
+        order.which = Kind::Baptism.into();
         for (c, o) in choices {
             order.choices.insert((*c).into(), (*o).into());
         }
@@ -751,7 +776,7 @@ mod tests {
     #[test]
     fn the_eucharist_rite_one_reads_the_traditional_collect_and_the_readings_typed() {
         let mut order = st_john();
-        order.kind = Kind::EucharistRiteOne;
+        order.which = Kind::EucharistRiteOne.into();
         order.choices.insert("officiant".into(), "priest".into());
         order.readings = BTreeMap::from([(Lection::Gospel, "John 21:19-24".into())]);
         let s = order.service(Chain::citations_only());
@@ -770,7 +795,7 @@ mod tests {
     #[test]
     fn evening_prayer_rite_one_reads_the_traditional_collect() {
         let mut order = st_john();
-        order.kind = Kind::EveningPrayerRiteOne;
+        order.which = Kind::EveningPrayerRiteOne.into();
         let s = order.service(Chain::citations_only());
         assert_eq!(s.title, "Daily Evening Prayer: Rite One");
         assert!(s.blocks.iter().any(|b| matches!(
@@ -778,7 +803,7 @@ mod tests {
             Block::Text { lines, .. } if lines[0].starts_with("Shed upon thy Church, we beseech thee, O Lord,")
         )));
         // Evening Prayer's lessons, as in Rite Two.
-        order.kind = Kind::EveningPrayer;
+        order.which = Kind::EveningPrayer.into();
         let rite_two = order.service(Chain::citations_only());
         assert_eq!(lesson_titles(&s), lesson_titles(&rite_two));
         assert!(!lesson_titles(&s).is_empty());
@@ -787,7 +812,7 @@ mod tests {
     #[test]
     fn evening_prayer_reads_the_evening_lessons() {
         let mut order = Order::new(Date::new(2027, 1, 12).unwrap(), "lay");
-        order.kind = Kind::EveningPrayer;
+        order.which = Kind::EveningPrayer.into();
         let s = order.service(Chain::citations_only());
         assert_eq!(s.title, "Daily Evening Prayer: Rite Two");
         assert_eq!(lesson_titles(&s).len(), 3);
@@ -806,7 +831,7 @@ mod tests {
             Block::Psalm { title: Some(t), .. } if t == "The Second Song of Isaiah"
         )));
         // Morning Prayer takes the same choice: two lessons.
-        order.kind = Kind::MorningPrayer;
+        order.which = Kind::MorningPrayer.into();
         let s = order.service(Chain::citations_only());
         assert_eq!(
             lesson_titles(&s),
@@ -846,7 +871,7 @@ reading gospel response="Glory to you, Lord Christ." {
             &Filled {
                 propers: Propers {
                     day,
-                    office: Office::Morning,
+                    office: crate::service::Office::Morning,
                     bibles: Chain::default(),
                 },
                 order,
