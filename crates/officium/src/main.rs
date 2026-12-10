@@ -1,6 +1,7 @@
 // No console window behind the app on Windows, except in debug builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod instructions;
 mod worker;
 
 use std::cell::RefCell;
@@ -36,11 +37,10 @@ const VERSION: &str = match option_env!("OFFICIUM_VERSION") {
 /// release's tag, so it matches the app; for any other build, as it is on
 /// `main`.
 fn guide_url(repository: &str, release: Option<&str>) -> String {
-    let at = match release {
-        Some(v) if !v.contains('-') => format!("v{v}"),
-        _ => "main".into(),
-    };
-    format!("{repository}/blob/{at}/docs/services.md#your-own-services")
+    format!(
+        "{}/docs/services.md#your-own-services",
+        instructions::tree(repository, release)
+    )
 }
 
 /// The licenses of what the app is built from (`cargo xtask notices`), so
@@ -94,6 +94,9 @@ struct App {
     pause: Timer,
     /// Waits for resizing to pause before the page is drawn again.
     resized: Timer,
+    /// The clipboard, kept while the app runs: on Linux, what's copied is
+    /// served from it.
+    clipboard: Option<arboard::Clipboard>,
 }
 
 impl App {
@@ -244,6 +247,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         worker,
         pause: Timer::default(),
         resized: Timer::default(),
+        clipboard: None,
     }));
     {
         let a = app.borrow();
@@ -468,6 +472,33 @@ fn main() -> Result<(), Box<dyn Error>> {
     ui.on_export_pdf(move || export(&a, Format::Pdf));
     let a = app.clone();
     ui.on_export_docx(move || export(&a, Format::Docx));
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_copy_for_ai(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let text = instructions::text(
+            VERSION,
+            &instructions::tree(
+                env!("CARGO_PKG_REPOSITORY"),
+                option_env!("OFFICIUM_VERSION"),
+            ),
+            instructions::check_program().as_deref(),
+        );
+        let mut a = a.borrow_mut();
+        if a.clipboard.is_none() {
+            a.clipboard = arboard::Clipboard::new().ok();
+        }
+        let copied = match &mut a.clipboard {
+            Some(c) => c.set_text(text).map_err(|e| e.to_string()),
+            None => Err("no clipboard".into()),
+        };
+        ui.set_status(
+            match copied {
+                Ok(()) => "Copied the instructions for an AI: paste them into a chat with one, then describe your service.".into(),
+                Err(e) => format!("Couldn't copy the instructions: {e}"),
+            }
+            .into(),
+        );
+    });
     let weak = ui.as_weak();
     ui.on_open_url(move |url| {
         if let Err(e) = open::that_detached(url.as_str())

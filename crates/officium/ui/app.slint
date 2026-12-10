@@ -128,6 +128,8 @@ export component AppWindow inherits Window {
     callback export-pdf();
     callback export-docx();
     callback open-url(string);
+    // Puts the instructions for an AI, with the guide, on the clipboard.
+    callback copy-for-ai();
 
     // The settings.
     in property <bool> has-settings: true;
@@ -298,6 +300,12 @@ export component AppWindow inherits Window {
                             url: root.guide;
                             open(u) => { root.open-url(u); }
                         }
+                        Link {
+                            text: "Copy the instructions for an AI";
+                            url: "";
+                            accessible-label: "Copy instructions for an AI to write a service of your own";
+                            open(u) => { root.copy-for-ai(); }
+                        }
                     }
                     AboutSlint {
                         width: 200px;
@@ -417,6 +425,18 @@ export component AppWindow inherits Window {
                                                         text: title;
                                                         clicked => {
                                                             root.new-service(i);
+                                                            new-popup.close();
+                                                        }
+                                                    }
+                                                    // Or the instructions for an AI, to write one with it.
+                                                    Label {
+                                                        text: "Or have an AI write one with you:";
+                                                        wrap: word-wrap;
+                                                    }
+                                                    Button {
+                                                        text: "Copy instructions for an AI";
+                                                        clicked => {
+                                                            root.copy-for-ai();
                                                             new-popup.close();
                                                         }
                                                     }

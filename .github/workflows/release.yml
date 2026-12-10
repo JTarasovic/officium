@@ -63,6 +63,8 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       BIN: target/${{ matrix.target }}/release/officium
+      # Beside the app: checks a parish's own services from a terminal.
+      CHECK: target/${{ matrix.target }}/release/officium-check
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,7 +122,7 @@ jobs:
           OFFICIUM_VERSION: ${{ steps.version.outputs.version }}
         run: |
           start=$SECONDS
-          cargo build --release --locked -p officium --target ${{ matrix.target }}
+          cargo build --release --locked -p officium -p officium-check --target ${{ matrix.target }}
           echo "build seconds: $((SECONDS - start))"
 
       - name: Package (Windows)
@@ -130,7 +132,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p dist/officium
-          cp "$BIN.exe" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/officium/
+          cp "$BIN.exe" "$CHECK.exe" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/officium/
           echo "--- linked DLLs"
           vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
           dumpbin=$("$vswhere" -latest -find 'VC/Tools/MSVC/**/bin/Hostx64/x64/dumpbin.exe' | head -1 | tr -d '\r')
@@ -142,6 +144,7 @@ jobs:
         run: |
           mkdir -p dist
           cp "$BIN" "dist/officium-${{ matrix.target }}"
+          cp "$CHECK" "dist/officium-check-${{ matrix.target }}"
           echo "--- linked libraries"; otool -L "$BIN"
 
       - name: Package (Linux)
@@ -150,7 +153,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p dist/officium
-          cp "$BIN" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt packaging/linux/officium.desktop dist/officium/
+          cp "$BIN" "$CHECK" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt packaging/linux/officium.desktop dist/officium/
           for s in 256 512; do
             mkdir -p "dist/officium/icons/hicolor/${s}x${s}/apps"
             cp "packaging/icons/officium-$s.png" "dist/officium/icons/hicolor/${s}x${s}/apps/officium.png"
@@ -202,12 +205,17 @@ jobs:
           lipo -create -output "$app/MacOS/officium" \
             parts/officium-aarch64-apple-darwin \
             parts/officium-x86_64-apple-darwin
-          chmod +x "$app/MacOS/officium"
+          lipo -create -output "$app/MacOS/officium-check" \
+            parts/officium-check-aarch64-apple-darwin \
+            parts/officium-check-x86_64-apple-darwin
+          chmod +x "$app/MacOS/officium" "$app/MacOS/officium-check"
           cp packaging/icons/officium.icns "$app/Resources/"
           sed "s/@VERSION@/$VERSION/g" packaging/macos/Info.plist > "$app/Info.plist"
-          # Ad-hoc signature: required for arm64; not a Developer ID.
+          # Ad-hoc signatures: required for arm64; not a Developer ID. The
+          # checking program first, then the app around it.
+          codesign --force --sign - "$app/MacOS/officium-check"
           codesign --force --sign - dist/officium.app
-          echo "--- architectures"; lipo -info "$app/MacOS/officium"
+          echo "--- architectures"; lipo -info "$app/MacOS/officium" "$app/MacOS/officium-check"
           cp README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/
           cd dist && ditto -c -k --keepParent officium.app "officium-$VERSION-macos-universal.zip"
           zip -q "officium-$VERSION-macos-universal.zip" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt
