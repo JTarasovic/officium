@@ -30,8 +30,10 @@ on:
 permissions:
   contents: read
 
+# A refresh and a check each cancel only their own kind: a push mustn't cancel
+# a refresh before it has saved the pages.
 concurrency:
-  group: texts-${{ github.ref }}
+  group: texts-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'refresh' || 'check' }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
