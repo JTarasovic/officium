@@ -25,11 +25,12 @@ pub enum Kind {
     EucharistRiteOne,
     BurialRiteTwo,
     BurialRiteOne,
+    Marriage,
 }
 
 impl Kind {
     /// Every one, in the order the window lists them.
-    pub const ALL: [Kind; 10] = [
+    pub const ALL: [Kind; 11] = [
         Kind::MorningPrayer,
         Kind::MorningPrayerRiteOne,
         Kind::Noonday,
@@ -40,6 +41,7 @@ impl Kind {
         Kind::EucharistRiteOne,
         Kind::BurialRiteTwo,
         Kind::BurialRiteOne,
+        Kind::Marriage,
     ];
 
     /// Its name in the window: "Morning Prayer, Rite Two".
@@ -55,6 +57,7 @@ impl Kind {
             Kind::EucharistRiteOne => "Holy Eucharist, Rite One",
             Kind::BurialRiteTwo => "Burial, Rite Two",
             Kind::BurialRiteOne => "Burial, Rite One",
+            Kind::Marriage => "Marriage",
         }
     }
 
@@ -71,6 +74,7 @@ impl Kind {
             Kind::EucharistRiteOne => "eucharist-rite-one",
             Kind::BurialRiteTwo => "burial",
             Kind::BurialRiteOne => "burial-rite-one",
+            Kind::Marriage => "marriage",
         }
     }
 
@@ -86,11 +90,12 @@ impl Kind {
             Kind::EucharistRiteOne => services::EUCHARIST_1,
             Kind::BurialRiteTwo => services::BURIAL_2,
             Kind::BurialRiteOne => services::BURIAL_1,
+            Kind::Marriage => services::MARRIAGE,
         }
     }
 
     /// The office whose lessons it reads. Noonday, Compline, the Eucharist
-    /// and the Burial read none of the office lectionary's.
+    /// and the pastoral offices read none of the office lectionary's.
     fn office(self) -> Office {
         match self {
             Kind::MorningPrayer
@@ -100,7 +105,8 @@ impl Kind {
             | Kind::EucharistRiteTwo
             | Kind::EucharistRiteOne
             | Kind::BurialRiteTwo
-            | Kind::BurialRiteOne => Office::Morning,
+            | Kind::BurialRiteOne
+            | Kind::Marriage => Office::Morning,
             Kind::EveningPrayer | Kind::EveningPrayerRiteOne => Office::Evening,
         }
     }
@@ -528,6 +534,92 @@ mod tests {
                 .count()
         };
         assert_eq!(ours(&s), 1);
+    }
+
+    fn marriage(choices: &[(&str, &str)], officiant: &str) -> Service {
+        let mut order = st_john();
+        order.kind = Kind::Marriage;
+        order.choices.insert("officiant".into(), officiant.into());
+        for (c, o) in choices {
+            order.choices.insert((*c).into(), (*o).into());
+        }
+        for (who, name, full) in [("man", "John", "John Smith"), ("woman", "Mary", "")] {
+            order.people.insert(
+                who.into(),
+                Named {
+                    name: name.into(),
+                    full: full.into(),
+                },
+            );
+        }
+        order.service(Chain::citations_only())
+    }
+
+    #[test]
+    fn a_marriage_names_the_couple_and_gives_the_rings() {
+        let s = marriage(&[], "priest");
+        assert_eq!(s.title, "The Celebration and Blessing of a Marriage");
+        let text = lines(&s).join("\n");
+        // The full names declared, then the Christian names.
+        assert!(
+            text.contains("Into this holy union John Smith and Mary now come"),
+            "{text}"
+        );
+        assert!(text.contains("Mary, will you have this man to be your husband"));
+        assert!(text.contains("I, John, take you, Mary, to be my wife"));
+        assert!(text.contains("I, Mary, take you, John, to be my husband"));
+        // One ring, blessed, given to the woman.
+        assert!(text.contains("Bless, O Lord, this ring to be a sign of the vows"));
+        assert!(text.contains("Mary, I give you this ring"));
+        assert!(!text.contains("John, I give you this ring"));
+        assert!(text.contains("the giving and receiving of a ring, I pronounce"));
+        assert!(!text.contains("Who gives"));
+        assert!(text.contains("The Blessing of the Marriage"));
+        assert_eq!(s.cited[&Lection::First], "Genesis 1:26-28");
+        assert_eq!(s.cited[&Lection::Second], "1 Corinthians 13:1-13");
+        assert_eq!(s.cited[&Lection::Gospel], "Matthew 5:1-10");
+        assert!(text.contains("When Communion is not to follow"));
+
+        // A ring each, in the Name of God, and a giving in marriage.
+        let s = marriage(
+            &[
+                ("rings", "two"),
+                ("name-of-god", "god"),
+                ("presentation", "gives"),
+            ],
+            "priest",
+        );
+        let text = lines(&s).join("\n");
+        assert!(text.contains("Bless, O Lord, these rings to be signs of the vows"));
+        assert!(text.contains("John, I give you this ring as a symbol of my vow, and with all that I am, and all that I have, I honor you, in the Name of God."));
+        assert!(text.contains("the giving and receiving of rings, I pronounce"));
+        assert!(text.contains("Who gives this woman to be married to this man?\nI do."));
+
+        // At the Eucharist: Marriage's preface and postcommunion prayer.
+        let s = marriage(&[("eucharist", "with")], "priest");
+        assert_eq!(chosen(&s, "preface"), "marriage");
+        let text = lines(&s).join("\n");
+        assert!(text.contains(
+            "Grant that by your Holy Spirit, John and Mary, now joined in Holy Matrimony"
+        ));
+        assert!(!text.contains("When Communion is not to follow"));
+        // The Lord's Prayer said at the Communion, not at the Prayers too.
+        let ours = |s: &Service| {
+            format!("{:?}", s.blocks)
+                .matches("Our Father, who art in heaven")
+                .count()
+        };
+        assert_eq!(ours(&s), 1);
+        assert_eq!(ours(&marriage(&[], "priest")), 1);
+
+        // A deacon marries without the nuptial blessing, the rings'
+        // blessing or the Eucharist.
+        let s = marriage(&[("eucharist", "with")], "deacon");
+        assert!(s.choices.iter().all(|c| c.name != "eucharist"));
+        let text = lines(&s).join("\n");
+        assert!(!text.contains("The Blessing of the Marriage"), "{text}");
+        assert!(!text.contains("Bless, O Lord"));
+        assert!(!text.contains("The Holy Communion"));
     }
 
     #[test]

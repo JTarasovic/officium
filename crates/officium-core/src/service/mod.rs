@@ -801,6 +801,8 @@ pub mod services {
     pub const BURIAL_1: &str = include_str!("../../services/burial-1.kdl");
     /// The Burial of the Dead: Rite Two.
     pub const BURIAL_2: &str = include_str!("../../services/burial-2.kdl");
+    /// The Celebration and Blessing of a Marriage.
+    pub const MARRIAGE: &str = include_str!("../../services/marriage.kdl");
 
     /// The parts several services share, by name: `include "<name>"`.
     pub const PARTS: &[(&str, &str)] = &[

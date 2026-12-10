@@ -104,7 +104,8 @@ const BOOKS: &[Book] = &[
     b("HAG", &["Hag"], "Haggai", "the Book of Haggai"),
     b("ZEC", &["Zech"], "Zechariah", "the Book of Zechariah"),
     b("MAL", &["Mal"], "Malachi", "the Book of Malachi"),
-    // The Apocrypha the lectionary reads.
+    // The Apocrypha the lectionary and the pastoral offices read.
+    b("TOB", &["Tob"], "Tobit", "the Book of Tobit"),
     b("JDT", &["Jdt"], "Judith", "the Book of Judith"),
     b("WIS", &["Wis"], "Wisdom", "the Wisdom of Solomon"),
     b("SIR", &["Sir"], "Ecclesiasticus", "Ecclesiasticus"),
@@ -441,7 +442,9 @@ mod tests {
             "the Gospel according to John"
         );
         assert_eq!(cite("Jonah 3:1–4:11").unwrap().full, "Jonah 3:1–4:11");
-        assert!(cite("Tobit 1:1").is_none());
+        assert_eq!(cite("Tob 8:5–8").unwrap().from, "the Book of Tobit");
+        assert!(cite("Jasher 1:1").is_none());
+        assert_eq!(cite_typed("Tobit 8:5-8").unwrap().full, "Tobit 8:5–8");
     }
 
     #[test]

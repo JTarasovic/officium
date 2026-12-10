@@ -638,6 +638,50 @@ fn burial_2() -> Corpus {
     }
 }
 
+/// The Celebration and Blessing of a Marriage, its rubrics with it, as the
+/// book's italics are both its rubrics and words of the text (*N.*, *this
+/// ring*). The Holy Communion at the Eucharist is the Eucharist's, checked
+/// with it.
+fn marriage() -> Corpus {
+    let t = officium_core::service::Template::parse(officium_core::service::services::MARRIAGE)
+        .expect("the template parses");
+    // The presentation is the Additional Directions' (p. 437), where the
+    // service points to them: read against the scan.
+    let texts: Vec<_> = t
+        .texts_and_rubrics()
+        .into_iter()
+        .skip(1)
+        .filter(|(at, text)| {
+            !at.starts_with("A presentation or giving in marriage")
+                && !(at == "The Declaration of Consent" && text == "I do.")
+        })
+        .collect();
+    Corpus {
+        name: "marriage",
+        ours: in_order(&texts, &[]),
+        breaks: false,
+        speakers: true,
+        italics: true,
+        numbered: false,
+        wikisource: 423..=432,
+        bcponline: &["PastoralOffices/marriage.html"],
+        // Without the book's lists of the readings, which are choices.
+        spans: [
+            ("At the time appointed", "always concludes"),
+            (
+                "When a passage from the Gospel",
+                "Glory to you, Lord Christ",
+            ),
+            (
+                "After the Gospel, the Reader says",
+                "As the wedding party leaves the church",
+            ),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .to_vec(),
+    }
+}
+
 /// The Psalter's headings, which aren't the psalms' text: "Book Two",
 /// "Second Day: Morning Prayer".
 fn furniture(l: &Line) -> bool {
@@ -827,7 +871,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn corpora() -> [Corpus; 19] {
+fn corpora() -> [Corpus; 20] {
     [
         psalter(),
         canticles(1..=7, 47..=53, &["DailyOffice/mp1.html"]),
@@ -848,6 +892,7 @@ fn corpora() -> [Corpus; 19] {
         prayers_of_the_people(),
         burial_1(),
         burial_2(),
+        marriage(),
     ]
 }
 
@@ -856,13 +901,13 @@ fn corpora() -> [Corpus; 19] {
 /// Burial). They're fetched with the rest, so that each text's pull request is
 /// checked offline as the others are. A text's pages come off these lists
 /// when its corpus lists them.
-const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 3] = [298..=314, 422..=438, 504..=507];
+const COMING_WIKISOURCE: [std::ops::RangeInclusive<u32>; 4] =
+    [298..=314, 422..=422, 433..=438, 504..=507];
 const COMING_BCPONLINE: &[&str] = &[
     "Baptism/concernbaptism.html",
     "Baptism/holybaptism.html",
     "Baptism/adddirectbaptism.html",
     "PastoralOffices/concernmarriage.html",
-    "PastoralOffices/marriage.html",
     "PastoralOffices/civilmarriage.html",
     "PastoralOffices/an_order_for_marriage.html",
     "PastoralOffices/adddirectmarriage.html",
