@@ -264,6 +264,10 @@ A service a parish writes is used like one of officium's: built for a day, with 
 
 Under the list of services, **New…** writes a template to start from into the folder (below) and chooses it, **Add…** copies one of yours there and chooses it, **Open folder** opens the folder to edit or remove one, and **Reload** reads them all again after an edit. **Guide** opens this guide, as it was for the version you have, and so does the About box. The window lists each by its `title`, after officium's own. A template is read afresh each time it's chosen.
 
+**With an AI.** **Copy instructions for an AI**, in the **New…** menu (and in the About box), puts instructions on the clipboard for an AI, a chat assistant or a coding agent, to write a service with you, with this whole guide after them: paste them into a chat, then describe your service or paste its order of service. The instructions are [`docs/agent-instructions.md`](agent-instructions.md); what the AI should do about texts under copyright is in them.
+
+**officium-check**, beside officium in each download (on macOS, inside `officium.app/Contents/MacOS`), checks templates from a terminal as officium reads them: `officium-check carols.kdl`, or a folder of them, and `--date 2027-02-10` to build them for that day rather than today. It prints each mistake as the window reports it, or what the service holds (its choices, people, hymns, readings and sermon, and what it's owed), and ends with status 1 if there's a mistake.
+
 **A mistake** in a template is reported with the file, line and column, as ``carols.kdl, line 12, column 1: no such tag `lenten` (docs/services.md)``. The window lists that template as needing fixing and stays on the service before; fix it and choose Reload.
 
 **What's owed.** A service officium ships ends with the Prayer Book's acknowledgment, and those of the translations its lessons are read from. A parish's ends with its own `source`, if it gives one, then the Prayer Book's if it uses any of the book's texts (a canticle or psalm by number, the collect of the day, the appointed psalms, a psalm typed in, or a shared part), then the translations':

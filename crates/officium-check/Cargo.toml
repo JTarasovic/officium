@@ -1,0 +1,13 @@
+[package]
+name = "officium-check"
+description = "Checks a parish's own services for officium, as the app reads them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+officium-core.workspace = true
