@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use officium_core::bible::api::{Fums, Http};
+use officium_core::bible::api::{Fums, Http, Listed};
 use officium_core::bible::{self, Chain};
 use officium_core::order::Order;
 use officium_core::service::{Lection, Service};
@@ -34,6 +34,8 @@ pub struct Job {
     /// The translations the lessons are read from, in order.
     pub lessons: Vec<String>,
     pub key: Option<String>,
+    /// The Bible on API.bible chosen, read as `api` in `lessons`.
+    pub bible: Listed,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -50,8 +52,9 @@ pub enum Msg {
     Export(PathBuf, Format),
 }
 
-/// The translations the lessons are read from, and the key.
-type Sources = (Vec<String>, Option<String>);
+/// The translations the lessons are read from, the key, and the Bible chosen
+/// on API.bible.
+type Sources = (Vec<String>, Option<String>, Listed);
 
 /// The service last built.
 struct Built {
@@ -92,11 +95,11 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
             match msg {
                 Msg::Build(job) if Some(i) == last_build => {
                     busy(&ui, true);
-                    let wanted = (job.lessons.clone(), job.key.clone());
+                    let wanted = (job.lessons.clone(), job.key.clone(), job.bible.clone());
                     let bibles = match &chain {
                         Some((w, c)) if *w == wanted => c.clone(),
                         _ => {
-                            let c = bible::chain(&job.lessons, job.key.as_deref());
+                            let c = bible::chain(&job.lessons, job.key.as_deref(), &job.bible);
                             chain = Some((wanted, c.clone()));
                             c
                         }
@@ -204,7 +207,7 @@ fn saved(path: &std::path::Path, fums: &[String], licensed: &[String]) -> String
 /// asked for.
 fn lessons_note(job: &Job, service: &Service) -> String {
     let mut notes = Vec::new();
-    if job.lessons.first().is_some_and(|l| l == "cev") && job.key.is_none() {
+    if job.lessons.first().is_some_and(|l| l == "api") && job.key.is_none() {
         notes.push("No API.bible key is kept, so the lessons are from the RV.".to_owned());
     }
     let passed = service.passed();

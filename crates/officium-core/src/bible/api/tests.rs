@@ -19,6 +19,8 @@ struct Mock {
     passages: HashMap<String, (u16, String, serde_json::Value)>,
     requests: Mutex<Vec<Request>>,
     offline: bool,
+    /// The Bible's books; `None`, they aren't answered.
+    books: Option<Vec<&'static str>>,
 }
 
 impl Mock {
@@ -34,9 +36,18 @@ impl Mock {
         self
     }
 
+    fn books(mut self, books: &[&'static str]) -> Mock {
+        self.books = Some(books.to_vec());
+        self
+    }
+
+    /// The passages asked for, by URL.
     fn urls(&self) -> Vec<String> {
         let r = self.requests.lock().unwrap();
-        r.iter().map(|(u, _)| u.clone()).collect()
+        r.iter()
+            .map(|(u, _)| u.clone())
+            .filter(|u| !u.ends_with("/books"))
+            .collect()
     }
 }
 
@@ -54,6 +65,24 @@ impl Transport for Mock {
         }
         if url.starts_with(FUMS) {
             return Ok((200, String::new()));
+        }
+        if url.ends_with("/books") {
+            return Ok(match &self.books {
+                Some(b) => {
+                    let data: Vec<_> = b.iter().map(|id| json!({ "id": id })).collect();
+                    (200, json!({ "data": data }).to_string())
+                }
+                None => (404, "{}".into()),
+            });
+        }
+        if url.ends_with("/bibles?language=eng") {
+            let body = json!({ "data": [
+                { "id": "b", "abbreviation": "MUV", "abbreviationLocal": "MUV",
+                    "name": "Made-Up Version", "nameLocal": "Made-Up Version" },
+                { "id": "a", "abbreviation": "AMV", "abbreviationLocal": "",
+                    "name": "Another Made-Up Version" },
+            ]});
+            return Ok((200, body.to_string()));
         }
         let asked = url
             .split("/passages/")
@@ -116,7 +145,7 @@ fn asks_for_the_passage_with_the_key() {
     );
     assert_eq!(t.fums, ["token+JHN.11.35"]);
     let r = mock.requests.lock().unwrap();
-    let (url, headers) = &r[0];
+    let (url, headers) = r.iter().find(|(u, _)| u.contains("/passages/")).unwrap();
     assert!(
         url.starts_with("https://rest.api.bible/v1/bibles/made-up/passages/JHN.11.35?"),
         "{url}"
@@ -330,6 +359,9 @@ struct Anything;
 
 impl Transport for Anything {
     fn get(&self, url: &str, _: &[(&str, &str)]) -> Result<(u16, String), String> {
+        if url.ends_with("/books") {
+            return Ok((404, "{}".into()));
+        }
         let asked = url
             .split("/passages/")
             .nth(1)
@@ -454,4 +486,47 @@ fn verses_are_counted_as_marked() {
     let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
     let t = bible(&mock, None).text(&passage("John 11:35")).unwrap();
     assert_eq!(t.counted, 1);
+}
+
+/// A key lists the English Bibles it's licensed for, by name.
+#[test]
+fn a_key_lists_its_bibles() {
+    let mock = Mock::default();
+    let listed = bibles(BASE, "made-up key", &mock).unwrap();
+    assert_eq!(
+        listed.iter().map(Listed::label).collect::<Vec<_>>(),
+        ["Another Made-Up Version (AMV)", "Made-Up Version (MUV)"]
+    );
+    assert_eq!(listed[1].id, "b");
+    let r = mock.requests.lock().unwrap();
+    assert_eq!(r[0].0, "https://rest.api.bible/v1/bibles?language=eng");
+    assert_eq!(r[0].1, [("api-key".to_owned(), "made-up key".to_owned())]);
+    let offline = Mock {
+        offline: true,
+        ..Mock::default()
+    };
+    assert!(bibles(BASE, "k", &offline).is_err());
+}
+
+/// A Bible without the Apocrypha isn't asked for Baruch: the lesson is the
+/// RV's. Its books are asked for once.
+#[test]
+fn a_book_the_bible_lacks_is_the_rvs() {
+    let mock = Arc::new(Mock::default().books(&["GEN", "JHN"]).with(
+        "JHN.11.35",
+        "JHN.11.35",
+        json!([prose("Made up.")]),
+    ));
+    let chain = Chain::new(vec![Arc::new(bible(&mock, None)), Arc::new(Rv)]);
+    let found = chain.find(&passage("Bar 3:1–2"));
+    assert_eq!(found.text.unwrap().1.abbrev(), "RV");
+    assert_eq!(
+        found.passed,
+        [("MUV".to_owned(), "no BAR in the MUV".to_owned())]
+    );
+    assert!(mock.urls().is_empty(), "{:?}", mock.urls());
+    let found = chain.find(&passage("John 11:35"));
+    assert_eq!(found.text.unwrap().1.abbrev(), "MUV");
+    let r = mock.requests.lock().unwrap();
+    assert_eq!(r.iter().filter(|(u, _)| u.ends_with("/books")).count(), 1);
 }

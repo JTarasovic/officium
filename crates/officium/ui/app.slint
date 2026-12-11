@@ -137,10 +137,15 @@ export component AppWindow inherits Window {
     in property <bool> has-key;
     in-out property <int> usual-officiant;
     in-out property <int> usual-lessons;
+    // The Bibles on API.bible the key is licensed for, as listed, and the
+    // one chosen.
+    in property <[string]> bibles;
+    in-out property <int> bible;
     callback save-key(string);
     callback remove-key();
     callback usual-officiant-changed(int);
     callback usual-lessons-changed(int);
+    callback bible-changed(int);
 
     // About.
     in property <string> version;
@@ -150,7 +155,8 @@ export component AppWindow inherits Window {
     in property <string> notices;
 
     property <[string]> officiants: ["Priest", "Deacon", "Lay person"];
-    property <[string]> sources: ["CEV, then RV", "RV", "ASV, then RV", "Citations only"];
+    // The lessons' sources, the first the Bible chosen on API.bible.
+    in property <[string]> sources: ["CEV, then RV", "RV", "ASV, then RV", "Citations only"];
 
     date-popup := DatePickerPopup {
         x: 16px;
@@ -189,7 +195,7 @@ export component AppWindow inherits Window {
                     VerticalBox {
                         padding: 0;
                         Label {
-                            text: "Lessons from the Contemporary English Version (CEV) need a key from API.bible, licensed for the CEV (CEVDCO).";
+                            text: "Lessons from a Bible on API.bible, such as the Contemporary English Version (CEV), need the church's own key from API.bible, licensed for that Bible.";
                             wrap: word-wrap;
                         }
                         HorizontalBox {
@@ -216,6 +222,20 @@ export component AppWindow inherits Window {
                         Label {
                             text: root.key-status;
                             wrap: word-wrap;
+                        }
+                        HorizontalBox {
+                            padding: 0;
+                            Label {
+                                text: "Bible";
+                                vertical-alignment: center;
+                            }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                model: root.bibles;
+                                current-index <=> root.bible;
+                                selected => { root.bible-changed(self.current-index); }
+                                accessible-label: "The Bible on API.bible the lessons are read from";
+                            }
                         }
                         Link {
                             text: "Get a key at api.bible";

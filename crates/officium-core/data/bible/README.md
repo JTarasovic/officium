@@ -1,6 +1,6 @@
 # The Bible
 
-The text of the lessons when there's no API.bible key, or when the CEV doesn't have them: shipped in the app, so a service can be made offline. Read by `src/bible/`.
+The text of the lessons when there's no API.bible key, or when the Bible chosen on API.bible doesn't have them: shipped in the app, so a service can be made offline. Read by `src/bible/`.
 
 - `rv/`: the Revised Version with the Apocrypha (NT 1881, OT 1885, Apocrypha 1895), a USFM file a book (`ISA.usfm`), the 80 books eBible has
 - `asv/`: the American Standard Version (1901), the 66 books of the Old and New Testaments. It has no Apocrypha: the source "ASV, then RV" reads those lessons from the RV, labeled as fallen back ("Baruch 3:1–8 (RV)")
