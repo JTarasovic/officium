@@ -21,6 +21,9 @@ struct Mock {
     offline: bool,
     /// The Bible's books; `None`, they aren't answered.
     books: Option<Vec<&'static str>>,
+    /// How a Bible's metadata, the key's check, is answered: its metadata,
+    /// or with this status.
+    check: Option<u16>,
 }
 
 impl Mock {
@@ -41,15 +44,41 @@ impl Mock {
         self
     }
 
+    /// The key's check answered with `status`.
+    fn checked(mut self, status: u16) -> Mock {
+        self.check = Some(status);
+        self
+    }
+
+    fn offline() -> Mock {
+        Mock {
+            offline: true,
+            ..Mock::default()
+        }
+    }
+
     /// What's asked for, by URL: passages and FUMS reports, not the Bible's
     /// books or metadata.
     fn urls(&self) -> Vec<String> {
         let r = self.requests.lock().unwrap();
         r.iter()
             .map(|(u, _)| u.clone())
-            .filter(|u| !u.ends_with("/books") && !u.ends_with("/bibles/made-up"))
+            .filter(|u| !u.ends_with("/books") && !is_meta(u))
             .collect()
     }
+
+    /// How many times the key was checked.
+    fn checks(&self) -> usize {
+        let r = self.requests.lock().unwrap();
+        r.iter().filter(|(u, _)| is_meta(u)).count()
+    }
+}
+
+/// Whether `url` asks for a Bible's metadata: `/bibles/{id}`.
+fn is_meta(url: &str) -> bool {
+    url.strip_prefix(BASE)
+        .and_then(|p| p.strip_prefix("/bibles/"))
+        .is_some_and(|id| !id.contains(['/', '?']))
 }
 
 impl Transport for Mock {
@@ -66,6 +95,12 @@ impl Transport for Mock {
         }
         if url.starts_with(FUMS) {
             return Ok((200, String::new()));
+        }
+        if is_meta(url) {
+            return Ok(match self.check {
+                Some(status) => (status, "{}".into()),
+                None => (200, meta().to_string()),
+            });
         }
         if url.ends_with("/books") {
             return Ok(match &self.books {
@@ -142,7 +177,7 @@ fn asks_for_the_passage_with_the_key() {
     assert_eq!(t.reference, None);
     assert_eq!(
         t.acknowledgment,
-        "Made-Up Version © 2026. All rights reserved."
+        "Made-Up Version © 2026. Used by permission of the Made-Up Society."
     );
     assert_eq!(t.fums, ["token+JHN.11.35"]);
     let r = mock.requests.lock().unwrap();
@@ -406,10 +441,7 @@ fn failures_say_why_and_the_chain_falls_back_to_the_rv() {
     assert_eq!(why("John 11:37"), "the key's calls for the month are spent");
     assert_eq!(why("John 11:38"), "the MUV has no JHN.11.38");
 
-    let offline = Arc::new(Mock {
-        offline: true,
-        ..Mock::default()
-    });
+    let offline = Arc::new(Mock::offline());
     let chain = Chain::new(vec![Arc::new(bible(&offline, None)), Arc::new(Rv)]);
     let found = chain.find(&passage("John 11:35"));
     assert!(found.fell_back);
@@ -553,10 +585,7 @@ fn a_bibles_notice_is_from_its_metadata() {
         Some(Cache::open(dir.path(), &KEY)),
     );
     assert_eq!(b.meta(), Some(&m));
-    let offline = Arc::new(Mock {
-        offline: true,
-        ..Mock::default()
-    });
+    let offline = Arc::new(Mock::offline());
     let b = ApiBible::new(
         "made-up",
         "MUV",
@@ -565,7 +594,169 @@ fn a_bibles_notice_is_from_its_metadata() {
         Some(Cache::open(dir.path(), &KEY)),
     );
     assert_eq!(b.meta(), Some(&m), "from the cache");
-    assert!(offline.requests.lock().unwrap().is_empty());
+    assert_eq!(offline.checks(), 1);
+    assert!(offline.urls().is_empty());
+}
+
+/// A cached passage, read once from API.bible with `mock`, into `dir`.
+fn kept(dir: &Path) {
+    let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
+    bible(&mock, Some(Cache::open(dir, &KEY)))
+        .text(&passage("John 11:35"))
+        .unwrap();
+    assert!(dir.join("made-up").join("JHN.11.35.sealed").exists());
+}
+
+/// A key API.bible refuses at the check has everything kept deleted, and
+/// nothing more is asked for with it.
+#[test]
+fn a_refused_key_deletes_whats_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    kept(dir.path());
+    let refused = Arc::new(Mock::default().checked(401));
+    let b = bible(&refused, Some(Cache::open(dir.path(), &KEY)));
+    assert_eq!(
+        b.text(&passage("John 11:35")).unwrap_err(),
+        "API.bible refused the key"
+    );
+    assert!(!dir.path().exists());
+    assert!(refused.urls().is_empty(), "{:?}", refused.urls());
+    assert_eq!(b.meta(), None);
+}
+
+/// A Bible the key may no longer read has its passages deleted, and no
+/// other's.
+#[test]
+fn a_withdrawn_bible_deletes_its_passages() {
+    for (status, why) in [
+        (403, "the key isn't licensed for the MUV"),
+        (404, "the MUV isn't on API.bible"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        kept(dir.path());
+        Cache::open(dir.path(), &KEY).put("other", "JHN.11.35", "{}");
+        let withdrawn = Arc::new(Mock::default().checked(status));
+        let b = bible(&withdrawn, Some(Cache::open(dir.path(), &KEY)));
+        assert_eq!(b.text(&passage("John 11:35")).unwrap_err(), why);
+        assert!(!dir.path().join("made-up").exists());
+        assert!(dir.path().join("other").join("JHN.11.35.sealed").exists());
+    }
+}
+
+/// Offline, what's kept is read within 72 hours of the last check that
+/// passed; past them, the lesson is the RV's, and says why.
+#[test]
+fn offline_whats_kept_is_read_for_72_hours() {
+    let dir = tempfile::tempdir().unwrap();
+    kept(dir.path());
+    let offline = Arc::new(Mock::offline());
+    let b = bible(&offline, Some(Cache::open(dir.path(), &KEY)));
+    assert_eq!(
+        b.text(&passage("John 11:35")).unwrap().paragraphs[0].lines,
+        ["Made up."]
+    );
+
+    let checked = dir.path().join("made-up").join("bible.sealed");
+    std::fs::File::options()
+        .write(true)
+        .open(&checked)
+        .unwrap()
+        .set_modified(SystemTime::now() - UNCHECKED - Duration::from_secs(60))
+        .unwrap();
+    let chain = Chain::new(vec![
+        Arc::new(bible(&offline, Some(Cache::open(dir.path(), &KEY)))),
+        Arc::new(Rv),
+    ]);
+    let found = chain.find(&passage("John 11:35"));
+    assert_eq!(found.text.unwrap().1.abbrev(), "RV");
+    assert_eq!(
+        found.passed,
+        [(
+            "MUV".to_owned(),
+            "API.bible can't be reached: offline, and the MUV kept here is read only \
+             within 72 hours of the key's last check"
+                .to_owned()
+        )]
+    );
+    assert!(offline.urls().is_empty(), "nothing but the checks");
+    assert!(
+        dir.path().join("made-up").exists(),
+        "kept, for when it's back"
+    );
+
+    // A check that passes again makes it readable again.
+    let online = Arc::new(Mock::default());
+    let b = bible(&online, Some(Cache::open(dir.path(), &KEY)));
+    b.text(&passage("John 11:35")).unwrap();
+    assert!(online.urls().is_empty(), "from the cache");
+}
+
+/// A passage API.bible refuses deletes what's kept the same way: a key it
+/// refuses, everything; a Bible, that Bible's.
+#[test]
+fn a_refused_passage_deletes_whats_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    kept(dir.path());
+    Cache::open(dir.path(), &KEY).put("other", "JHN.11.35", "{}");
+    let mock = Arc::new(Mock::default().failing("JHN.11.36", 403));
+    let b = bible(&mock, Some(Cache::open(dir.path(), &KEY)));
+    b.text(&passage("John 11:36")).unwrap_err();
+    assert!(!dir.path().join("made-up").exists());
+    assert!(dir.path().join("other").exists());
+
+    let mock = Arc::new(Mock::default().failing("JHN.11.36", 401));
+    let b = bible(&mock, Some(Cache::open(dir.path(), &KEY)));
+    b.text(&passage("John 11:36")).unwrap_err();
+    assert!(!dir.path().exists());
+}
+
+/// A new key deletes what the old one read; the same key saved again
+/// doesn't.
+#[test]
+fn a_new_key_deletes_whats_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    kept(dir.path());
+    let cache = Cache::open(dir.path(), &KEY);
+    cache.new_key(Some("made-up key"), "made-up key").unwrap();
+    assert!(dir.path().join("made-up").exists());
+    cache.new_key(Some("made-up key"), "another key").unwrap();
+    assert!(!dir.path().exists());
+    kept(dir.path());
+    cache.new_key(None, "made-up key").unwrap();
+    assert!(!dir.path().exists());
+}
+
+/// The key is checked once a session where API.bible answers; where it
+/// doesn't, again the next time a service is put together.
+#[test]
+fn the_key_is_checked_once_a_session() {
+    let settled: &'static Settled = Box::leak(Box::default());
+    let checked = |mock: &Arc<Mock>| {
+        let b = ApiBible {
+            settled: Some(settled),
+            ..bible(mock, None)
+        };
+        b.text(&passage("John 11:35")).ok();
+        b.text(&passage("John 11:35")).ok();
+    };
+    let offline = Arc::new(Mock::offline());
+    checked(&offline);
+    checked(&offline);
+    assert_eq!(offline.checks(), 2);
+
+    let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
+    checked(&mock);
+    checked(&mock);
+    assert_eq!(mock.checks(), 1);
+
+    let refused = Arc::new(Mock::default().checked(401));
+    let other = |mock: &Arc<Mock>| ApiBible {
+        settled: Some(settled),
+        ..ApiBible::new("made-up", "MUV", "another key", mock.clone(), None)
+    };
+    other(&refused).text(&passage("John 11:35")).unwrap_err();
+    other(&refused).text(&passage("John 11:35")).unwrap_err();
+    assert_eq!(refused.checks(), 1, "the refusal settled too");
 }
 
 /// A service whose lessons fell back says why, each reason once.
@@ -574,10 +765,7 @@ fn a_service_says_why_its_lessons_fell_back() {
     use crate::calendar::Date;
     use crate::order::Order;
 
-    let offline = Arc::new(Mock {
-        offline: true,
-        ..Mock::default()
-    });
+    let offline = Arc::new(Mock::offline());
     let chain = Chain::new(vec![Arc::new(bible(&offline, None)), Arc::new(Rv)]);
     let service = Order::new(Date::new(2026, 12, 28).unwrap(), "lay").service(chain);
     assert_eq!(
@@ -655,10 +843,7 @@ fn a_key_lists_its_bibles() {
     let r = mock.requests.lock().unwrap();
     assert_eq!(r[0].0, "https://rest.api.bible/v1/bibles?language=eng");
     assert_eq!(r[0].1, [("api-key".to_owned(), "made-up key".to_owned())]);
-    let offline = Mock {
-        offline: true,
-        ..Mock::default()
-    };
+    let offline = Mock::offline();
     assert!(bibles(BASE, "k", &offline).is_err());
 }
 

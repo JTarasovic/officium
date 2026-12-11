@@ -618,12 +618,26 @@ fn main() -> Result<(), Box<dyn Error>> {
     ui.on_save_key(move |key| {
         let Some(ui) = weak.upgrade() else { return };
         let mut a = a.borrow_mut();
+        let old = a.key.clone();
         let Some(settings) = &a.settings else { return };
         match settings.set_api_key(&key) {
             Ok(kept) => {
                 a.key = settings.api_key().ok().flatten();
+                // What the old key read goes with it, as when it's removed.
+                let cleared = match (&a.key, Cache::user()) {
+                    (Some(new), Some(cache)) => cache.new_key(old.as_deref(), new),
+                    _ => Ok(()),
+                };
                 ui.set_has_key(a.key.is_some());
-                ui.set_key_status(key_status(Some(kept), a.key.is_some()).into());
+                ui.set_key_status(
+                    match cleared {
+                        Ok(()) => key_status(Some(kept), a.key.is_some()),
+                        Err(e) => format!(
+                            "The key is kept, but the passages read with the old one weren't removed: {e}"
+                        ),
+                    }
+                    .into(),
+                );
                 list_bibles(&ui, &a);
                 show_copyright(&ui, &a);
                 a.rebuild();
