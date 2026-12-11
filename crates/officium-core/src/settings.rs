@@ -1,4 +1,5 @@
-//! What the app keeps for the user: the API.bible key, in the OS's keychain
+//! What the app keeps for the user: the API.bible key (and the key its
+//! passages are kept encrypted under), in the OS's keychain
 //! (Windows' Credential Manager, the macOS Keychain, the Secret Service on
 //! Linux) or, where there's none, in the settings file; and, in the
 //! settings file, the device ID that FUMS reports carry, the usual
@@ -11,9 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::bible::api::Listed;
 
-/// The keychain entry the key is kept under.
+/// The keychain's entries are under this service.
 const SERVICE: &str = "officium";
-const ACCOUNT: &str = "api.bible";
 
 /// Where a secret can be kept: the OS's keychain, or a test's.
 pub trait Secrets: Send + Sync {
@@ -24,18 +24,24 @@ pub trait Secrets: Send + Sync {
     fn delete(&self) -> Result<(), String>;
 }
 
-/// The OS's keychain, through `keyring`.
-pub struct Keychain;
+/// An entry in the OS's keychain, through `keyring`, by its account.
+pub struct Keychain(&'static str);
 
 impl Keychain {
-    fn entry() -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, ACCOUNT).map_err(|e| e.to_string())
+    /// The API.bible key.
+    pub const API_KEY: Keychain = Keychain("api.bible");
+    /// The key API.bible's passages are kept encrypted under
+    /// (`bible::api::Cache`).
+    pub const CACHE_KEY: Keychain = Keychain("api.bible cache");
+
+    fn entry(&self) -> Result<keyring::Entry, String> {
+        keyring::Entry::new(SERVICE, self.0).map_err(|e| e.to_string())
     }
 }
 
 impl Secrets for Keychain {
     fn get(&self) -> Result<Option<String>, String> {
-        match Keychain::entry()?.get_password() {
+        match self.entry()?.get_password() {
             Ok(s) => Ok(Some(s)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -43,13 +49,13 @@ impl Secrets for Keychain {
     }
 
     fn set(&self, secret: &str) -> Result<(), String> {
-        Keychain::entry()?
+        self.entry()?
             .set_password(secret)
             .map_err(|e| e.to_string())
     }
 
     fn delete(&self) -> Result<(), String> {
-        match Keychain::entry()?.delete_credential() {
+        match self.entry()?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.to_string()),
         }
@@ -100,7 +106,7 @@ impl Settings {
     /// the OS's keychain.
     pub fn user() -> Option<Settings> {
         let path = dirs::config_dir()?.join("officium").join("settings.json");
-        Some(Settings::new(path, Box::new(Keychain)))
+        Some(Settings::new(path, Box::new(Keychain::API_KEY)))
     }
 
     pub fn new(path: impl Into<PathBuf>, secrets: Box<dyn Secrets>) -> Settings {

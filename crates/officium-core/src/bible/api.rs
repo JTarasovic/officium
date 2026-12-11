@@ -1,7 +1,8 @@
 //! Bibles from API.bible (`rest.api.bible`), read with the user's key: any
-//! the key is licensed for (`bibles`), the CEV to start with. A passage is kept in a cache for 30 days at most, as the
-//! terms allow, and each time a lesson is shown or exported its FUMS tokens
-//! are reported (`Fums`), as fair use requires.
+//! the key is licensed for (`bibles`), the CEV to start with. A passage is
+//! kept in a cache for 30 days at most, as the terms allow, encrypted, as
+//! they want (§12), and each time a lesson is shown or exported its FUMS
+//! tokens are reported (`Fums`), as fair use requires.
 //!
 //! Passages are asked for by the standard numbering (`use-org-id`); a
 //! translation that prints some verses as one widens a passage to the whole
@@ -10,13 +11,17 @@
 
 mod content;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
+use chacha20poly1305::aead::{Aead, Payload};
+use chacha20poly1305::{ChaCha20Poly1305, KeyInit};
 use serde::{Deserialize, Serialize};
 
 use super::{Bible, Passage, Span, Text, Verse};
+use crate::settings::{Keychain, Secrets};
 
 /// The Contemporary English Version, Second Edition, with the
 /// Deuterocanonicals/Apocrypha (CEVDCO): every book of the Apocrypha the
@@ -392,30 +397,79 @@ fn cite(name: &str, book: &str, ranges: &[(Verse, Verse)]) -> String {
     out
 }
 
-/// Passages kept on disk, a file each, for 30 days at most: older ones are
-/// never read, and are deleted when the cache is opened.
+/// Passages kept for 30 days at most: on disk, a file each, encrypted under
+/// a key kept in the OS's keychain; with no keychain, in memory for the
+/// session, since a key kept beside the passages would protect nothing.
+/// Older ones are never read, and on disk are deleted when the cache is
+/// opened.
 pub struct Cache {
     dir: PathBuf,
+    kept: Kept,
 }
 
+enum Kept {
+    /// On disk, sealed with this cipher.
+    Disk(Box<ChaCha20Poly1305>),
+    /// In memory: a Bible and passage ID to when it was kept, and its body.
+    Memory(Mutex<HashMap<(String, String), (SystemTime, String)>>),
+}
+
+/// The extension of a kept passage's file. Any other file in the cache,
+/// such as an earlier version's plain JSON, is deleted when it's opened.
+const SEALED: &str = "sealed";
+
+/// The bytes of the nonce a sealed passage starts with.
+const NONCE: usize = 12;
+
 impl Cache {
-    /// The cache in `dir`, its expired passages deleted.
-    pub fn open(dir: impl Into<PathBuf>) -> Cache {
-        let cache = Cache { dir: dir.into() };
+    /// The cache in `dir`, its passages sealed under `key`, its expired
+    /// ones deleted.
+    pub fn open(dir: impl Into<PathBuf>, key: &[u8; 32]) -> Cache {
+        let cache = Cache {
+            dir: dir.into(),
+            kept: Kept::Disk(Box::new(ChaCha20Poly1305::new(key.into()))),
+        };
         cache.sweep();
         cache
     }
 
-    /// The user's cache: `officium/api.bible` in the OS's cache folder.
+    /// A cache in memory, for `dir`, whose passages from before are
+    /// deleted.
+    pub fn memory(dir: impl Into<PathBuf>) -> Cache {
+        let cache = Cache {
+            dir: dir.into(),
+            kept: Kept::Memory(Mutex::default()),
+        };
+        let _ = cache.clear();
+        cache
+    }
+
+    /// The cache in `dir`, under the key `secrets` keeps, made on first
+    /// use; in memory if `secrets` can't keep one.
+    pub fn with(dir: impl Into<PathBuf>, secrets: &dyn Secrets) -> Cache {
+        match cache_key(secrets) {
+            Some(key) => Cache::open(dir, &key),
+            None => Cache::memory(dir),
+        }
+    }
+
+    /// The user's cache: `officium/api.bible` in the OS's cache folder,
+    /// under a key in the OS's keychain.
     pub fn user() -> Option<Cache> {
-        Some(Cache::open(
+        Some(Cache::with(
             dirs::cache_dir()?.join("officium").join("api.bible"),
+            &Keychain::CACHE_KEY,
         ))
     }
 
     /// Deletes every passage: when the key is taken away, the terms want
     /// its content gone too.
     pub fn clear(&self) -> std::io::Result<()> {
+        if let Kept::Memory(m) = &self.kept
+            && let Ok(mut m) = m.lock()
+        {
+            m.clear();
+        }
         match std::fs::remove_dir_all(&self.dir) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
@@ -423,27 +477,80 @@ impl Cache {
     }
 
     fn path(&self, bible: &str, id: &str) -> PathBuf {
-        self.dir.join(bible).join(format!("{id}.json"))
+        self.dir.join(bible).join(format!("{id}.{SEALED}"))
     }
 
     fn get(&self, bible: &str, id: &str) -> Option<Data> {
+        let cipher = match &self.kept {
+            Kept::Disk(cipher) => cipher,
+            Kept::Memory(m) => {
+                let m = m.lock().ok()?;
+                let (kept, body) = m.get(&(bible.to_owned(), id.to_owned()))?;
+                let age = SystemTime::now().duration_since(*kept).unwrap_or_default();
+                return (age <= KEEP).then(|| Data::parse(body).ok()).flatten();
+            }
+        };
         let path = self.path(bible, id);
         if expired(&path) {
             return None;
         }
-        Data::parse(&std::fs::read_to_string(path).ok()?).ok()
+        let sealed = std::fs::read(&path).ok()?;
+        let body = sealed.split_at_checked(NONCE).and_then(|(nonce, msg)| {
+            let nonce: [u8; NONCE] = nonce.try_into().ok()?;
+            cipher
+                .decrypt(
+                    &nonce.into(),
+                    Payload {
+                        msg,
+                        aad: &aad(bible, id),
+                    },
+                )
+                .ok()
+        });
+        match body.and_then(|b| String::from_utf8(b).ok()) {
+            Some(body) => Data::parse(&body).ok(),
+            // Sealed under another key, or not sealed at all: as if expired.
+            None => {
+                let _ = std::fs::remove_file(path);
+                None
+            }
+        }
     }
 
     /// Keeps a passage; a cache that can't be written to is no cache.
     fn put(&self, bible: &str, id: &str, body: &str) {
+        let cipher = match &self.kept {
+            Kept::Disk(cipher) => cipher,
+            Kept::Memory(m) => {
+                if let Ok(mut m) = m.lock() {
+                    m.insert(
+                        (bible.to_owned(), id.to_owned()),
+                        (SystemTime::now(), body.to_owned()),
+                    );
+                }
+                return;
+            }
+        };
+        let mut nonce = [0u8; NONCE];
+        getrandom::fill(&mut nonce).expect("the OS gives random bytes");
+        let Ok(msg) = cipher.encrypt(
+            &nonce.into(),
+            Payload {
+                msg: body.as_bytes(),
+                aad: &aad(bible, id),
+            },
+        ) else {
+            return;
+        };
         let path = self.path(bible, id);
         if let Some(dir) = path.parent()
             && std::fs::create_dir_all(dir).is_ok()
         {
-            let _ = std::fs::write(path, body);
+            let _ = std::fs::write(path, [&nonce[..], &msg].concat());
         }
     }
 
+    /// Deletes what's expired, and what isn't a sealed passage.
     fn sweep(&self) {
         let Ok(bibles) = std::fs::read_dir(&self.dir) else {
             return;
@@ -453,12 +560,49 @@ impl Cache {
                 continue;
             };
             for f in files.flatten() {
-                if expired(&f.path()) {
-                    let _ = std::fs::remove_file(f.path());
+                let path = f.path();
+                if expired(&path) || path.extension().is_none_or(|e| e != SEALED) {
+                    let _ = std::fs::remove_file(path);
                 }
             }
         }
     }
+}
+
+/// What a sealed passage is bound to: its Bible and ID, so one file can't
+/// stand in for another.
+fn aad(bible: &str, id: &str) -> Vec<u8> {
+    format!("{bible}/{id}").into_bytes()
+}
+
+/// The cache's key, from `secrets`: made and kept there if there's none,
+/// or none that can be read. `None` if it can't be kept.
+fn cache_key(secrets: &dyn Secrets) -> Option<[u8; 32]> {
+    let kept = secrets.get().ok()?.and_then(|hex| unhex(&hex));
+    if kept.is_some() {
+        return kept;
+    }
+    let mut key = [0u8; 32];
+    getrandom::fill(&mut key).expect("the OS gives random bytes");
+    secrets.set(&hex(&key)).ok()?;
+    // Kept only if it reads back: some keychains take a secret and lose it.
+    (secrets.get().ok()?.and_then(|h| unhex(&h)) == Some(key)).then_some(key)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(s: &str) -> Option<[u8; 32]> {
+    let s = s.as_bytes();
+    if s.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, pair) in s.chunks(2).enumerate() {
+        out[i] = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+    }
+    Some(out)
 }
 
 /// Whether a kept passage is past 30 days, or can't be dated.
@@ -516,7 +660,7 @@ impl Fums {
 pub fn random_id() -> String {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).expect("the OS gives random bytes");
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    hex(&bytes)
 }
 
 /// `s` for a URL's query.
