@@ -153,6 +153,14 @@ export component AppWindow inherits Window {
     // The guide to writing a parish's own services.
     in property <string> guide;
     in property <string> notices;
+    // The Copyright section: the Bible chosen on API.bible, by its
+    // metadata, and its rights holder's link; and the translations in the
+    // public domain.
+    in property <string> api-copyright;
+    in property <string> api-copyright-link;
+    in property <string> public-copyright;
+    // The translations under license the service's text is from, if any.
+    in property <string> licensed;
 
     property <[string]> officiants: ["Priest", "Deacon", "Lay person"];
     // The lessons' sources, the first the Bible chosen on API.bible.
@@ -330,6 +338,28 @@ export component AppWindow inherits Window {
                     AboutSlint {
                         width: 200px;
                     }
+                }
+                Label {
+                    text: "Copyright";
+                    font-weight: 600;
+                }
+                if root.api-copyright != "": Label {
+                    text: root.api-copyright;
+                    wrap: word-wrap;
+                }
+                if root.api-copyright-link != "": Link {
+                    text: root.api-copyright-link;
+                    url: root.api-copyright-link;
+                    open(u) => { root.open-url(u); }
+                }
+                if root.api-copyright != "": Link {
+                    text: "Scripture text provided by API.Bible, https://api.bible";
+                    url: "https://api.bible";
+                    open(u) => { root.open-url(u); }
+                }
+                Label {
+                    text: root.public-copyright;
+                    wrap: word-wrap;
                 }
                 Label {
                     text: "Third-party notices";
@@ -697,6 +727,13 @@ export component AppWindow inherits Window {
                 vertical-stretch: 0;
                 text: root.status;
                 wrap: word-wrap;
+            }
+            if root.licensed != "": Link {
+                vertical-stretch: 0;
+                text: "The " + root.licensed + " text: its copyright";
+                url: "";
+                accessible-label: "The copyright of the " + root.licensed + " text in the service";
+                open(u) => { about-popup.show(); }
             }
         }
     }

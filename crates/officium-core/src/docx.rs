@@ -48,14 +48,16 @@ pub fn docx(service: &serde_json::Value) -> Result<Vec<u8>, Error> {
     }
     doc.keep = false;
     for (i, a) in data.acknowledgments.iter().enumerate() {
-        doc.p(ACKNOWLEDGMENT, i + 1 < acks, |o| run(o, a, None));
+        let mut links = std::mem::take(&mut doc.links);
+        doc.p(ACKNOWLEDGMENT, i + 1 < acks, |o| linked(o, a, &mut links));
+        doc.links = links;
     }
 
     let parts: [(&str, String); 8] = [
         ("[Content_Types].xml", CONTENT_TYPES.to_owned()),
         ("_rels/.rels", ROOT_RELS.to_owned()),
         ("docProps/core.xml", core(&data.title)),
-        ("word/_rels/document.xml.rels", DOCUMENT_RELS.to_owned()),
+        ("word/_rels/document.xml.rels", document_rels(&doc.links)),
         ("word/document.xml", document(&doc.xml, &page)),
         ("word/styles.xml", styles(&page)),
         ("word/settings.xml", SETTINGS.to_owned()),
@@ -142,6 +144,7 @@ const VERSE_NUMBER: &str = "VerseNumber";
 const DIVINE_NAME: &str = "DivineName";
 const INLINE_RUBRIC: &str = "InlineRubric";
 const HYMN_NUMBER: &str = "HymnNumber";
+const HYPERLINK: &str = "Hyperlink";
 
 /// A psalm's styles (numbered verses) or a canticle's: the lines of a
 /// verse's first half, the same for a verse that starts a group, and the
@@ -169,6 +172,8 @@ struct Body {
     xml: String,
     /// Keeps every paragraph on the page with the next.
     keep: bool,
+    /// The web links in it, in order: the first is `rIdL1`.
+    links: Vec<String>,
 }
 
 impl Body {
@@ -364,6 +369,23 @@ impl Body {
     }
 }
 
+/// Text whose web addresses are links: each kept in `links`.
+fn linked(o: &mut String, text: &str, links: &mut Vec<String>) {
+    for (part, url) in crate::service::links(text) {
+        if !url {
+            run(o, part, None);
+            continue;
+        }
+        links.push(part.to_owned());
+        let _ = write!(
+            o,
+            r#"<w:hyperlink r:id="rIdL{}" w:history="1"><w:r><w:rPr><w:rStyle w:val="{HYPERLINK}"/></w:rPr><w:t xml:space="preserve">{}</w:t></w:r></w:hyperlink>"#,
+            links.len(),
+            escape(part)
+        );
+    }
+}
+
 fn tab(o: &mut String) {
     o.push_str("<w:r><w:tab/></w:r>");
 }
@@ -449,7 +471,23 @@ const CONTENT_TYPES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="
 
 const ROOT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#;
 
-const DOCUMENT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>"#;
+/// The document's relationships: its styles, settings and footer, and its
+/// web links (`rIdL1`…).
+fn document_rels(links: &[String]) -> String {
+    let mut o = format!(
+        r#"{XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{R}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="{R}/settings" Target="settings.xml"/><Relationship Id="rId3" Type="{R}/footer" Target="footer1.xml"/>"#
+    );
+    for (i, url) in links.iter().enumerate() {
+        let _ = write!(
+            o,
+            r#"<Relationship Id="rIdL{}" Type="{R}/hyperlink" Target="{}" TargetMode="External"/>"#,
+            i + 1,
+            escape(url)
+        );
+    }
+    o.push_str("</Relationships>");
+    o
+}
 
 // Compatibility mode 15: Word 2013 and later, so Word doesn't open it in
 // compatibility mode.
@@ -481,6 +519,7 @@ struct Chars {
     bold: bool,
     italic: bool,
     small_caps: bool,
+    underline: bool,
     color: Option<&'static str>,
     /// In half-points.
     size: Option<u32>,
@@ -615,6 +654,10 @@ impl Chars {
         }
         if let Some(s) = self.size {
             let _ = write!(o, r#"<w:sz w:val="{s}"/><w:szCs w:val="{s}"/>"#);
+        }
+        // After the size: the schema's order.
+        if self.underline {
+            o.push_str(r#"<w:u w:val="single"/>"#);
         }
         o.push_str("</w:rPr>");
     }
@@ -904,6 +947,14 @@ fn styles(page: &Page) -> String {
             },
         ),
         Style::chars(HYMN_NUMBER, "Hymn Number", Chars { bold: true, ..c() }),
+        Style::chars(
+            HYPERLINK,
+            "Hyperlink",
+            Chars {
+                underline: true,
+                ..c()
+            },
+        ),
     ];
     all.extend(verses(
         &PSALM,

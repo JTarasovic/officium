@@ -269,6 +269,44 @@ fn list_bibles(ui: &AppWindow, a: &App) {
     });
 }
 
+/// Puts in About's Copyright section the chosen Bible's notice, asked of
+/// API.bible off the UI thread (with no key, none), and the public domain's.
+fn show_copyright(ui: &AppWindow, a: &App) {
+    ui.set_public_copyright(
+        format!(
+            "{}\n{}",
+            officium_core::bible::Rv::ACKNOWLEDGMENT,
+            officium_core::bible::Asv::ACKNOWLEDGMENT
+        )
+        .into(),
+    );
+    ui.set_api_copyright("".into());
+    ui.set_api_copyright_link("".into());
+    let Some(key) = a.key.clone() else { return };
+    let bible = a.bible.clone();
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let meta = api::ApiBible::with_key(&bible, &key).meta().cloned();
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            let (text, link) = match meta {
+                Some(m) => (
+                    format!("{} ({})\n{}", m.name, m.abbrev, m.notice()),
+                    m.link.unwrap_or_default(),
+                ),
+                None => (
+                    format!(
+                        "{}\nIts notice couldn't be had from API.bible: it's printed with its text.",
+                        bible.label()
+                    ),
+                    String::new(),
+                ),
+            };
+            ui.set_api_copyright(text.into());
+            ui.set_api_copyright_link(link.into());
+        });
+    });
+}
+
 /// Puts `list` in Settings, `current` chosen, and keeps it in `bibles`.
 fn show_bibles(
     ui: &AppWindow,
@@ -326,6 +364,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui.set_key_status(key_status(None, a.key.is_some()).into());
         ui.set_sources(source_labels(&a.bible));
         list_bibles(&ui, &a);
+        show_copyright(&ui, &a);
     }
     relist(&ui, &mut app.borrow_mut());
     ui.set_version(VERSION.into());
@@ -586,6 +625,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 ui.set_has_key(a.key.is_some());
                 ui.set_key_status(key_status(Some(kept), a.key.is_some()).into());
                 list_bibles(&ui, &a);
+                show_copyright(&ui, &a);
                 a.rebuild();
             }
             Err(e) => ui.set_key_status(format!("The key wasn't kept: {e}").into()),
@@ -607,6 +647,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 ui.set_has_key(false);
                 ui.set_key_status("The key and the passages read with it are removed.".into());
                 list_bibles(&ui, &a);
+                show_copyright(&ui, &a);
                 a.rebuild();
             }
             Err(e) => ui.set_key_status(format!("The key wasn't removed: {e}").into()),
@@ -655,6 +696,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         ui.set_sources(source_labels(&bible));
         a.bible = bible;
+        show_copyright(&ui, &a);
         a.rebuild();
     });
 

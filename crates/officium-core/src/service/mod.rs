@@ -283,21 +283,31 @@ impl Service {
 
     /// What the service's texts are owed, each once: the template's own
     /// source, the Prayer Book, and the translations its lessons are read
-    /// from.
+    /// from; after the last from API.bible, its citation
+    /// (`bible::api::CITATION`).
     pub fn acknowledgments(&self) -> Vec<String> {
         let mut out: Vec<String> = self.source.iter().cloned().collect();
         if self.book {
             out.push(BCP.to_owned());
         }
+        let mut api = None;
         for b in &self.blocks {
             if let Block::Lesson {
                 acknowledgment: Some(a),
+                fums,
                 ..
             } = b
-                && !out.contains(a)
             {
-                out.push(a.clone());
+                if !out.contains(a) {
+                    out.push(a.clone());
+                }
+                if !fums.is_empty() {
+                    api = out.iter().position(|o| o == a).max(api);
+                }
             }
+        }
+        if let Some(i) = api {
+            out.insert(i + 1, crate::bible::api::CITATION.to_owned());
         }
         out
     }
@@ -328,6 +338,32 @@ impl Service {
         }
         out
     }
+}
+
+/// `text` in parts, each web address (`https://…`) a part of its own, marked
+/// `true`; a full stop or comma after one isn't part of it.
+pub fn links(text: &str) -> Vec<(&str, bool)> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(i) = [rest.find("https://"), rest.find("http://")]
+        .into_iter()
+        .flatten()
+        .min()
+    {
+        let end = rest[i..]
+            .find(char::is_whitespace)
+            .map_or(rest.len(), |e| i + e);
+        let url = rest[i..end].trim_end_matches(['.', ',', ';', ':', ')']);
+        if i > 0 {
+            out.push((&rest[..i], false));
+        }
+        out.push((url, true));
+        rest = &rest[i + url.len()..];
+    }
+    if !rest.is_empty() {
+        out.push((rest, false));
+    }
+    out
 }
 
 /// What every service owes the Prayer Book.

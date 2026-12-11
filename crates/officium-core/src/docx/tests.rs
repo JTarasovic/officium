@@ -256,3 +256,43 @@ fn the_acknowledgments_keep_with_the_end_of_the_service() {
     assert!(rest.iter().all(|(_, keep)| *keep), "{rest:?}");
     assert!(!last.1);
 }
+
+/// A web address in an acknowledgment is a link, in the PDF and the
+/// document; the text reads as it did.
+#[test]
+fn an_acknowledgments_web_address_is_a_link() {
+    let mut service = a_gospel();
+    let ack = crate::bible::api::CITATION;
+    service["acknowledgments"] = serde_json::json!(["Made-Up Version © 2026.", ack]);
+    let parts = parts(&docx(&service).unwrap());
+    let doc = roxmltree::Document::parse(part(&parts, "word/document.xml")).unwrap();
+    let link = doc
+        .descendants()
+        .find(|n| n.has_tag_name((W_NS, "hyperlink")))
+        .expect("a link");
+    assert_eq!(
+        link.attribute((R, "id")),
+        Some("rIdL1"),
+        "{}",
+        part(&parts, "word/document.xml")
+    );
+    assert_eq!(
+        link.descendants().find_map(|n| n.text()),
+        Some("https://api.bible")
+    );
+    let text: String = doc
+        .descendants()
+        .filter(|n| n.has_tag_name((W_NS, "t")))
+        .filter_map(|n| n.text())
+        .collect();
+    assert!(text.contains(ack), "{text}");
+    let rels = part(&parts, "word/_rels/document.xml.rels");
+    roxmltree::Document::parse(rels).unwrap();
+    assert!(
+        rels.contains(r#"Id="rIdL1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://api.bible" TargetMode="External""#),
+        "{rels}"
+    );
+    let pdf = crate::Typeset::office(&service).unwrap().pdf().unwrap();
+    let pdf = String::from_utf8_lossy(&pdf);
+    assert!(pdf.contains("https://api.bible"), "the PDF links it");
+}
