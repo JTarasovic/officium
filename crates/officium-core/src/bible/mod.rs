@@ -406,14 +406,18 @@ impl Chain {
     }
 }
 
-/// The translations named in `ids`, in order: `cev`, read with `key` (left
-/// out with none), `rv` and `asv`; any other name is left out.
-pub fn chain(ids: &[String], key: Option<&str>) -> Chain {
+/// The translations named in `ids`, in order: `api`, the Bible chosen on
+/// API.bible (`bible`), read with `key` (left out with none), `rv` and
+/// `asv`; any other name is left out. `cev`, as settings saved before any
+/// Bible could be chosen have it, is `api`.
+pub fn chain(ids: &[String], key: Option<&str>, bible: &api::Listed) -> Chain {
     Chain(
         ids.iter()
             .filter_map(|id| -> Option<Arc<dyn Bible>> {
                 match (id.as_str(), key) {
-                    ("cev", Some(key)) => Some(Arc::new(api::ApiBible::cev(key))),
+                    ("api" | "cev", Some(key)) => {
+                        Some(Arc::new(api::ApiBible::with_key(bible, key)))
+                    }
                     ("rv", _) => Some(Arc::new(Rv)),
                     ("asv", _) => Some(Arc::new(Asv)),
                     _ => None,
@@ -452,12 +456,28 @@ mod tests {
 
     #[test]
     fn a_chain_by_name() {
-        let ids = ["cev", "rv", "kjv", "asv"].map(str::to_owned);
-        assert_eq!(chain(&ids, None).abbrevs(), ["RV", "ASV"], "no key, no CEV");
-        assert_eq!(chain(&ids[1..2], Some("k")).abbrevs(), ["RV"]);
-        assert_eq!(chain(&ids, Some("k")).licensed(), ["CEV"]);
-        assert!(chain(&ids, None).licensed().is_empty());
-        assert!(chain(&[], None).abbrevs().is_empty());
+        let cev = api::Listed::cev();
+        let ids = ["api", "rv", "kjv", "asv"].map(str::to_owned);
+        assert_eq!(
+            chain(&ids, None, &cev).abbrevs(),
+            ["RV", "ASV"],
+            "no key, no CEV"
+        );
+        assert_eq!(chain(&ids[1..2], Some("k"), &cev).abbrevs(), ["RV"]);
+        assert_eq!(chain(&ids, Some("k"), &cev).licensed(), ["CEV"]);
+        assert!(chain(&ids, None, &cev).licensed().is_empty());
+        assert!(chain(&[], None, &cev).abbrevs().is_empty());
+        let nrsv = api::Listed {
+            id: "made-up".into(),
+            abbrev: "NRSV".into(),
+            name: "Made Up".into(),
+        };
+        assert_eq!(
+            chain(&ids, Some("k"), &nrsv).abbrevs(),
+            ["NRSV", "RV", "ASV"]
+        );
+        let saved = ["cev", "rv"].map(str::to_owned);
+        assert_eq!(chain(&saved, Some("k"), &nrsv).abbrevs(), ["NRSV", "RV"]);
     }
 
     #[test]

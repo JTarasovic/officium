@@ -9,9 +9,10 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use officium_core::bible::api::Cache;
+use officium_core::bible::api::{self, Cache};
 use officium_core::calendar::Date;
 use officium_core::order::{Hymn, Kind, Order, Which};
 use officium_core::parish::{self, Listed, Parish};
@@ -51,10 +52,11 @@ const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES.txt");
 const OFFICIANTS: [&str; 3] = ["priest", "deacon", "lay"];
 
 /// The lessons' sources, in the order the window lists them: the
-/// translations each reads from, in order.
+/// translations each reads from, in order. `api` is the Bible chosen on
+/// API.bible.
 fn sources(index: i32) -> Vec<String> {
     let ids: &[&str] = match index {
-        0 => &["cev", "rv"],
+        0 => &["api", "rv"],
         1 => &["rv"],
         2 => &["asv", "rv"],
         _ => &[],
@@ -67,6 +69,17 @@ const SOURCES: i32 = 4;
 
 fn source_index(ids: &[String]) -> i32 {
     (0..SOURCES).find(|&i| sources(i) == ids).unwrap_or(0)
+}
+
+/// What the window calls the sources, the first by the Bible chosen on
+/// API.bible: "CEV, then RV".
+fn source_labels(bible: &api::Listed) -> ModelRc<SharedString> {
+    strings([
+        format!("{}, then RV", bible.abbrev),
+        "RV".into(),
+        "ASV, then RV".into(),
+        "Citations only".into(),
+    ])
 }
 
 fn officiant_index(officiant: &str) -> i32 {
@@ -86,6 +99,10 @@ struct App {
     paper: i32,
     page: usize,
     key: Option<String>,
+    /// The Bible on API.bible the lessons are read from.
+    bible: api::Listed,
+    /// The Bibles Settings lists, in its order.
+    bibles: Arc<Mutex<Vec<api::Listed>>>,
     settings: Option<Settings>,
     /// The parish's own services, listed after officium's.
     parish: Vec<Listed>,
@@ -107,6 +124,7 @@ impl App {
             page: self.page,
             lessons: sources(self.lessons),
             key: self.key.clone(),
+            bible: self.bible.clone(),
         }
     }
 
@@ -222,17 +240,61 @@ fn key_status(kept: Option<Kept>, has_key: bool) -> String {
     }
 }
 
+/// Lists in Settings the Bibles the key is licensed for, asking API.bible
+/// off the UI thread, the one chosen among them; with no key, the one chosen
+/// alone. With none chosen yet and the CEV not among them, the first is
+/// chosen.
+fn list_bibles(ui: &AppWindow, a: &App) {
+    let current = a.bible.clone();
+    show_bibles(ui, vec![current.clone()], &current.id, &a.bibles);
+    let Some(key) = a.key.clone() else { return };
+    let chosen = a.settings.as_ref().is_some_and(Settings::bible_chosen);
+    let (weak, bibles) = (ui.as_weak(), a.bibles.clone());
+    std::thread::spawn(move || {
+        let listed = api::bibles(api::BASE, &key, &api::Http::new());
+        let _ = weak.upgrade_in_event_loop(move |ui| match listed {
+            Ok(mut list) => {
+                let listed = list.iter().any(|b| b.id == current.id);
+                let first = !chosen && !listed && !list.is_empty();
+                if !listed && !first {
+                    list.insert(0, current.clone());
+                }
+                show_bibles(&ui, list, &current.id, &bibles);
+                if first {
+                    ui.invoke_bible_changed(0);
+                }
+            }
+            Err(e) => ui.set_key_status(format!("The key's Bibles couldn't be listed: {e}").into()),
+        });
+    });
+}
+
+/// Puts `list` in Settings, `current` chosen, and keeps it in `bibles`.
+fn show_bibles(
+    ui: &AppWindow,
+    list: Vec<api::Listed>,
+    current: &str,
+    bibles: &Mutex<Vec<api::Listed>>,
+) {
+    ui.set_bibles(strings(list.iter().map(api::Listed::label)));
+    ui.set_bible(list.iter().position(|b| b.id == current).unwrap_or(0) as i32);
+    if let Ok(mut b) = bibles.lock() {
+        *b = list;
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let ui = AppWindow::new()?;
     let settings = Settings::user();
-    let (officiant, lessons, key, device) = match &settings {
+    let (officiant, lessons, key, device, bible) = match &settings {
         Some(s) => (
             s.officiant(),
             s.lessons(),
             s.api_key().ok().flatten(),
             s.device_id().ok(),
+            s.bible(),
         ),
-        None => ("lay".into(), sources(1), None, None),
+        None => ("lay".into(), sources(1), None, None, api::Listed::cev()),
     };
     let worker = worker::spawn(ui.as_weak(), device);
 
@@ -242,6 +304,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         paper: 0,
         page: 0,
         key,
+        bible,
+        bibles: Arc::default(),
         parish: Vec::new(),
         settings,
         worker,
@@ -260,6 +324,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui.set_starting(strings(parish::starting()));
         ui.set_has_key(a.key.is_some());
         ui.set_key_status(key_status(None, a.key.is_some()).into());
+        ui.set_sources(source_labels(&a.bible));
+        list_bibles(&ui, &a);
     }
     relist(&ui, &mut app.borrow_mut());
     ui.set_version(VERSION.into());
@@ -519,6 +585,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 a.key = settings.api_key().ok().flatten();
                 ui.set_has_key(a.key.is_some());
                 ui.set_key_status(key_status(Some(kept), a.key.is_some()).into());
+                list_bibles(&ui, &a);
                 a.rebuild();
             }
             Err(e) => ui.set_key_status(format!("The key wasn't kept: {e}").into()),
@@ -539,6 +606,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 a.key = None;
                 ui.set_has_key(false);
                 ui.set_key_status("The key and the passages read with it are removed.".into());
+                list_bibles(&ui, &a);
                 a.rebuild();
             }
             Err(e) => ui.set_key_status(format!("The key wasn't removed: {e}").into()),
@@ -567,6 +635,26 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         a.lessons = i;
         ui.set_lessons(i);
+        a.rebuild();
+    });
+
+    let (weak, a) = (ui.as_weak(), app.clone());
+    ui.on_bible_changed(move |i| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut a = a.borrow_mut();
+        let Some(bible) = a
+            .bibles
+            .lock()
+            .ok()
+            .and_then(|b| b.get(i as usize).cloned())
+        else {
+            return;
+        };
+        if let Some(Err(e)) = a.settings.as_ref().map(|s| s.set_bible(&bible)) {
+            ui.set_key_status(format!("The Bible wasn't kept: {e}").into());
+        }
+        ui.set_sources(source_labels(&bible));
+        a.bible = bible;
         a.rebuild();
     });
 

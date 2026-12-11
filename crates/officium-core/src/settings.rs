@@ -2,11 +2,14 @@
 //! (Windows' Credential Manager, the macOS Keychain, the Secret Service on
 //! Linux) or, where there's none, in the settings file; and, in the
 //! settings file, the device ID that FUMS reports carry, the usual
-//! officiant and the translations the lessons are read from.
+//! officiant, the Bible chosen on API.bible and the translations the
+//! lessons are read from.
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+
+use crate::bible::api::Listed;
 
 /// The keychain entry the key is kept under.
 const SERVICE: &str = "officium";
@@ -74,14 +77,17 @@ struct File {
     officiant: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lessons: Option<Vec<String>>,
+    /// The Bible on API.bible the lessons are read from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bible: Option<Listed>,
 }
 
 /// The officiant when none is set.
 pub const OFFICIANT: &str = "lay";
 
 /// The translations the lessons are read from when none are set, in order:
-/// the CEV (with a key), then the RV (`bible::chain`).
-pub const LESSONS: [&str; 2] = ["cev", "rv"];
+/// the Bible chosen on API.bible (with a key), then the RV (`bible::chain`).
+pub const LESSONS: [&str; 2] = ["api", "rv"];
 
 /// The user's settings: a file, and the keychain.
 pub struct Settings {
@@ -191,11 +197,36 @@ impl Settings {
     }
 
     /// The translations the lessons are read from, in order (`bible::chain`).
+    /// `cev`, as earlier versions kept the CEV, is `api`.
     pub fn lessons(&self) -> Vec<String> {
-        self.read()
+        let ids = self
+            .read()
             .ok()
             .and_then(|f| f.lessons)
-            .unwrap_or_else(|| LESSONS.map(str::to_owned).to_vec())
+            .unwrap_or_else(|| LESSONS.map(str::to_owned).to_vec());
+        ids.into_iter()
+            .map(|id| if id == "cev" { "api".into() } else { id })
+            .collect()
+    }
+
+    /// The Bible on API.bible the lessons are read from: the CEV until
+    /// another is chosen.
+    pub fn bible(&self) -> Listed {
+        self.read()
+            .ok()
+            .and_then(|f| f.bible)
+            .unwrap_or_else(Listed::cev)
+    }
+
+    /// Whether a Bible on API.bible was chosen.
+    pub fn bible_chosen(&self) -> bool {
+        self.read().is_ok_and(|f| f.bible.is_some())
+    }
+
+    pub fn set_bible(&self, bible: &Listed) -> Result<(), String> {
+        let mut file = self.read()?;
+        file.bible = Some(bible.clone());
+        self.write(&file)
     }
 
     pub fn set_lessons(&self, lessons: &[String]) -> Result<(), String> {
@@ -293,7 +324,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let s = settings(&dir, true);
         assert_eq!(s.officiant(), "lay");
-        assert_eq!(s.lessons(), ["cev", "rv"]);
+        assert_eq!(s.lessons(), ["api", "rv"]);
         let id = s.device_id().unwrap();
         s.set_officiant("priest").unwrap();
         s.set_lessons(&["rv".to_owned()]).unwrap();
@@ -301,5 +332,31 @@ mod tests {
         assert_eq!(s.officiant(), "priest");
         assert_eq!(s.lessons(), ["rv"]);
         assert_eq!(s.device_id().unwrap(), id);
+    }
+
+    /// The CEV until another Bible is chosen; the CEV as earlier versions
+    /// kept it, the Bible chosen.
+    #[test]
+    fn the_bible_chosen_on_api_bible_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = settings(&dir, true);
+        assert_eq!(s.bible(), Listed::cev());
+        assert!(!s.bible_chosen());
+        let nrsv = Listed {
+            id: "made-up".into(),
+            abbrev: "NRSV".into(),
+            name: "Made Up".into(),
+        };
+        s.set_bible(&nrsv).unwrap();
+        assert_eq!(settings(&dir, true).bible(), nrsv);
+        assert!(s.bible_chosen());
+
+        std::fs::write(
+            dir.path().join("officium/settings.json"),
+            r#"{ "lessons": ["cev", "rv"] }"#,
+        )
+        .unwrap();
+        assert_eq!(s.lessons(), ["api", "rv"]);
+        assert_eq!(s.bible(), Listed::cev());
     }
 }

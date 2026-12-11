@@ -13,7 +13,7 @@
 //! with `--baptism`, Holy Baptism, of an infant, with the Eucharist.
 //!
 //! With an API.bible key kept (`--example api-key`), the lessons are the
-//! CEV's, and their FUMS tokens are reported for each PDF written.
+//! Bible's chosen in the app's settings (the CEV to start with), and their FUMS tokens are reported for each PDF written.
 
 use std::sync::Arc;
 
@@ -67,9 +67,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::user().ok_or("no config folder")?;
     let (bibles, fums) = match settings.api_key()? {
         Some(key) => {
-            println!("lessons: the CEV, then the RV");
+            let bible = settings.bible();
+            println!("lessons: the {}, then the RV", bible.abbrev);
             let fums = Fums::new(&settings.device_id()?, Arc::new(Http::new()));
-            let chain = Chain::new(vec![Arc::new(ApiBible::cev(&key)), Arc::new(Rv)]);
+            let chain = Chain::new(vec![
+                Arc::new(ApiBible::with_key(&bible, &key)),
+                Arc::new(Rv),
+            ]);
             (chain, Some(fums))
         }
         None => (Chain::default(), None),

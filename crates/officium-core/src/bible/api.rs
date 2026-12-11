@@ -1,5 +1,5 @@
-//! Bibles from API.bible (`rest.api.bible`), read with the user's key: the
-//! CEV among them. A passage is kept in a cache for 30 days at most, as the
+//! Bibles from API.bible (`rest.api.bible`), read with the user's key: any
+//! the key is licensed for (`bibles`), the CEV to start with. A passage is kept in a cache for 30 days at most, as the
 //! terms allow, and each time a lesson is shown or exported its FUMS tokens
 //! are reported (`Fums`), as fair use requires.
 //!
@@ -11,10 +11,10 @@
 mod content;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::{Bible, Passage, Span, Text, Verse};
 
@@ -81,6 +81,76 @@ impl Transport for Http {
     }
 }
 
+/// A Bible on API.bible a key may read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Listed {
+    pub id: String,
+    /// `"CEV"`.
+    pub abbrev: String,
+    pub name: String,
+}
+
+impl Listed {
+    /// The CEV with the Apocrypha, read until another is chosen.
+    pub fn cev() -> Listed {
+        Listed {
+            id: CEV.into(),
+            abbrev: "CEV".into(),
+            name: "Contemporary English Version (with the Apocrypha)".into(),
+        }
+    }
+
+    /// As a list shows it: "Contemporary English Version (CEV)".
+    pub fn label(&self) -> String {
+        format!("{} ({})", self.name.trim(), self.abbrev)
+    }
+}
+
+/// The English Bibles `key` is licensed for, from `base`, by name.
+pub fn bibles(base: &str, key: &str, transport: &dyn Transport) -> Result<Vec<Listed>, String> {
+    #[derive(Deserialize)]
+    struct Response {
+        data: Vec<Inner>,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Inner {
+        id: String,
+        abbreviation: String,
+        abbreviation_local: Option<String>,
+        name: String,
+        name_local: Option<String>,
+    }
+    let body = get(transport, &format!("{base}/bibles?language=eng"), key)?;
+    let r: Response = serde_json::from_str(&body)
+        .map_err(|e| format!("API.bible's answer can't be read: {e}"))?;
+    let local = |l: Option<String>, s: String| l.filter(|l| !l.trim().is_empty()).unwrap_or(s);
+    let mut out: Vec<Listed> = r
+        .data
+        .into_iter()
+        .map(|b| Listed {
+            id: b.id,
+            abbrev: local(b.abbreviation_local, b.abbreviation),
+            name: local(b.name_local, b.name),
+        })
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name).then(a.abbrev.cmp(&b.abbrev)));
+    Ok(out)
+}
+
+/// The body of a GET of `url` with `key`, or why there's none.
+fn get(transport: &dyn Transport, url: &str, key: &str) -> Result<String, String> {
+    let (status, body) = transport
+        .get(url, &[("api-key", key)])
+        .map_err(|e| format!("API.bible can't be reached: {e}"))?;
+    match status {
+        200 => Ok(body),
+        401 => Err("API.bible refused the key".into()),
+        429 => Err("the key's calls for the month are spent".into()),
+        s => Err(format!("API.bible answered {s}")),
+    }
+}
+
 /// A Bible on API.bible.
 pub struct ApiBible {
     id: String,
@@ -89,6 +159,8 @@ pub struct ApiBible {
     base: String,
     transport: Arc<dyn Transport>,
     cache: Option<Cache>,
+    /// Its books' USFM codes, asked for once; `None` if they couldn't be.
+    books: OnceLock<Option<Vec<String>>>,
 }
 
 impl ApiBible {
@@ -108,18 +180,48 @@ impl ApiBible {
             base: BASE.into(),
             transport,
             cache,
+            books: OnceLock::new(),
         }
     }
 
-    /// The CEV, read with `key`, kept in the user's cache.
-    pub fn cev(key: &str) -> ApiBible {
-        ApiBible::new(CEV, "CEV", key, Arc::new(Http::new()), Cache::user())
+    /// `bible`, read with `key`, kept in the user's cache.
+    pub fn with_key(bible: &Listed, key: &str) -> ApiBible {
+        ApiBible::new(
+            &bible.id,
+            &bible.abbrev,
+            key,
+            Arc::new(Http::new()),
+            Cache::user(),
+        )
+    }
+
+    /// Whether it has `book`; `true` if that can't be told.
+    fn has(&self, book: &str) -> bool {
+        let books = self.books.get_or_init(|| {
+            #[derive(Deserialize)]
+            struct Response {
+                data: Vec<Book>,
+            }
+            #[derive(Deserialize)]
+            struct Book {
+                id: String,
+            }
+            let url = format!("{}/bibles/{}/books", self.base, self.id);
+            let body = get(self.transport.as_ref(), &url, &self.key).ok()?;
+            let r: Response = serde_json::from_str(&body).ok()?;
+            Some(r.data.into_iter().map(|b| b.id).collect())
+        });
+        books.as_ref().is_none_or(|b| b.iter().any(|b| b == book))
     }
 
     /// A passage's `data`: from the cache, or from API.bible and then kept.
     fn passage(&self, id: &str) -> Result<Data, String> {
         if let Some(data) = self.cache.as_ref().and_then(|c| c.get(&self.id, id)) {
             return Ok(data);
+        }
+        let book = id.split('.').next().unwrap_or_default();
+        if !self.has(book) {
+            return Err(format!("no {book} in the {}", self.abbrev));
         }
         let url = format!("{}/bibles/{}/passages/{id}?{OPTIONS}", self.base, self.id);
         let (status, body) = self
