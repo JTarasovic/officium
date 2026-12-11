@@ -6,7 +6,8 @@ use std::sync::Mutex;
 use serde_json::json;
 
 use super::*;
-use crate::bible::{Chain, Paragraph, Rv, cite};
+use crate::bible::runs::marked;
+use crate::bible::{Chain, Form, Rv, cite};
 
 /// A request: its URL and headers.
 type Request = (String, Vec<(String, String)>);
@@ -168,11 +169,8 @@ fn asks_for_the_passage_with_the_key() {
     let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
     let t = bible(&mock, None).text(&passage("John 11:35")).unwrap();
     assert_eq!(
-        t.paragraphs,
-        [Paragraph {
-            poetry: false,
-            lines: vec!["Made up.".into()]
-        }]
+        marked(&t.paragraphs),
+        [(Form::Prose, vec!["Made up.".to_owned()])]
     );
     assert_eq!(t.reference, None);
     assert_eq!(
@@ -189,8 +187,9 @@ fn asks_for_the_passage_with_the_key() {
     for opt in [
         "content-type=json",
         "include-notes=false",
-        "include-titles=false",
-        "include-verse-numbers=false",
+        "include-titles=true",
+        "include-verse-numbers=true",
+        "include-verse-spans=true",
         "use-org-id=true",
     ] {
         assert!(url.contains(opt), "{url}: {opt}");
@@ -198,46 +197,74 @@ fn asks_for_the_passage_with_the_key() {
     assert_eq!(headers, &[("api-key".to_owned(), "made-up key".to_owned())]);
 }
 
-#[test]
-fn content_becomes_prose_and_poetry() {
-    let nd = json!({ "type": "tag", "name": "char", "attrs": { "style": "nd" },
-        "items": [text("Lord")] });
-    let verse = json!({ "type": "tag", "name": "verse", "attrs": { "number": "2" },
-        "items": [text("2")] });
-    let note = json!({ "type": "tag", "name": "note", "items": [text("a note")] });
-    let content = json!([
-        para("s1", json!([text("A heading")])),
-        para("p", json!([text("One "), note, text(" two,")])),
-        para("nb", json!([text("carried on.")])),
-        para("q1", json!([verse, text("The "), nd, text(" sings,")])),
-        para("q2", json!([text("  and   so on.")])),
-        para("b", json!([])),
-        para("q1", json!([text("Again.")])),
-        para("m", json!([text("Prose again.")])),
-    ]);
-    assert_eq!(
-        content::paragraphs(&content),
-        [
-            Paragraph {
-                poetry: false,
-                lines: vec!["One two, carried on.".into()]
-            },
-            Paragraph {
-                poetry: true,
-                lines: vec!["The LORD sings,".into(), "and so on.".into()]
-            },
-            Paragraph {
-                poetry: true,
-                lines: vec!["Again.".into()]
-            },
-            Paragraph {
-                poetry: false,
-                lines: vec!["Prose again.".into()]
-            },
-        ]
-    );
+/// A verse tag as API.bible gives it: its number as text.
+fn verse(sid: &str, number: &str) -> serde_json::Value {
+    json!({ "type": "tag", "name": "verse",
+        "attrs": { "number": number, "style": "v", "sid": sid },
+        "items": [{ "type": "text", "text": number }] })
 }
 
+/// The text as it's returned: its headings, its verse numbers (a bridged
+/// verse's both, a new chapter's with the chapter), the Divine Name as
+/// it's spelled; notes and references left out, spaces collapsed.
+#[test]
+fn content_is_kept_as_returned() {
+    let nd = json!({ "type": "tag", "name": "char", "attrs": { "style": "nd" },
+        "items": [text("Lord")] });
+    let note = json!({ "type": "tag", "name": "note", "items": [text("a note")] });
+    let content = json!([
+        para("ms1", json!([text("A Part")])),
+        para("s1", json!([text("A  heading")])),
+        para("r", json!([text("(A reference)")])),
+        para(
+            "p",
+            json!([verse("X 1:1", "1"), text("One "), note, text(" two,")])
+        ),
+        para(
+            "nb",
+            json!([text("carried on. "), verse("X 1:2", "2"), text("Two.")])
+        ),
+        para(
+            "q1",
+            json!([verse("X 1:3-4", "3-4"), text("The "), nd, text(" sings,")])
+        ),
+        para("q2", json!([text("  and   so on.")])),
+        para("b", json!([])),
+        para("d", json!([text("A psalm's title")])),
+        para("q1", json!([verse("X 2:1", "1"), text("Again.")])),
+        para("m", json!([text("Prose again.")])),
+    ]);
+    let mut chapter = None;
+    assert_eq!(
+        marked(&content::paragraphs(&content, &mut chapter)),
+        [
+            (Form::Heading, vec!["A Part".to_owned()]),
+            (Form::Heading, vec!["A heading".to_owned()]),
+            (
+                Form::Prose,
+                vec!["[1]One two, carried on. [2]Two.".to_owned()]
+            ),
+            (
+                Form::Poetry,
+                vec!["[3-4]The {Lord} sings,".to_owned(), "and so on.".to_owned()]
+            ),
+            (Form::Heading, vec!["A psalm's title".to_owned()]),
+            (Form::Poetry, vec!["[2:1]Again.".to_owned()]),
+            (Form::Prose, vec!["Prose again.".to_owned()]),
+        ]
+    );
+    // The next passage of the lesson goes on from the chapter it ended in.
+    let next = json!([para("p", json!([verse("X 2:5", "5"), text("Five.")]))]);
+    assert_eq!(
+        marked(&content::paragraphs(&next, &mut chapter)),
+        [(Form::Prose, vec!["[5]Five.".to_owned()])]
+    );
+    let next = json!([para("p", json!([verse("X 3:1", "1"), text("Three.")]))]);
+    assert_eq!(
+        marked(&content::paragraphs(&next, &mut chapter)),
+        [(Form::Prose, vec!["[3:1]Three.".to_owned()])]
+    );
+}
 #[test]
 fn a_widened_passage_is_cited_as_given() {
     let mock = Arc::new(Mock::default().with(
@@ -317,7 +344,7 @@ fn a_kept_passage_is_read_from_the_cache_for_30_days() {
     assert_eq!(mock.urls().len(), 1);
 
     // Past 30 days, it's asked for again; and a cache opened deletes it.
-    let path = dir.path().join("made-up").join("JHN.11.35.sealed");
+    let path = dir.path().join("made-up").join("JHN.11.35~2.sealed");
     let old = SystemTime::now() - KEEP - Duration::from_secs(60);
     let age = |p: &Path| {
         std::fs::File::options()
@@ -350,30 +377,30 @@ fn a_kept_passage_is_sealed() {
     let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
     let b = bible(&mock, Some(Cache::open(dir.path(), &KEY)));
     b.text(&passage("John 11:35")).unwrap();
-    let path = dir.path().join("made-up").join("JHN.11.35.sealed");
+    let path = dir.path().join("made-up").join("JHN.11.35~2.sealed");
     let sealed = std::fs::read(&path).unwrap();
     assert!(
         !String::from_utf8_lossy(&sealed).contains("Made up"),
         "the text isn't kept as it came"
     );
     // Moved to another passage's place, it isn't read there.
-    let other = dir.path().join("made-up").join("JHN.11.36.sealed");
+    let other = dir.path().join("made-up").join("JHN.11.36~2.sealed");
     std::fs::copy(&path, &other).unwrap();
     assert!(
         Cache::open(dir.path(), &KEY)
-            .get("made-up", "JHN.11.36")
+            .get("made-up", "JHN.11.36~2")
             .is_none()
     );
     assert!(!other.exists());
 
     assert!(
         Cache::open(dir.path(), &KEY)
-            .get("made-up", "JHN.11.35")
+            .get("made-up", "JHN.11.35~2")
             .is_some()
     );
     assert!(
         Cache::open(dir.path(), &[8; 32])
-            .get("made-up", "JHN.11.35")
+            .get("made-up", "JHN.11.35~2")
             .is_none()
     );
     assert!(!path.exists(), "a passage that can't be opened is deleted");
@@ -416,7 +443,12 @@ fn the_caches_key_is_kept_in_the_keychain_or_theres_no_disk_cache() {
     let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
     let b = bible(&mock, Some(Cache::with(dir.path(), &keychain)));
     b.text(&passage("John 11:35")).unwrap();
-    assert!(dir.path().join("made-up").join("JHN.11.35.sealed").exists());
+    assert!(
+        dir.path()
+            .join("made-up")
+            .join("JHN.11.35~2.sealed")
+            .exists()
+    );
 
     let b = bible(&mock, Some(Cache::with(dir.path(), &Secret(None))));
     assert!(!dir.path().exists(), "what was on disk is deleted");
@@ -445,7 +477,10 @@ fn failures_say_why_and_the_chain_falls_back_to_the_rv() {
     let chain = Chain::new(vec![Arc::new(bible(&offline, None)), Arc::new(Rv)]);
     let found = chain.find(&passage("John 11:35"));
     assert!(found.fell_back);
-    assert_eq!(found.text.unwrap().0.paragraphs[0].lines, ["Jesus wept."]);
+    assert_eq!(
+        found.text.unwrap().0.paragraphs[0].lines[0].words(),
+        "Jesus wept."
+    );
     assert_eq!(
         found.passed,
         [(
@@ -604,7 +639,7 @@ fn kept(dir: &Path) {
     bible(&mock, Some(Cache::open(dir, &KEY)))
         .text(&passage("John 11:35"))
         .unwrap();
-    assert!(dir.join("made-up").join("JHN.11.35.sealed").exists());
+    assert!(dir.join("made-up").join("JHN.11.35~2.sealed").exists());
 }
 
 /// A key API.bible refuses at the check has everything kept deleted, and
@@ -634,12 +669,12 @@ fn a_withdrawn_bible_deletes_its_passages() {
     ] {
         let dir = tempfile::tempdir().unwrap();
         kept(dir.path());
-        Cache::open(dir.path(), &KEY).put("other", "JHN.11.35", "{}");
+        Cache::open(dir.path(), &KEY).put("other", "JHN.11.35~2", "{}");
         let withdrawn = Arc::new(Mock::default().checked(status));
         let b = bible(&withdrawn, Some(Cache::open(dir.path(), &KEY)));
         assert_eq!(b.text(&passage("John 11:35")).unwrap_err(), why);
         assert!(!dir.path().join("made-up").exists());
-        assert!(dir.path().join("other").join("JHN.11.35.sealed").exists());
+        assert!(dir.path().join("other").join("JHN.11.35~2.sealed").exists());
     }
 }
 
@@ -652,8 +687,8 @@ fn offline_whats_kept_is_read_for_72_hours() {
     let offline = Arc::new(Mock::offline());
     let b = bible(&offline, Some(Cache::open(dir.path(), &KEY)));
     assert_eq!(
-        b.text(&passage("John 11:35")).unwrap().paragraphs[0].lines,
-        ["Made up."]
+        b.text(&passage("John 11:35")).unwrap().paragraphs[0].lines[0].words(),
+        "Made up."
     );
 
     let checked = dir.path().join("made-up").join("bible.sealed");
@@ -697,7 +732,7 @@ fn offline_whats_kept_is_read_for_72_hours() {
 fn a_refused_passage_deletes_whats_kept() {
     let dir = tempfile::tempdir().unwrap();
     kept(dir.path());
-    Cache::open(dir.path(), &KEY).put("other", "JHN.11.35", "{}");
+    Cache::open(dir.path(), &KEY).put("other", "JHN.11.35~2", "{}");
     let mock = Arc::new(Mock::default().failing("JHN.11.36", 403));
     let b = bible(&mock, Some(Cache::open(dir.path(), &KEY)));
     b.text(&passage("John 11:36")).unwrap_err();

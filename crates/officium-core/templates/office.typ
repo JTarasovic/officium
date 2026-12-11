@@ -98,6 +98,14 @@
   }
 }
 
+// A lesson's line, in runs: its words; the Divine Name in small capitals;
+// a verse number as a small superscript, set against its verse.
+#let runs(line) = line.map(r => {
+  if "verse" in r { super(r.verse) }
+  else if "name" in r { smallcaps(r.name) }
+  else { r.text }
+}).join()
+
 #let lesson(l) = {
   block(sticky: true, above: 1.4em, {
     text(weight: "bold", l.title)
@@ -107,12 +115,14 @@
   if l.announce != "" { block(sticky: l.text.len() > 0 or response != none, l.announce) }
   if response != none { block(sticky: l.text.len() > 0, text(weight: "bold", response)) }
   for p in l.text {
-    if p.poetry {
+    if p.form == "heading" {
+      block(sticky: true, above: 0.9em, below: 0.5em, text(0.9em, style: "italic", runs(p.lines.at(0))))
+    } else if p.form == "poetry" {
       block(above: 0.6em, below: 0.6em, {
         set par(hanging-indent: 2em, spacing: 0.3em)
-        for line in p.lines { par(line) }
+        for line in p.lines { par(runs(line)) }
       })
-    } else { par(justify: true, first-line-indent: 1.2em, p.lines.at(0)) }
+    } else { par(justify: true, first-line-indent: 1.2em, p.lines.map(runs).join([ ])) }
   }
 }
 

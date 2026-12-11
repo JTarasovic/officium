@@ -11,7 +11,7 @@ use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
 use crate::Error;
-use crate::bible::Paragraph;
+use crate::bible::{Form, Line, Paragraph, Run};
 use crate::service::{Block, Verse, Versicle};
 
 /// The office template's data, as far as the document uses it.
@@ -130,6 +130,7 @@ const PSALM_TITLE: &str = "PsalmTitle";
 const LESSON_TITLE: &str = "LessonTitle";
 const ANNOUNCEMENT: &str = "Announcement";
 const LESSON: &str = "Lesson";
+const LESSON_HEADING: &str = "LessonHeading";
 const POETRY: &str = "Poetry";
 const HYMN: &str = "Hymn";
 const SERMON: &str = "Sermon";
@@ -141,6 +142,7 @@ const SPEAKER: &str = "Speaker";
 const CITATION: &str = "Citation";
 const LATIN: &str = "Latin";
 const VERSE_NUMBER: &str = "VerseNumber";
+const LESSON_VERSE: &str = "LessonVerse";
 const DIVINE_NAME: &str = "DivineName";
 const INLINE_RUBRIC: &str = "InlineRubric";
 const HYMN_NUMBER: &str = "HymnNumber";
@@ -358,13 +360,39 @@ impl Body {
 
     fn lesson(&mut self, text: &[Paragraph]) {
         for p in text {
-            if p.poetry {
-                for l in &p.lines {
-                    self.p(POETRY, false, |o| run(o, l, None));
+            match p.form {
+                Form::Poetry => {
+                    for l in &p.lines {
+                        self.p(POETRY, false, |o| runs(o, l));
+                    }
                 }
-            } else {
-                self.p(LESSON, false, |o| run(o, &p.lines.join(" "), None));
+                Form::Prose | Form::Heading => {
+                    let (style, keep) = match p.form {
+                        Form::Heading => (LESSON_HEADING, true),
+                        _ => (LESSON, false),
+                    };
+                    self.p(style, keep, |o| {
+                        for (i, l) in p.lines.iter().enumerate() {
+                            if i > 0 {
+                                plain(o, " ", None);
+                            }
+                            runs(o, l);
+                        }
+                    });
+                }
             }
+        }
+    }
+}
+
+/// A lesson's line: its words, the Divine Name in small capitals, verse
+/// numbers as small superscripts.
+fn runs(o: &mut String, line: &Line) {
+    for r in &line.0 {
+        match r {
+            Run::Text(t) => run(o, t, None),
+            Run::Name(t) => plain(o, t, Some(DIVINE_NAME)),
+            Run::Verse(v) => plain(o, v, Some(LESSON_VERSE)),
         }
     }
 }
@@ -520,6 +548,7 @@ struct Chars {
     italic: bool,
     small_caps: bool,
     underline: bool,
+    superscript: bool,
     color: Option<&'static str>,
     /// In half-points.
     size: Option<u32>,
@@ -658,6 +687,9 @@ impl Chars {
         // After the size: the schema's order.
         if self.underline {
             o.push_str(r#"<w:u w:val="single"/>"#);
+        }
+        if self.superscript {
+            o.push_str(r#"<w:vertAlign w:val="superscript"/>"#);
         }
         o.push_str("</w:rPr>");
     }
@@ -851,6 +883,16 @@ fn styles(page: &Page) -> String {
             c(),
         ),
         Style::para(
+            LESSON_HEADING,
+            "Lesson Heading",
+            keep(0.9),
+            Chars {
+                italic: true,
+                size: Some(size(0.9)),
+                ..c()
+            },
+        ),
+        Style::para(
             POETRY,
             "Poetry",
             Para {
@@ -926,6 +968,14 @@ fn styles(page: &Page) -> String {
             "Verse Number",
             Chars {
                 size: Some(size(0.8)),
+                ..c()
+            },
+        ),
+        Style::chars(
+            LESSON_VERSE,
+            "Lesson Verse Number",
+            Chars {
+                superscript: true,
                 ..c()
             },
         ),
