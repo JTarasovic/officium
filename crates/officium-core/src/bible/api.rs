@@ -50,11 +50,18 @@ pub const KEEP: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// in which the terms want a withdrawn key's content gone (§10).
 pub const UNCHECKED: Duration = Duration::from_secs(72 * 60 * 60);
 
-/// What's asked of every passage: JSON, the text alone, by the standard
-/// numbering.
-const OPTIONS: &str = "content-type=json&include-notes=false&include-titles=false\
-    &include-chapter-numbers=false&include-verse-numbers=false\
-    &include-verse-spans=false&use-org-id=true";
+/// What's asked of every passage: JSON, the text as it's printed, with its
+/// headings and verse numbers (a verse printed with others numbered as
+/// they are, 15-16), without notes, by the standard numbering.
+const OPTIONS: &str = "content-type=json&include-notes=false&include-titles=true\
+    &include-chapter-numbers=false&include-verse-numbers=true\
+    &include-verse-spans=true&use-org-id=true";
+
+/// The cache's name for a passage asked for with OPTIONS: one kept in
+/// an earlier version, without verse numbers or headings, isn't read.
+fn kept(id: &str) -> String {
+    format!("{id}~2")
+}
 
 /// How a request reaches the network: `Http`, or a test's mock.
 pub trait Transport: Send + Sync {
@@ -469,7 +476,7 @@ impl ApiBible {
         if let Some(data) = self
             .cache
             .as_ref()
-            .and_then(|c| c.get(&self.id, id))
+            .and_then(|c| c.get(&self.id, &kept(id)))
             .and_then(|body| Data::parse(&body).ok())
         {
             // Unchecked too long, it isn't asked for again either: API.bible
@@ -498,7 +505,7 @@ impl ApiBible {
         }
         let data = Data::parse(&body)?;
         if let Some(c) = &self.cache {
-            c.put(&self.id, id, &body);
+            c.put(&self.id, &kept(id), &body);
         }
         Ok(data)
     }
@@ -520,9 +527,10 @@ impl Bible for ApiBible {
         let mut fums = Vec::new();
         let mut copyright = String::new();
         let mut counted = 0;
+        let mut chapter = None;
         for &(from, to) in &asked {
             let data = self.passage(&id(passage.book, from, to))?;
-            paragraphs.extend(content::paragraphs(&data.content));
+            paragraphs.extend(content::paragraphs(&data.content, &mut chapter));
             // As returned: a verse printed with others may widen it. Never
             // fewer than the content marks, however the count is kept.
             counted += data.verses.max(content::verses(&data.content));

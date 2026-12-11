@@ -197,7 +197,7 @@ fn a_gospel() -> serde_json::Value {
         "cite": "John 11:35",
         "announce": "The Holy Gospel of our Lord Jesus Christ according to John.",
         "response": "Glory to you, Lord Christ.",
-        "text": [{ "poetry": false, "lines": ["Jesus wept."] }]
+        "text": [{ "form": "prose", "lines": [[{ "verse": "35" }, { "text": "Jesus wept." }]] }]
     }]);
     service
 }
@@ -220,6 +220,48 @@ fn the_peoples_response_after_an_announcement_is_theirs() {
         .map(|n| attr(n, "val"));
     assert_eq!(style.as_deref(), Some(PEOPLE));
     crate::Typeset::office(&a_gospel()).expect("and it typesets");
+}
+
+/// A lesson as it's returned: a heading in its text, verse numbers as
+/// superscripts, the Divine Name in small capitals, in the document and
+/// the PDF.
+#[test]
+fn a_lessons_headings_numbers_and_the_divine_name_are_set() {
+    let mut service = a_gospel();
+    service["blocks"][0]["text"] = serde_json::json!([
+        { "form": "heading", "lines": [[{ "text": "A heading" }]] },
+        { "form": "prose", "lines": [[{ "verse": "1" }, { "text": "The " },
+            { "name": "Lord" }, { "text": " spoke. " }, { "verse": "2:1" }, { "text": "Again." }]] },
+        { "form": "poetry", "lines": [[{ "verse": "3-4" }, { "text": "A line," }], [{ "text": "another." }]] },
+    ]);
+    let parts = parts(&docx(&service).unwrap());
+    let doc = roxmltree::Document::parse(part(&parts, "word/document.xml")).unwrap();
+    let styled = |text: &str| {
+        let run = doc
+            .descendants()
+            .filter(|n| n.has_tag_name((W_NS, "r")))
+            .find(|r| r.descendants().any(|n| n.text() == Some(text)))
+            .unwrap_or_else(|| panic!("{text}"));
+        let style = |node: roxmltree::Node, tag| {
+            node.descendants()
+                .find(|n| n.has_tag_name((W_NS, tag)))
+                .map(|n| attr(n, "val"))
+        };
+        let para = run
+            .ancestors()
+            .find(|n| n.has_tag_name((W_NS, "p")))
+            .unwrap();
+        (style(run, "rStyle"), style(para, "pStyle"))
+    };
+    assert_eq!(styled("A heading").1.as_deref(), Some("LessonHeading"));
+    assert_eq!(styled("1").0.as_deref(), Some("LessonVerse"));
+    assert_eq!(styled("2:1").0.as_deref(), Some("LessonVerse"));
+    assert_eq!(styled("Lord").0.as_deref(), Some("DivineName"));
+    assert_eq!(styled("The ").0, None);
+    assert_eq!(styled("3-4").1.as_deref(), Some("Poetry"));
+    let styles = part(&parts, "word/styles.xml");
+    assert!(styles.contains(r#"<w:vertAlign w:val="superscript"/>"#));
+    crate::Typeset::office(&service).expect("and it typesets");
 }
 
 #[test]

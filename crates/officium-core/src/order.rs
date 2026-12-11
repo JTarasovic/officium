@@ -1060,7 +1060,7 @@ reading gospel response="Glory to you, Lord Christ." {
             "The Holy Gospel of our Lord Jesus Christ according to John."
         );
         assert_eq!(response.as_deref(), Some("Glory to you, Lord Christ."));
-        assert_eq!(text[0].lines, ["Jesus wept."]);
+        assert_eq!(text[0].lines[0].words(), "Jesus wept.");
         assert!(order.unread().is_empty());
     }
 

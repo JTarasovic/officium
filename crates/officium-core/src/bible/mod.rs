@@ -6,13 +6,14 @@
 pub mod api;
 mod bundled;
 mod passage;
+mod runs;
 mod usfm;
 
 use std::sync::Arc;
 
 pub use bundled::{Asv, Rv};
 pub use passage::{Passage, Span, Verse};
-pub use usfm::Paragraph;
+pub use runs::{Form, Line, Paragraph, Run};
 
 /// A book: its USFM code, the lectionary's abbreviations, its name, and
 /// the words after "A Reading from".
@@ -561,13 +562,15 @@ mod tests {
         let p = cite("John 11:35").unwrap().passage.unwrap();
         let found = Chain::default().find(&p);
         let (text, bible) = found.text.unwrap();
-        assert_eq!(text.paragraphs[0].lines, ["Jesus wept."]);
+        assert_eq!(text.paragraphs[0].lines[0].marked(), "[35]Jesus wept.");
         assert_eq!(bible.abbrev(), "RV");
         assert!(!found.fell_back);
         let p = cite("Bar 3:1–2").unwrap().passage.unwrap();
         let text = Chain::default().find(&p).text.unwrap().0;
         assert!(
-            text.paragraphs[0].lines[0].starts_with("O Lord Almighty, thou God of Israel,"),
+            text.paragraphs[0].lines[0]
+                .words()
+                .starts_with("O Lord Almighty, thou God of Israel,"),
             "{text:?}"
         );
     }
@@ -582,7 +585,9 @@ mod tests {
         assert_eq!(bible.abbrev(), "ASV");
         assert!(!found.fell_back);
         assert!(
-            text.paragraphs[0].lines[0].starts_with("In the beginning was the Word"),
+            text.paragraphs[0].lines[0]
+                .words()
+                .starts_with("In the beginning was the Word"),
             "{text:?}"
         );
         let p = cite("Bar 3:1–2").unwrap().passage.unwrap();
