@@ -41,12 +41,13 @@ impl Mock {
         self
     }
 
-    /// The passages asked for, by URL.
+    /// What's asked for, by URL: passages and FUMS reports, not the Bible's
+    /// books or metadata.
     fn urls(&self) -> Vec<String> {
         let r = self.requests.lock().unwrap();
         r.iter()
             .map(|(u, _)| u.clone())
-            .filter(|u| !u.ends_with("/books"))
+            .filter(|u| !u.ends_with("/books") && !u.ends_with("/bibles/made-up"))
             .collect()
     }
 }
@@ -449,6 +450,9 @@ impl Transport for Anything {
         if url.ends_with("/books") {
             return Ok((404, "{}".into()));
         }
+        if url.ends_with("/bibles/made-up") {
+            return Ok((200, meta().to_string()));
+        }
         let asked = url
             .split("/passages/")
             .nth(1)
@@ -464,6 +468,17 @@ impl Transport for Anything {
         });
         Ok((200, body.to_string()))
     }
+}
+
+/// What API.bible says of the made-up Bible: its notice, and a fuller one,
+/// with the rights holder's link, in its `info`.
+fn meta() -> serde_json::Value {
+    json!({ "data": {
+        "id": "made-up", "name": "Made-Up Version", "nameLocal": "Made-Up Version",
+        "abbreviation": "MUV", "abbreviationLocal": "MUV",
+        "copyright": "Made-Up Version © 2026.",
+        "info": "<p>Made-Up Version © 2026. Used by permission of the <a href=\"https://made-up.example/?a=1&amp;b=2\">Made-Up&nbsp;Society</a>.</p>"
+    }})
 }
 
 /// A Bible on API.bible that answers any passage.
@@ -494,11 +509,63 @@ fn a_service_carries_its_tokens_and_the_copyright() {
         &Propers::new(day, Office::Morning, chain),
     );
     assert_eq!(service.fums().len(), 2, "{:?}", service.fums());
-    assert!(
-        service
-            .acknowledgments()
-            .contains(&"Made-Up Version © 2026.".to_owned())
+    let acks = service.acknowledgments();
+    let notice = "Made-Up Version © 2026. Used by permission of the Made-Up Society.";
+    let at = acks.iter().position(|a| a == notice).expect("{acks:?}");
+    assert_eq!(acks[at + 1], CITATION, "after the notice");
+
+    // With no text from API.bible, neither.
+    let day = Day::of(Date::new(2026, 12, 28).unwrap());
+    let service = template.build(
+        &tags_of(&day),
+        &Choices::from([("officiant".to_owned(), "lay".to_owned())]),
+        &Propers::new(day, Office::Morning, Chain::default()),
     );
+    let acks = service.acknowledgments();
+    assert!(!acks.contains(&CITATION.to_owned()), "{acks:?}");
+    assert!(!acks.iter().any(|a| a.contains("Made-Up")), "{acks:?}");
+}
+
+/// A Bible's metadata: its notice, read as text, the fuller one where its
+/// `info` holds the `copyright` and more; the rights holder's link; kept in
+/// the cache.
+#[test]
+fn a_bibles_notice_is_from_its_metadata() {
+    let m = Meta::parse(&meta().to_string()).unwrap();
+    assert_eq!(m.copyright, "Made-Up Version © 2026.");
+    assert_eq!(
+        m.notice(),
+        "Made-Up Version © 2026. Used by permission of the Made-Up Society."
+    );
+    assert_eq!(m.link.as_deref(), Some("https://made-up.example/?a=1&b=2"));
+    let short = Meta {
+        info: "A translation for everyone.".into(),
+        ..m.clone()
+    };
+    assert_eq!(short.notice(), "Made-Up Version © 2026.");
+
+    let dir = tempfile::tempdir().unwrap();
+    let b = ApiBible::new(
+        "made-up",
+        "MUV",
+        "k",
+        Arc::new(Anything),
+        Some(Cache::open(dir.path(), &KEY)),
+    );
+    assert_eq!(b.meta(), Some(&m));
+    let offline = Arc::new(Mock {
+        offline: true,
+        ..Mock::default()
+    });
+    let b = ApiBible::new(
+        "made-up",
+        "MUV",
+        "k",
+        offline.clone(),
+        Some(Cache::open(dir.path(), &KEY)),
+    );
+    assert_eq!(b.meta(), Some(&m), "from the cache");
+    assert!(offline.requests.lock().unwrap().is_empty());
 }
 
 /// A service whose lessons fell back says why, each reason once.

@@ -143,6 +143,110 @@ pub fn bibles(base: &str, key: &str, transport: &dyn Transport) -> Result<Vec<Li
     Ok(out)
 }
 
+/// What every document with API.bible's text says after its notice: the
+/// citation of API.bible, with a link, that the terms want (§7).
+pub const CITATION: &str = "Scripture text provided by API.Bible, https://api.bible";
+
+/// The ID the cache keeps a Bible's metadata under: no passage's.
+const META: &str = "bible";
+
+/// What API.bible says of a Bible: its name, and its copyright notice.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Meta {
+    pub name: String,
+    pub abbrev: String,
+    /// Its `copyright`.
+    pub copyright: String,
+    /// Its `info`, as text: often the rights holder's fuller notice.
+    pub info: String,
+    /// The first web link in its `info`: the rights holder's, as a rule.
+    pub link: Option<String>,
+}
+
+impl Meta {
+    fn parse(body: &str) -> Result<Meta, String> {
+        #[derive(Deserialize)]
+        struct Response {
+            data: Inner,
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Inner {
+            name: String,
+            name_local: Option<String>,
+            abbreviation: String,
+            abbreviation_local: Option<String>,
+            #[serde(default)]
+            copyright: Option<String>,
+            #[serde(default)]
+            info: Option<String>,
+        }
+        let r: Response = serde_json::from_str(body)
+            .map_err(|e| format!("API.bible's answer can't be read: {e}"))?;
+        let local = |l: Option<String>, s: String| l.filter(|l| !l.trim().is_empty()).unwrap_or(s);
+        let info = r.data.info.unwrap_or_default();
+        Ok(Meta {
+            name: local(r.data.name_local, r.data.name),
+            abbrev: local(r.data.abbreviation_local, r.data.abbreviation),
+            copyright: plain(&r.data.copyright.unwrap_or_default()),
+            link: link(&info),
+            info: plain(&info),
+        })
+    }
+
+    /// The notice a document carries: the `copyright`, or the `info` where
+    /// it holds that and more (or there's no `copyright`).
+    pub fn notice(&self) -> String {
+        if self.info.len() > self.copyright.len() && self.info.contains(&self.copyright) {
+            self.info.clone()
+        } else {
+            self.copyright.clone()
+        }
+    }
+}
+
+/// HTML as text: its tags left out, a few entities read, its spaces one.
+fn plain(html: &str) -> String {
+    let mut out = String::new();
+    let mut tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => {
+                tag = true;
+                out.push(' ');
+            }
+            '>' => tag = false,
+            c if !tag => out.push(c),
+            _ => {}
+        }
+    }
+    let out = [
+        ("&nbsp;", " "),
+        ("&copy;", "©"),
+        ("&quot;", "\""),
+        ("&#39;", "'"),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&amp;", "&"),
+    ]
+    .iter()
+    .fold(out, |s, (e, c)| s.replace(e, c));
+    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    // A tag's space before a stop isn't the text's.
+    [".", ",", ";", ":"]
+        .iter()
+        .fold(out, |s, p| s.replace(&format!(" {p}"), p))
+}
+
+/// The first `http` or `https` link in HTML's `href`s.
+fn link(html: &str) -> Option<String> {
+    html.split("href=").skip(1).find_map(|rest| {
+        let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let url = rest[1..].split(quote).next()?;
+        url.starts_with("http").then(|| url.replace("&amp;", "&"))
+    })
+}
+
 /// The body of a GET of `url` with `key`, or why there's none.
 fn get(transport: &dyn Transport, url: &str, key: &str) -> Result<String, String> {
     let (status, body) = transport
@@ -166,6 +270,8 @@ pub struct ApiBible {
     cache: Option<Cache>,
     /// Its books' USFM codes, asked for once; `None` if they couldn't be.
     books: OnceLock<Option<Vec<String>>>,
+    /// What API.bible says of it, asked for once.
+    meta: OnceLock<Option<Meta>>,
 }
 
 impl ApiBible {
@@ -186,7 +292,28 @@ impl ApiBible {
             transport,
             cache,
             books: OnceLock::new(),
+            meta: OnceLock::new(),
         }
+    }
+
+    /// What API.bible says of it (`/bibles/{id}`): from the cache, or asked
+    /// for once and then kept. `None` if it can't be had.
+    pub fn meta(&self) -> Option<&Meta> {
+        self.meta
+            .get_or_init(|| {
+                let kept = self.cache.as_ref().and_then(|c| c.get(&self.id, META));
+                if let Some(meta) = kept.and_then(|body| Meta::parse(&body).ok()) {
+                    return Some(meta);
+                }
+                let url = format!("{}/bibles/{}", self.base, self.id);
+                let body = get(self.transport.as_ref(), &url, &self.key).ok()?;
+                let meta = Meta::parse(&body).ok()?;
+                if let Some(c) = &self.cache {
+                    c.put(&self.id, META, &body);
+                }
+                Some(meta)
+            })
+            .as_ref()
     }
 
     /// `bible`, read with `key`, kept in the user's cache.
@@ -221,7 +348,12 @@ impl ApiBible {
 
     /// A passage's `data`: from the cache, or from API.bible and then kept.
     fn passage(&self, id: &str) -> Result<Data, String> {
-        if let Some(data) = self.cache.as_ref().and_then(|c| c.get(&self.id, id)) {
+        if let Some(data) = self
+            .cache
+            .as_ref()
+            .and_then(|c| c.get(&self.id, id))
+            .and_then(|body| Data::parse(&body).ok())
+        {
             return Ok(data);
         }
         let book = id.split('.').next().unwrap_or_default();
@@ -281,10 +413,16 @@ impl Bible for ApiBible {
         let reference = (given != asked)
             .then(|| super::name(passage.book).map(|n| cite(n, passage.book, &given)))
             .flatten();
+        // The Bible's own notice, which may be fuller than the passage's.
+        let acknowledgment = self
+            .meta()
+            .map(Meta::notice)
+            .filter(|n| !n.is_empty())
+            .unwrap_or(copyright);
         Ok(Text {
             paragraphs,
             reference,
-            acknowledgment: copyright,
+            acknowledgment,
             fums,
             counted,
         })
@@ -480,14 +618,15 @@ impl Cache {
         self.dir.join(bible).join(format!("{id}.{SEALED}"))
     }
 
-    fn get(&self, bible: &str, id: &str) -> Option<Data> {
+    /// What's kept under `id`: a passage, or the Bible's metadata (`META`).
+    fn get(&self, bible: &str, id: &str) -> Option<String> {
         let cipher = match &self.kept {
             Kept::Disk(cipher) => cipher,
             Kept::Memory(m) => {
                 let m = m.lock().ok()?;
                 let (kept, body) = m.get(&(bible.to_owned(), id.to_owned()))?;
                 let age = SystemTime::now().duration_since(*kept).unwrap_or_default();
-                return (age <= KEEP).then(|| Data::parse(body).ok()).flatten();
+                return (age <= KEEP).then(|| body.clone());
             }
         };
         let path = self.path(bible, id);
@@ -508,7 +647,7 @@ impl Cache {
                 .ok()
         });
         match body.and_then(|b| String::from_utf8(b).ok()) {
-            Some(body) => Data::parse(&body).ok(),
+            Some(body) => Some(body),
             // Sealed under another key, or not sealed at all: as if expired.
             None => {
                 let _ = std::fs::remove_file(path);

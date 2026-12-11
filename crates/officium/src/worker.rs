@@ -106,6 +106,13 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
                     };
                     let licensed = bibles.licensed();
                     let service = job.order.service(bibles);
+                    // The translations under license its text is from, if any.
+                    let from = if service.fums().is_empty() {
+                        String::new()
+                    } else {
+                        licensed.join(" and ")
+                    };
+                    let _ = ui.upgrade_in_event_loop(move |ui| ui.set_licensed(from.into()));
                     let result = build(&job, &service, licensed);
                     let status = match &result {
                         Ok(_) => lessons_note(&job, &service),

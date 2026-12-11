@@ -154,9 +154,20 @@
   if kept and i == data.blocks.len() - 1 { block(sticky: true, block-of(b)) } else { block-of(b) }
 }
 
+// An acknowledgment, its web addresses links.
+#let linked(a) = {
+  let at = 0
+  for m in a.matches(regex("https?://\\S*[^\\s.,;:)]")) {
+    a.slice(at, m.start)
+    underline(link(m.text))
+    at = m.end
+  }
+  a.slice(at)
+}
+
 #if kept {
   block(above: 1.4em, breakable: false, {
     set text(0.8em, style: "italic")
-    for a in data.acknowledgments { par(a) }
+    for a in data.acknowledgments { par(linked(a)) }
   })
 }

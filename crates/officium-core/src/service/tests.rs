@@ -1654,3 +1654,24 @@ fn a_choice_gives_a_text_its_forms_and_a_reading_its_citation() {
         assert!(e.message.contains(wrong), "{src}: {e}");
     }
 }
+
+#[test]
+fn web_addresses_are_parts_of_their_own() {
+    assert_eq!(
+        links("Scripture text provided by API.Bible, https://api.bible."),
+        [
+            ("Scripture text provided by API.Bible, ", false),
+            ("https://api.bible", true),
+            (".", false)
+        ]
+    );
+    assert_eq!(
+        links("http://a.example and https://b.example/x?y=1"),
+        [
+            ("http://a.example", true),
+            (" and ", false),
+            ("https://b.example/x?y=1", true)
+        ]
+    );
+    assert_eq!(links("none"), [("none", false)]);
+}

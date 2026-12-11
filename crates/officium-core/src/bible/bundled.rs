@@ -65,7 +65,7 @@ static RV: Shelf = Shelf {
     abbrev: "RV",
     books: RV_BOOKS,
     parsed: &RV_PARSED,
-    acknowledgment: "The lessons are from the Revised Version (1881–1895), in the public domain.",
+    acknowledgment: Rv::ACKNOWLEDGMENT,
 };
 
 const ASV_BOOKS: &[(&str, &str)] = books!("asv":
@@ -84,11 +84,17 @@ static ASV: Shelf = Shelf {
     abbrev: "ASV",
     books: ASV_BOOKS,
     parsed: &ASV_PARSED,
-    acknowledgment: "The lessons are from the American Standard Version (1901), in the public domain.",
+    acknowledgment: Asv::ACKNOWLEDGMENT,
 };
 
 /// The Revised Version.
 pub struct Rv;
+
+impl Rv {
+    /// What a document with its text acknowledges.
+    pub const ACKNOWLEDGMENT: &str =
+        "The lessons are from the Revised Version (1881–1895), in the public domain.";
+}
 
 impl Bible for Rv {
     fn abbrev(&self) -> &str {
@@ -102,6 +108,12 @@ impl Bible for Rv {
 
 /// The American Standard Version: the Old and New Testaments, no Apocrypha.
 pub struct Asv;
+
+impl Asv {
+    /// What a document with its text acknowledges.
+    pub const ACKNOWLEDGMENT: &str =
+        "The lessons are from the American Standard Version (1901), in the public domain.";
+}
 
 impl Bible for Asv {
     fn abbrev(&self) -> &str {
