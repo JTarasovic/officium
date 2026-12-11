@@ -4,6 +4,11 @@
 //! they want (§12), and each time a lesson is shown or exported its FUMS
 //! tokens are reported (`Fums`), as fair use requires.
 //!
+//! What's kept is read only once the key has been checked against the
+//! Bible's metadata, once a launch, or, offline, within 72 hours of the last
+//! check that passed. A key API.bible refuses has everything kept deleted; a
+//! Bible it no longer lets the key read, that Bible's (§10, §11).
+//!
 //! Passages are asked for by the standard numbering (`use-org-id`); a
 //! translation that prints some verses as one widens a passage to the whole
 //! of them, and says so in the `id` it returns, which then becomes the
@@ -40,6 +45,10 @@ pub const VERSES: u32 = 100;
 
 /// How long a passage is kept: the terms' 30 days.
 pub const KEEP: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+/// How long what's kept is read with no word from API.bible: the 72 hours
+/// in which the terms want a withdrawn key's content gone (§10).
+pub const UNCHECKED: Duration = Duration::from_secs(72 * 60 * 60);
 
 /// What's asked of every passage: JSON, the text alone, by the standard
 /// numbering.
@@ -260,6 +269,27 @@ fn get(transport: &dyn Transport, url: &str, key: &str) -> Result<String, String
     }
 }
 
+/// What a check of the key against a Bible's metadata found (§10, §11).
+#[derive(Clone, Debug)]
+enum Check {
+    /// The key reads it: what's kept may be read. Its metadata, as now.
+    Passed(Option<Meta>),
+    /// API.bible couldn't say, and why: what's kept is read only within
+    /// `UNCHECKED` of the last check that passed.
+    Unanswered(String),
+    /// API.bible refused, and why: what was kept is deleted.
+    Refused(String),
+}
+
+/// The checks that settled something this session, by key and Bible: one a
+/// launch, however many services are put together.
+type Settled = Mutex<HashMap<(String, String), Check>>;
+
+fn settled() -> &'static Settled {
+    static SETTLED: OnceLock<Settled> = OnceLock::new();
+    SETTLED.get_or_init(Settled::default)
+}
+
 /// A Bible on API.bible.
 pub struct ApiBible {
     id: String,
@@ -272,6 +302,11 @@ pub struct ApiBible {
     books: OnceLock<Option<Vec<String>>>,
     /// What API.bible says of it, asked for once.
     meta: OnceLock<Option<Meta>>,
+    /// The key checked against it, once.
+    check: OnceLock<Check>,
+    /// Where a check that settled something is kept for the session: the
+    /// app's (`settled`), or none, a test's.
+    settled: Option<&'static Settled>,
 }
 
 impl ApiBible {
@@ -293,38 +328,117 @@ impl ApiBible {
             cache,
             books: OnceLock::new(),
             meta: OnceLock::new(),
+            check: OnceLock::new(),
+            settled: None,
         }
     }
 
-    /// What API.bible says of it (`/bibles/{id}`): from the cache, or asked
-    /// for once and then kept. `None` if it can't be had.
+    /// What API.bible says of it (`/bibles/{id}`): as the key's check found
+    /// it, or as kept from the last that passed. `None` if it can't be had.
     pub fn meta(&self) -> Option<&Meta> {
         self.meta
-            .get_or_init(|| {
-                let kept = self.cache.as_ref().and_then(|c| c.get(&self.id, META));
-                if let Some(meta) = kept.and_then(|body| Meta::parse(&body).ok()) {
-                    return Some(meta);
-                }
-                let url = format!("{}/bibles/{}", self.base, self.id);
-                let body = get(self.transport.as_ref(), &url, &self.key).ok()?;
-                let meta = Meta::parse(&body).ok()?;
-                if let Some(c) = &self.cache {
-                    c.put(&self.id, META, &body);
-                }
-                Some(meta)
+            .get_or_init(|| match self.check() {
+                Check::Passed(meta) => meta.clone(),
+                Check::Refused(_) => None,
+                Check::Unanswered(_) => self
+                    .cache
+                    .as_ref()
+                    .and_then(|c| c.get(&self.id, META))
+                    .and_then(|body| Meta::parse(&body).ok()),
             })
             .as_ref()
     }
 
-    /// `bible`, read with `key`, kept in the user's cache.
+    /// `bible`, read with `key`, kept in the user's cache, the key checked
+    /// against it once a session.
     pub fn with_key(bible: &Listed, key: &str) -> ApiBible {
-        ApiBible::new(
-            &bible.id,
-            &bible.abbrev,
-            key,
-            Arc::new(Http::new()),
-            Cache::user(),
-        )
+        ApiBible {
+            settled: Some(settled()),
+            ..ApiBible::new(
+                &bible.id,
+                &bible.abbrev,
+                key,
+                Arc::new(Http::new()),
+                Cache::user(),
+            )
+        }
+    }
+
+    /// The key checked against the Bible's metadata: once a session where
+    /// API.bible answered; where it didn't, once for this `ApiBible`.
+    fn check(&self) -> &Check {
+        self.check.get_or_init(|| {
+            let at = (self.key.clone(), self.id.clone());
+            if let Some(c) = self.settled.and_then(|s| s.lock().ok()?.get(&at).cloned()) {
+                return c;
+            }
+            let check = self.ask();
+            if !matches!(check, Check::Unanswered(_))
+                && let Some(Ok(mut s)) = self.settled.map(Mutex::lock)
+            {
+                s.insert(at, check.clone());
+            }
+            check
+        })
+    }
+
+    /// Checks the key against the Bible's metadata, and keeps that, its
+    /// time the check's; deletes what's kept if API.bible refuses.
+    fn ask(&self) -> Check {
+        let url = format!("{}/bibles/{}", self.base, self.id);
+        let (status, body) = match self.transport.get(&url, &[("api-key", &self.key)]) {
+            Ok(answer) => answer,
+            Err(e) => return Check::Unanswered(format!("API.bible can't be reached: {e}")),
+        };
+        match status {
+            200 => {
+                if let Some(c) = &self.cache {
+                    c.put(&self.id, META, &body);
+                }
+                Check::Passed(Meta::parse(&body).ok())
+            }
+            401 | 403 | 404 => {
+                self.refused(status);
+                Check::Refused(match status {
+                    401 => "API.bible refused the key".into(),
+                    403 => format!("the key isn't licensed for the {}", self.abbrev),
+                    _ => format!("the {} isn't on API.bible", self.abbrev),
+                })
+            }
+            429 => Check::Unanswered("the key's calls for the month are spent".into()),
+            s => Check::Unanswered(format!("API.bible answered {s}")),
+        }
+    }
+
+    /// Deletes what's kept when API.bible refuses: a key it refuses (401),
+    /// everything; a Bible it does (403, 404), that Bible's.
+    fn refused(&self, status: u16) {
+        if let Some(c) = &self.cache {
+            let _ = match status {
+                401 => c.clear(),
+                _ => c.forget(&self.id),
+            };
+        }
+    }
+
+    /// Whether what's kept may be read now: a check passed this session,
+    /// or, with no answer, within `UNCHECKED`. Why, if not.
+    fn readable(&self) -> Result<(), String> {
+        match self.check() {
+            Check::Passed(_) => Ok(()),
+            Check::Refused(why) => Err(why.clone()),
+            Check::Unanswered(why) => {
+                let at = self.cache.as_ref().and_then(|c| c.kept_at(&self.id, META));
+                let age = at.map(|at| SystemTime::now().duration_since(at).unwrap_or_default());
+                match age {
+                    Some(age) if age <= UNCHECKED => Ok(()),
+                    _ => Err(format!(
+                        "{why}, and the {} kept here is read only within 72 hours of the key's last check",
+                        self.abbrev
+                    )),
+                }
+            }
+        }
     }
 
     /// Whether it has `book`; `true` if that can't be told.
@@ -346,15 +460,21 @@ impl ApiBible {
         books.as_ref().is_none_or(|b| b.iter().any(|b| b == book))
     }
 
-    /// A passage's `data`: from the cache, or from API.bible and then kept.
+    /// A passage's `data`: from the cache, if the key's check allows it, or
+    /// from API.bible and then kept.
     fn passage(&self, id: &str) -> Result<Data, String> {
+        if let Check::Refused(why) = self.check() {
+            return Err(why.clone());
+        }
         if let Some(data) = self
             .cache
             .as_ref()
             .and_then(|c| c.get(&self.id, id))
             .and_then(|body| Data::parse(&body).ok())
         {
-            return Ok(data);
+            // Unchecked too long, it isn't asked for again either: API.bible
+            // that didn't answer the check won't answer that.
+            return self.readable().map(|()| data);
         }
         let book = id.split('.').next().unwrap_or_default();
         if !self.has(book) {
@@ -365,6 +485,9 @@ impl ApiBible {
             .transport
             .get(&url, &[("api-key", &self.key)])
             .map_err(|e| format!("API.bible can't be reached: {e}"))?;
+        if matches!(status, 401 | 403) {
+            self.refused(status);
+        }
         match status {
             200 => {}
             401 => return Err("API.bible refused the key".into()),
@@ -611,6 +734,41 @@ impl Cache {
         match std::fs::remove_dir_all(&self.dir) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
+        }
+    }
+
+    /// Deletes every passage when `new` is saved in place of `old`: what
+    /// was read with one key isn't another's.
+    pub fn new_key(&self, old: Option<&str>, new: &str) -> std::io::Result<()> {
+        match old {
+            Some(old) if old == new => Ok(()),
+            _ => self.clear(),
+        }
+    }
+
+    /// Deletes `bible`'s passages: when the key may no longer read it.
+    fn forget(&self, bible: &str) -> std::io::Result<()> {
+        if let Kept::Memory(m) = &self.kept
+            && let Ok(mut m) = m.lock()
+        {
+            m.retain(|(b, _), _| b != bible);
+        }
+        match std::fs::remove_dir_all(self.dir.join(bible)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    /// When what's kept under `id` was.
+    fn kept_at(&self, bible: &str, id: &str) -> Option<SystemTime> {
+        match &self.kept {
+            Kept::Disk(_) => std::fs::metadata(self.path(bible, id))
+                .and_then(|m| m.modified())
+                .ok(),
+            Kept::Memory(m) => {
+                let m = m.lock().ok()?;
+                Some(m.get(&(bible.to_owned(), id.to_owned()))?.0)
+            }
         }
     }
 
