@@ -274,14 +274,14 @@ fn cite_ranges(name: &str, book: &str, ranges: &[(Verse, Verse)]) -> String {
 fn a_kept_passage_is_read_from_the_cache_for_30_days() {
     let dir = tempfile::tempdir().unwrap();
     let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
-    let b = bible(&mock, Some(Cache::open(dir.path())));
+    let b = bible(&mock, Some(Cache::open(dir.path(), &KEY)));
     let first = b.text(&passage("John 11:35")).unwrap();
     let again = b.text(&passage("John 11:35")).unwrap();
     assert_eq!(first, again);
     assert_eq!(mock.urls().len(), 1);
 
     // Past 30 days, it's asked for again; and a cache opened deletes it.
-    let path = dir.path().join("made-up").join("JHN.11.35.json");
+    let path = dir.path().join("made-up").join("JHN.11.35.sealed");
     let old = SystemTime::now() - KEEP - Duration::from_secs(60);
     let age = |p: &Path| {
         std::fs::File::options()
@@ -295,12 +295,99 @@ fn a_kept_passage_is_read_from_the_cache_for_30_days() {
     b.text(&passage("John 11:35")).unwrap();
     assert_eq!(mock.urls().len(), 2);
     age(&path);
-    Cache::open(dir.path());
+    Cache::open(dir.path(), &KEY);
     assert!(!path.exists());
 
     b.text(&passage("John 11:35")).unwrap();
-    Cache::open(dir.path()).clear().unwrap();
+    Cache::open(dir.path(), &KEY).clear().unwrap();
     assert!(!dir.path().join("made-up").exists());
+}
+
+const KEY: [u8; 32] = [7; 32];
+
+/// A passage is kept sealed: it reads back under its key, and under another
+/// it's a miss, and deleted. Files that aren't sealed passages, an earlier
+/// version's JSON, are deleted when the cache is opened.
+#[test]
+fn a_kept_passage_is_sealed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
+    let b = bible(&mock, Some(Cache::open(dir.path(), &KEY)));
+    b.text(&passage("John 11:35")).unwrap();
+    let path = dir.path().join("made-up").join("JHN.11.35.sealed");
+    let sealed = std::fs::read(&path).unwrap();
+    assert!(
+        !String::from_utf8_lossy(&sealed).contains("Made up"),
+        "the text isn't kept as it came"
+    );
+    // Moved to another passage's place, it isn't read there.
+    let other = dir.path().join("made-up").join("JHN.11.36.sealed");
+    std::fs::copy(&path, &other).unwrap();
+    assert!(
+        Cache::open(dir.path(), &KEY)
+            .get("made-up", "JHN.11.36")
+            .is_none()
+    );
+    assert!(!other.exists());
+
+    assert!(
+        Cache::open(dir.path(), &KEY)
+            .get("made-up", "JHN.11.35")
+            .is_some()
+    );
+    assert!(
+        Cache::open(dir.path(), &[8; 32])
+            .get("made-up", "JHN.11.35")
+            .is_none()
+    );
+    assert!(!path.exists(), "a passage that can't be opened is deleted");
+
+    let plain = dir.path().join("made-up").join("JHN.11.35.json");
+    std::fs::write(&plain, "{}").unwrap();
+    Cache::open(dir.path(), &KEY);
+    assert!(!plain.exists());
+}
+
+/// A keychain in memory, or none.
+struct Secret(Option<Mutex<Option<String>>>);
+
+impl Secrets for Secret {
+    fn get(&self) -> Result<Option<String>, String> {
+        let s = self.0.as_ref().ok_or("no keychain")?;
+        Ok(s.lock().unwrap().clone())
+    }
+    fn set(&self, secret: &str) -> Result<(), String> {
+        let s = self.0.as_ref().ok_or("no keychain")?;
+        *s.lock().unwrap() = Some(secret.into());
+        Ok(())
+    }
+    fn delete(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// The cache's key is made once and kept; with no keychain, passages are
+/// kept in memory, and none on disk.
+#[test]
+fn the_caches_key_is_kept_in_the_keychain_or_theres_no_disk_cache() {
+    let keychain = Secret(Some(Mutex::default()));
+    let key = cache_key(&keychain).unwrap();
+    assert_eq!(cache_key(&keychain), Some(key));
+    *keychain.0.as_ref().unwrap().lock().unwrap() = Some("not a key".into());
+    assert_ne!(cache_key(&keychain), Some(key), "a new one");
+
+    let dir = tempfile::tempdir().unwrap();
+    let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
+    let b = bible(&mock, Some(Cache::with(dir.path(), &keychain)));
+    b.text(&passage("John 11:35")).unwrap();
+    assert!(dir.path().join("made-up").join("JHN.11.35.sealed").exists());
+
+    let b = bible(&mock, Some(Cache::with(dir.path(), &Secret(None))));
+    assert!(!dir.path().exists(), "what was on disk is deleted");
+    b.text(&passage("John 11:35")).unwrap();
+    b.text(&passage("John 11:35")).unwrap();
+    assert_eq!(mock.urls().len(), 2, "the second from memory");
+    assert!(!dir.path().exists());
 }
 
 #[test]

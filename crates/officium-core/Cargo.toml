@@ -22,6 +22,7 @@ ureq = "3.6.0"
 keyring = "4.2.0"
 dirs = "7.0.0"
 getrandom = "0.4.4"
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 roxmltree = "0.21.2"
