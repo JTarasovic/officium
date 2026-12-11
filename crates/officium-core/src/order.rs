@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use crate::bible::Chain;
 use crate::calendar::{Date, Day};
 use crate::parish::Parish;
-use crate::propers::{Propers, typed_reading};
+use crate::propers::Propers;
 use crate::service::{
     Block, Choices, Fill, Lection, Named, Service, Slot, Template, services, tags_of,
 };
@@ -211,11 +211,7 @@ impl Order {
             &tags_of(&day),
             &self.choices,
             &Filled {
-                propers: Propers {
-                    day,
-                    office: template.office,
-                    bibles,
-                },
+                propers: Propers::new(day, template.office, bibles),
                 order: self,
             },
         );
@@ -292,12 +288,7 @@ impl Fill for Filled<'_> {
                 {
                     return psalms.iter().flat_map(|p| texts::cited_psalm(p)).collect();
                 }
-                vec![typed_reading(
-                    typed,
-                    *which,
-                    response.as_deref(),
-                    &self.propers.bibles,
-                )]
+                vec![self.propers.reading(typed, *which, response.as_deref())]
             }
             _ => self.propers.fill(slot, chosen),
         }
@@ -1013,11 +1004,7 @@ reading gospel response="Glory to you, Lord Christ." {
             &tags_of(&day),
             &order.choices,
             &Filled {
-                propers: Propers {
-                    day,
-                    office: crate::service::Office::Morning,
-                    bibles: Chain::default(),
-                },
+                propers: Propers::new(day, crate::service::Office::Morning, Chain::default()),
                 order,
             },
         )

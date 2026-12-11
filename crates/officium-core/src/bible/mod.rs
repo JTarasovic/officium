@@ -339,6 +339,10 @@ pub struct Text {
     /// What's reported to API.bible's fair-use system when the text is
     /// shown or exported: its FUMS tokens.
     pub fums: Vec<String>,
+    /// The verses it gives that count toward the most a document may print
+    /// of API.bible's text (`api::VERSES`); none from a translation in the
+    /// public domain.
+    pub counted: u32,
 }
 
 /// The translations a lesson is looked for in, in order. Its citation alone
@@ -367,9 +371,18 @@ impl Chain {
     }
 
     pub fn find(&self, passage: &Passage) -> Found {
+        self.find_within(passage, |_| Ok(()))
+    }
+
+    /// `find`, passing over a text `fits` refuses, for the reason it gives.
+    pub fn find_within(
+        &self,
+        passage: &Passage,
+        fits: impl Fn(&Text) -> Result<(), String>,
+    ) -> Found {
         let mut passed = Vec::new();
         for (i, bible) in self.0.iter().enumerate() {
-            match bible.text(passage) {
+            match bible.text(passage).and_then(|t| fits(&t).map(|()| t)) {
                 Ok(text) => {
                     return Found {
                         text: Some((text, bible.clone())),

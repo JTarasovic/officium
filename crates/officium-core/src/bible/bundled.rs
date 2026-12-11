@@ -41,6 +41,7 @@ impl Shelf {
             paragraphs,
             reference: None,
             acknowledgment: self.acknowledgment.into(),
+            counted: 0,
             fums: Vec::new(),
         })
     }
