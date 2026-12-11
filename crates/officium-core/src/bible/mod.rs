@@ -325,6 +325,11 @@ pub trait Bible: Send + Sync {
     fn abbrev(&self) -> &str;
     /// The text of `passage`, or why there's none.
     fn text(&self, passage: &Passage) -> Result<Text, String>;
+    /// Whether its text is under license: API.bible's, which its terms
+    /// keep out of email, say.
+    fn licensed(&self) -> bool {
+        false
+    }
 }
 
 /// A lesson's text, as a translation gives it.
@@ -423,6 +428,15 @@ impl Chain {
     pub fn abbrevs(&self) -> Vec<String> {
         self.0.iter().map(|b| b.abbrev().to_owned()).collect()
     }
+
+    /// The labels of those under license, in order.
+    pub fn licensed(&self) -> Vec<String> {
+        self.0
+            .iter()
+            .filter(|b| b.licensed())
+            .map(|b| b.abbrev().to_owned())
+            .collect()
+    }
 }
 
 /// The Revised Version, then the citation.
@@ -441,6 +455,8 @@ mod tests {
         let ids = ["cev", "rv", "kjv", "asv"].map(str::to_owned);
         assert_eq!(chain(&ids, None).abbrevs(), ["RV", "ASV"], "no key, no CEV");
         assert_eq!(chain(&ids[1..2], Some("k")).abbrevs(), ["RV"]);
+        assert_eq!(chain(&ids, Some("k")).licensed(), ["CEV"]);
+        assert!(chain(&ids, None).licensed().is_empty());
         assert!(chain(&[], None).abbrevs().is_empty());
     }
 

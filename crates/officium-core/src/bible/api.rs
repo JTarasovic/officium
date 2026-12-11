@@ -147,6 +147,10 @@ impl Bible for ApiBible {
         &self.abbrev
     }
 
+    fn licensed(&self) -> bool {
+        true
+    }
+
     fn text(&self, passage: &Passage) -> Result<Text, String> {
         let asked = requests(&passage.spans);
         let mut paragraphs = Vec::new();
