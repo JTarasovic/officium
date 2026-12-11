@@ -58,6 +58,8 @@ struct Built {
     data: serde_json::Value,
     doc: Typeset,
     fums: Vec<String>,
+    /// The translations under license its lessons may be from.
+    licensed: Vec<String>,
 }
 
 /// Starts the worker, which reports to `ui`; `device` is the ID FUMS
@@ -99,8 +101,9 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
                             c
                         }
                     };
+                    let licensed = bibles.licensed();
                     let service = job.order.service(bibles);
-                    let result = build(&job, &service);
+                    let result = build(&job, &service, licensed);
                     let status = match &result {
                         Ok(_) => lessons_note(&job, &service),
                         Err(e) => format!("Couldn't typeset: {e}"),
@@ -139,7 +142,7 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
                                 if let Some(f) = &fums {
                                     report(f, b.fums.clone());
                                 }
-                                format!("Saved {}", path.display())
+                                saved(&path, &b.fums, &b.licensed)
                             }
                             Err(e) => format!("Couldn't save {}: {e}", path.display()),
                         },
@@ -158,7 +161,11 @@ fn run(rx: Receiver<Msg>, ui: Weak<AppWindow>, device: Option<String>) {
     }
 }
 
-fn build(job: &Job, service: &Service) -> Result<Built, officium_core::Error> {
+fn build(
+    job: &Job,
+    service: &Service,
+    licensed: Vec<String>,
+) -> Result<Built, officium_core::Error> {
     let paper = if job.paper == 1 {
         "half-letter"
     } else {
@@ -171,7 +178,26 @@ fn build(job: &Job, service: &Service) -> Result<Built, officium_core::Error> {
         data,
         doc,
         fums: service.fums(),
+        licensed,
     })
+}
+
+/// What the status line says of a document saved to `path`: with API.bible's
+/// text (it has FUMS tokens), from the `licensed` translations, that it can't
+/// be sent by email (the terms, §9.9).
+fn saved(path: &std::path::Path, fums: &[String], licensed: &[String]) -> String {
+    let saved = format!("Saved {}.", path.display());
+    if fums.is_empty() {
+        return saved;
+    }
+    let text = match licensed {
+        [] => "API.bible".to_owned(),
+        l => l.join(" and "),
+    };
+    format!(
+        "{saved} This service has {text} text, which API.bible's terms don't allow in email. \
+        For a copy to email, choose RV lessons."
+    )
 }
 
 /// Says where the lessons came from, if not from the first translation
@@ -440,4 +466,20 @@ fn show(
             ui.set_hymns(ModelRc::new(VecModel::from(rows)));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_document_with_api_bibles_text_isnt_for_email() {
+        let path = std::path::Path::new("service.pdf");
+        assert_eq!(saved(path, &[], &["CEV".into()]), "Saved service.pdf.");
+        assert_eq!(
+            saved(path, &["t".into()], &["CEV".into()]),
+            "Saved service.pdf. This service has CEV text, which API.bible's terms \
+            don't allow in email. For a copy to email, choose RV lessons."
+        );
+    }
 }
