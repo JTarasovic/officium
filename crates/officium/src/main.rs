@@ -44,6 +44,15 @@ fn guide_url(repository: &str, release: Option<&str>) -> String {
     )
 }
 
+/// The guide to getting an API.bible key, and what its terms allow
+/// (`docs/api-bible.md`): as `guide_url` has it.
+fn api_guide_url(repository: &str, release: Option<&str>) -> String {
+    format!(
+        "{}/docs/api-bible.md#getting-a-key",
+        instructions::tree(repository, release)
+    )
+}
+
 /// The licenses of what the app is built from (`cargo xtask notices`), so
 /// they go with the program even as a bare executable.
 const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES.txt");
@@ -371,6 +380,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     ui.set_repository(env!("CARGO_PKG_REPOSITORY").into());
     ui.set_guide(
         guide_url(
+            env!("CARGO_PKG_REPOSITORY"),
+            option_env!("OFFICIUM_VERSION"),
+        )
+        .into(),
+    );
+    ui.set_api_guide(
+        api_guide_url(
             env!("CARGO_PKG_REPOSITORY"),
             option_env!("OFFICIUM_VERSION"),
         )
@@ -816,7 +832,7 @@ pub(crate) fn strings(items: impl IntoIterator<Item = String>) -> ModelRc<Shared
 
 #[cfg(test)]
 mod tests {
-    use super::guide_url;
+    use super::{api_guide_url, guide_url};
 
     #[test]
     fn the_guide_is_the_releases_own_or_mains() {
@@ -832,5 +848,9 @@ mod tests {
                 "https://github.com/JTarasovic/officium/blob/main/docs/services.md#your-own-services"
             );
         }
+        assert_eq!(
+            api_guide_url(repo, Some("0.5.0")),
+            "https://github.com/JTarasovic/officium/blob/v0.5.0/docs/api-bible.md#getting-a-key"
+        );
     }
 }

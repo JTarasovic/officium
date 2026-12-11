@@ -33,4 +33,5 @@ A desktop app that puts together an Episcopal service for a given day, from the 
 
 - The BCP 1979 text is public domain; nothing from Church Publishing's editions, EOW, LFF or the Book of Occasional Services without permission
 - No CEV (or other API.bible) text in the repo: test fixtures use the RV or made-up text
+- API.bible's terms, and where the app meets each: [docs/api-bible.md](docs/api-bible.md#how-officium-meets-apibibles-terms). A change to the key, the cache, the lessons' text or what's exported keeps them met
 - Hymns: numbers and titles only

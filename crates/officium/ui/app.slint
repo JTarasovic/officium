@@ -152,6 +152,8 @@ export component AppWindow inherits Window {
     in property <string> repository;
     // The guide to writing a parish's own services.
     in property <string> guide;
+    // The guide to getting an API.bible key, and what its terms allow.
+    in property <string> api-guide;
     in property <string> notices;
     // The Copyright section: the Bible chosen on API.bible, by its
     // metadata, and its rights holder's link; and the translations in the
@@ -203,7 +205,7 @@ export component AppWindow inherits Window {
                     VerticalBox {
                         padding: 0;
                         Label {
-                            text: "Lessons from a Bible on API.bible, such as the Contemporary English Version (CEV), need the church's own key from API.bible, licensed for that Bible.";
+                            text: "Lessons from a Bible on API.bible, such as the Contemporary English Version (CEV), need the church's own key, licensed for that Bible: sign up at api.bible for the free Starter plan, pick up to 3 Bibles in its dashboard, and paste the key here. It's for non-commercial use, and a document may print 100 verses of its text at most, not to be emailed.";
                             wrap: word-wrap;
                         }
                         HorizontalBox {
@@ -245,10 +247,18 @@ export component AppWindow inherits Window {
                                 accessible-label: "The Bible on API.bible the lessons are read from";
                             }
                         }
-                        Link {
-                            text: "Get a key at api.bible";
-                            url: "https://api.bible";
-                            open(u) => { root.open-url(u); }
+                        HorizontalBox {
+                            padding: 0;
+                            Link {
+                                text: "How to get a key, and what it allows";
+                                url: root.api-guide;
+                                open(u) => { root.open-url(u); }
+                            }
+                            Link {
+                                text: "api.bible";
+                                url: "https://api.bible";
+                                open(u) => { root.open-url(u); }
+                            }
                         }
                     }
                 }
