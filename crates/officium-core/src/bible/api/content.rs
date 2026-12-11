@@ -71,6 +71,26 @@ pub(super) fn paragraphs(content: &Value) -> Vec<Paragraph> {
     out
 }
 
+/// How many verses `content` holds: those its text is marked with, a verse
+/// printed with others (`verseOrgIds`) counted as each of them.
+pub(super) fn verses(content: &Value) -> u32 {
+    fn mark<'a>(node: &'a Value, ids: &mut std::collections::BTreeSet<&'a str>) {
+        let attrs = &node["attrs"];
+        match attrs["verseOrgIds"].as_array() {
+            Some(org) => ids.extend(org.iter().filter_map(Value::as_str)),
+            None => ids.extend(attrs["verseId"].as_str()),
+        }
+        for item in node["items"].as_array().into_iter().flatten() {
+            mark(item, ids);
+        }
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    for para in content.as_array().into_iter().flatten() {
+        mark(para, &mut ids);
+    }
+    ids.len() as u32
+}
+
 /// The text of a node, notes and verse numbers left out, the Divine Name
 /// (`nd`) in capitals: what the typesetting sets in small capitals.
 fn collect(node: &Value, out: &mut String) {

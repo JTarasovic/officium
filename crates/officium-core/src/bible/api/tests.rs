@@ -324,6 +324,40 @@ fn fums_tokens_are_reported_in_one_request() {
     assert_ne!(Fums::new("device", mock.clone()).session, *session);
 }
 
+/// API.bible as it answers any passage: made-up text, its verses counted
+/// as asked, within a chapter.
+struct Anything;
+
+impl Transport for Anything {
+    fn get(&self, url: &str, _: &[(&str, &str)]) -> Result<(u16, String), String> {
+        let asked = url
+            .split("/passages/")
+            .nth(1)
+            .unwrap()
+            .split('?')
+            .next()
+            .unwrap();
+        let ((_, from), (_, to)) = range(asked).unwrap();
+        let body = json!({
+            "data": { "id": asked, "copyright": "Made-Up Version © 2026.",
+                "content": [prose("Made up.")], "verseCount": to - from + 1 },
+            "meta": { "fumsToken": format!("t-{asked}") }
+        });
+        Ok((200, body.to_string()))
+    }
+}
+
+/// A Bible on API.bible that answers any passage.
+fn anything() -> Arc<ApiBible> {
+    Arc::new(ApiBible::new(
+        "made-up",
+        "MUV",
+        "k",
+        Arc::new(Anything),
+        None,
+    ))
+}
+
 /// A service read from a Bible on API.bible carries its tokens, and its
 /// acknowledgment is the translation's copyright.
 #[test]
@@ -332,44 +366,13 @@ fn a_service_carries_its_tokens_and_the_copyright() {
     use crate::propers::Propers;
     use crate::service::{Choices, Office, Template, services, tags_of};
 
-    struct Anything;
-    impl Transport for Anything {
-        fn get(&self, url: &str, _: &[(&str, &str)]) -> Result<(u16, String), String> {
-            let asked = url
-                .split("/passages/")
-                .nth(1)
-                .unwrap()
-                .split('?')
-                .next()
-                .unwrap();
-            let body = json!({
-                "data": { "id": asked, "copyright": "Made-Up Version © 2026.",
-                    "content": [prose("Made up.")] },
-                "meta": { "fumsToken": format!("t-{asked}") }
-            });
-            Ok((200, body.to_string()))
-        }
-    }
     let day = Day::of(Date::new(2026, 12, 28).unwrap());
     let template = Template::parse(services::MORNING_PRAYER_2).unwrap();
-    let chain = Chain::new(vec![
-        Arc::new(ApiBible::new(
-            "made-up",
-            "MUV",
-            "k",
-            Arc::new(Anything),
-            None,
-        )),
-        Arc::new(Rv),
-    ]);
+    let chain = Chain::new(vec![anything(), Arc::new(Rv)]);
     let service = template.build(
         &tags_of(&day),
         &Choices::from([("officiant".to_owned(), "lay".to_owned())]),
-        &Propers {
-            day,
-            office: Office::Morning,
-            bibles: chain,
-        },
+        &Propers::new(day, Office::Morning, chain),
     );
     assert_eq!(service.fums().len(), 2, "{:?}", service.fums());
     assert!(
@@ -396,4 +399,59 @@ fn a_service_says_why_its_lessons_fell_back() {
         ["MUV: API.bible can't be reached: offline"]
     );
     assert!(service.fums().is_empty());
+}
+
+/// A document prints 100 verses of API.bible's text at most: a lesson that
+/// would take it past them is from the RV, and one after it that fits is
+/// API.bible's again.
+#[test]
+fn a_document_prints_100_verses_of_api_bibles_text_at_most() {
+    use crate::calendar::{Date, Day};
+    use crate::propers::Propers;
+    use crate::service::{Block, Lection, Office};
+
+    let propers = Propers::new(
+        Day::of(Date::new(2026, 12, 28).unwrap()),
+        Office::Morning,
+        Chain::new(vec![anything(), Arc::new(Rv)]),
+    );
+    let cite = |typed| match propers.reading(typed, Lection::First, None) {
+        Block::Lesson { cite, passed, .. } => (cite, passed),
+        b => panic!("{b:?}"),
+    };
+    assert_eq!(cite("Gen 1:1-31").0, "Genesis 1:1–31");
+    assert_eq!(cite("Gen 2:1-25").0, "Genesis 2:1–25");
+    assert_eq!(cite("Gen 3:1-24").0, "Genesis 3:1–24", "80 verses");
+    assert_eq!(
+        cite("Gen 4:1-26"),
+        (
+            "Genesis 4:1–26 (RV)".to_owned(),
+            vec![
+                "MUV: Genesis 4:1–26 would take the document past API.bible's 100 verses"
+                    .to_owned()
+            ]
+        )
+    );
+    assert_eq!(cite("Gen 5:1-20").0, "Genesis 5:1–20", "100 verses");
+    assert_eq!(cite("Gen 6:1").0, "Genesis 6:1 (RV)");
+}
+
+#[test]
+fn verses_are_counted_as_marked() {
+    let v = |id: &str, org: serde_json::Value| json!({ "type": "text", "text": "x", "attrs": { "verseId": id, "verseOrgIds": org } });
+    let content = json!([
+        para(
+            "p",
+            json!([v("X.1.1", json!(["X.1.1"])), v("X.1.1", json!(["X.1.1"]))])
+        ),
+        para("p", json!([v("X.1.2-3", json!(["X.1.2", "X.1.3"]))])),
+        para(
+            "q1",
+            json!([{ "type": "text", "text": "x", "attrs": { "verseId": "X.1.4" } }])
+        ),
+    ]);
+    assert_eq!(content::verses(&content), 4);
+    let mock = Arc::new(Mock::default().with("JHN.11.35", "JHN.11.35", json!([prose("Made up.")])));
+    let t = bible(&mock, None).text(&passage("John 11:35")).unwrap();
+    assert_eq!(t.counted, 1);
 }

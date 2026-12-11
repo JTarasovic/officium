@@ -29,6 +29,10 @@ pub const BASE: &str = "https://rest.api.bible/v1";
 /// Where FUMS tokens are reported.
 pub const FUMS: &str = "https://fums.api.bible/f3";
 
+/// The most verses of API.bible's text a document may print (the terms,
+/// §12): in all, from every Bible on it.
+pub const VERSES: u32 = 100;
+
 /// How long a passage is kept: the terms' 30 days.
 pub const KEEP: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
@@ -149,9 +153,13 @@ impl Bible for ApiBible {
         let mut given = Vec::new();
         let mut fums = Vec::new();
         let mut copyright = String::new();
+        let mut counted = 0;
         for &(from, to) in &asked {
             let data = self.passage(&id(passage.book, from, to))?;
             paragraphs.extend(content::paragraphs(&data.content));
+            // As returned: a verse printed with others may widen it. Never
+            // fewer than the content marks, however the count is kept.
+            counted += data.verses.max(content::verses(&data.content));
             given.push(range(&data.id).unwrap_or((from, to)));
             fums.push(data.fums);
             copyright = data.copyright;
@@ -167,6 +175,7 @@ impl Bible for ApiBible {
             reference,
             acknowledgment: copyright,
             fums,
+            counted,
         })
     }
 }
@@ -175,6 +184,8 @@ impl Bible for ApiBible {
 struct Data {
     id: String,
     copyright: String,
+    /// How many verses it holds, as API.bible counts them.
+    verses: u32,
     content: serde_json::Value,
     fums: String,
 }
@@ -190,6 +201,8 @@ impl Data {
         struct Inner {
             id: String,
             copyright: String,
+            #[serde(rename = "verseCount", default)]
+            verse_count: u32,
             content: serde_json::Value,
         }
         #[derive(Deserialize)]
@@ -202,6 +215,7 @@ impl Data {
         Ok(Data {
             id: r.data.id,
             copyright: r.data.copyright,
+            verses: r.data.verse_count,
             content: r.data.content,
             fums: r.meta.fums_token,
         })
