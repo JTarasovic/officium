@@ -9,6 +9,10 @@
 # - To test a change to this file, its scripts or packaging/ before merging,
 #   run it by hand on the branch (gh workflow run release.yml --ref <branch>):
 #   that only builds.
+# - Tags and main sign the Windows build with Artifact Signing (#51), through
+#   the release environment, which lets in only v* tags and main. A hand run
+#   signs only when asked to (sign: true), and only from a branch the
+#   environment lets in.
 name: Release
 
 on:
@@ -26,6 +30,11 @@ on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign the Windows build (the release environment must let the branch in)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -125,11 +134,10 @@ jobs:
           cargo build --release --locked -p officium -p officium-check --target ${{ matrix.target }}
           echo "build seconds: $((SECONDS - start))"
 
+      # The windows job signs and zips it.
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: bash
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p dist/officium
           cp "$BIN.exe" "$CHECK.exe" README.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt dist/officium/
@@ -137,7 +145,6 @@ jobs:
           vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
           dumpbin=$("$vswhere" -latest -find 'VC/Tools/MSVC/**/bin/Hostx64/x64/dumpbin.exe' | head -1 | tr -d '\r')
           "$dumpbin" -nologo -dependents "$BIN.exe"
-          cd dist && 7z a -tzip -bso0 "officium-$VERSION-windows-x64.zip" officium
 
       - name: Package (macOS)
         if: runner.os == 'macOS'
@@ -164,13 +171,88 @@ jobs:
 
       - name: Sizes
         shell: bash
-        run: ls -l dist/
+        run: ls -lR dist/
 
-      # The macOS binaries are halves of the universal app, not downloads.
+      # The macOS binaries are halves of the universal app, and the Windows
+      # folder is yet to be signed: parts, not downloads.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ${{ runner.os == 'macOS' && 'part' || 'officium' }}-${{ matrix.name }}
-          path: dist/officium-*
+          name: ${{ runner.os == 'Linux' && 'officium' || 'part' }}-${{ matrix.name }}
+          path: ${{ runner.os == 'Windows' && 'dist/officium' || 'dist/officium-*' }}
+          retention-days: 7
+          if-no-files-found: error
+
+  # Apart from the build, so nothing cargo compiles or runs gets the signing
+  # credentials. Without the environment (a branch, unless asked), it only
+  # zips. The release environment holds the Azure IDs and the signing account;
+  # Azure trusts its tokens through a federated credential, with no secret.
+  windows:
+    name: build (windows-x64, signed)
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: ${{ (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || inputs.sign) && 'release' || '' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SIGN: ${{ (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || inputs.sign) && 'true' || 'false' }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: part-windows-x64
+          path: dist/officium
+
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: env.SIGN == 'true'
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Certificates last three days; the timestamp keeps the signature good
+      # after this one expires.
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        if: env.SIGN == 'true'
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist\officium
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: officium
+          description-url: https://github.com/JTarasovic/officium
+
+      - name: Check the signatures
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          $sigs = Get-ChildItem dist/officium/*.exe | Get-AuthenticodeSignature
+          $sigs | Format-List Path, Status, StatusMessage, @{ n = 'Signer'; e = { $_.SignerCertificate.Subject } }, @{ n = 'Timestamp'; e = { $_.TimeStamperCertificate.Subject } }
+          if ($sigs.Count -ne 2 -or ($sigs | Where-Object Status -ne 'Valid')) { exit 1 }
+
+      - name: Zip
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd dist && 7z a -tzip -bso0 "officium-$VERSION-windows-x64.zip" officium
+          ls -l
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: officium-windows-x64
+          path: dist/*.zip
           retention-days: 7
           if-no-files-found: error
 
@@ -230,7 +312,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, macos]
+    needs: [build, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
