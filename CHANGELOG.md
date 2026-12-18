@@ -2,6 +2,21 @@
 
 What's new in each release of officium. A release's notes on GitHub are its section here.
 
+## 0.6.0 (2026-12-18)
+
+### Added
+
+- The lessons from any Bible your API.bible key is licensed for, printed as API.bible gives them: verse numbers, headings and the Divine Name as that Bible spells it ([#161](https://github.com/JTarasovic/officium/pull/161), [#164](https://github.com/JTarasovic/officium/pull/164)), with the Bible's copyright notice, a credit to API.Bible and a Copyright section in the document ([#162](https://github.com/JTarasovic/officium/pull/162))
+- A note when a saved service has API.bible text in it, which can't be emailed ([#159](https://github.com/JTarasovic/officium/pull/159))
+- Instructions to copy for an AI to write a parish's own service, and officium-check to check what it writes ([#147](https://github.com/JTarasovic/officium/pull/147))
+- The Windows build is signed, so Windows' Smart App Control no longer blocks it ([#166](https://github.com/JTarasovic/officium/pull/166))
+
+### Fixed
+
+- A document prints at most 100 verses of API.bible's text ([#158](https://github.com/JTarasovic/officium/pull/158))
+- API.bible's passages are kept encrypted, under a key in the system keychain ([#160](https://github.com/JTarasovic/officium/pull/160))
+- The API.bible key is checked each launch, and what's kept is deleted once the key is refused ([#163](https://github.com/JTarasovic/officium/pull/163))
+
 ## 0.5.0 (2026-12-10)
 
 ### Added
