@@ -25,3 +25,12 @@ typst-assets = { version = "0.15", features = ["fonts"] }
 # 5 s locally, minutes on a runner) and didn't make the binary smaller.
 [profile.release]
 strip = true
+
+# Backtraces keep their file and line numbers in our own crates; a full build of
+# target/debug is 5 GB instead of 12. To step through code in a debugger:
+# CARGO_PROFILE_DEV_DEBUG=full
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

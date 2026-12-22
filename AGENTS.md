@@ -13,6 +13,7 @@ A desktop app that puts together an Episcopal service for a given day, from the 
 
 - mise pins the toolchain: `mise run` (or `mise run app`) starts the app; `mise run fmt`, `mise run lint`, `mise run test`, `mise run check` (what CI runs on Linux; Windows and macOS run `check:os`, clippy and the tests)
 - CI also runs JTarasovic/actions' shared workflows: actionlint and zizmor on the workflows (`mise run lint:workflows`; zizmor's config: `.github/zizmor.yml`), and betterleaks over the history. After changing a workflow: `mise run lint:workflows`
+- `mise run prune` (first in `check`) deletes `target/debug` or `target/release` once it's over 20 GB: `scripts/prune-target.sh`, and `.ps1` for Windows; change both
 - Linux builds need `libfontconfig1-dev`
 - `mise run notices` (in `check`): `THIRD-PARTY-NOTICES.txt` against `Cargo.lock`, and every crate's license against `about.toml`'s accepted list. After changing dependencies or `packaging/notices.txt`: `cargo xtask notices`, and commit the file
 - `mise run texts`: the Prayer Book's texts against two transcriptions of the printed book (network; `crates/officium-core/data/bcp/README.md`). After any change to them, settle every difference it reports
