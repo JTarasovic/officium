@@ -58,7 +58,17 @@ run = [
 
 [tasks.check]
 description = "Everything CI's check job runs"
-depends = ["lint", "test", "notices"]
+# First, on its own: it mustn't delete target/ under a running build
+run = [
+  { task = "prune" },
+  { tasks = ["lint", "test", "notices"] },
+]
+
+# Cargo never deletes old artifacts itself
+[tasks.prune]
+description = "Delete target/debug or target/release if it's over 20 GB"
+run = "bash scripts/prune-target.sh"
+run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prune-target.ps1"
 
 # CI runs check on Linux, and only this on Windows and macOS: formatting and the
 # notices don't depend on the OS.
